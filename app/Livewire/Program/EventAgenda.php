@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace App\Livewire\Program;
 
+use App\Actions\Program\MoveActivity;
+use App\Exceptions\Domain\ActivityRoomConflict;
 use App\Models\Event;
 use App\Models\EventActivity;
 use App\Support\Events\EventTime;
 use App\Support\Program\Agenda\AgendaColumn;
 use App\Support\Program\Agenda\AgendaColumnKind;
 use App\Support\Program\Agenda\AgendaDay;
+use App\Support\Program\Agenda\AgendaPlace;
 use App\Support\Program\Agenda\BuildsAgenda;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Throwable;
 
 /**
- * Agenda de lectura de un evento (plan 031, F4): la cuadrícula día × lugar del panel, solo lectura. Se monta con
+ * Agenda de un evento (plan 031, F4 y F5): la cuadrícula día × lugar del panel; se lee y se mueve (arrastrando o con «Mover…»). Se monta con
  * `@livewire(EventAgenda::class, ['eventId' => $event->id])` desde `ManageEventActivities`.
  *
  * - **Autorización en el servidor (CA-031-24):** `boot()` corre en CADA petición del componente (al montar y en cada
@@ -36,6 +41,24 @@ class EventAgenda extends Component
 
     #[Url(as: 'dia', except: '')]
     public ?string $date = null;
+
+    /** Resultado del último movimiento: `success`, `warning` o `error`, con su texto y las líneas de detalle. */
+    public ?string $noticeType = null;
+
+    public ?string $noticeMessage = null;
+
+    /** @var list<string> */
+    public array $noticeLines = [];
+
+    /** Datos del modal «Mover…» (plan 031, CA-031-26); `moveActivityId` vacío = cerrado. El cliente no lo puede cambiar. */
+    #[Locked]
+    public string $moveActivityId = '';
+
+    public string $moveDate = '';
+
+    public string $moveTime = '';
+
+    public string $moveRoom = '';
 
     private ?Event $event = null;
 
@@ -54,6 +77,64 @@ class EventAgenda extends Component
     public function selectDay(string $day): void
     {
         $this->date = $day;
+    }
+
+    /**
+     * Suelta una actividad en la cuadrícula (arrastre, CA-031-21 y 22): `$roomKey` es el id de la sala, `none` (sin
+     * lugar) o `external`, que no dice cuál lugar externo y por eso abre «Mover…» con el día y la hora ya puestos.
+     * El servidor decide todo: el cliente solo propone día, hora y columna.
+     */
+    public function drop(string $activityId, string $date, string $time, string $roomKey): void
+    {
+        $this->clearNotice();
+
+        if ($roomKey === 'external') {
+            $this->openMove($activityId, $date, $time, 'external');
+
+            return;
+        }
+
+        $this->move($activityId, $date, $time, $roomKey === 'none' ? null : $roomKey);
+    }
+
+    /** Abre «Mover…» para una actividad; sin día, hora o lugar usa los que ya tiene o el día que se está viendo. */
+    public function openMove(string $activityId, ?string $date = null, ?string $time = null, ?string $roomKey = null): void
+    {
+        $activity = $this->activityOfEvent($activityId);
+        $agenda = app(BuildsAgenda::class)->day($this->event(), $this->requestedDay());
+
+        $this->clearNotice();
+        $this->moveActivityId = $activity->id;
+        $this->moveDate = $date ?? ($activity->starts_on?->format('Y-m-d') ?? $agenda->date);
+        $this->moveTime = $time ?? ($activity->starts_at === null ? '09:00' : substr((string) $activity->starts_at, 0, 5));
+        $this->moveRoom = match ($roomKey) {
+            null => (string) $activity->room_id,
+            'none' => '',
+            'external' => collect($agenda->places)->first(static fn (AgendaPlace $place): bool => $place->external)?->id ?? '',
+            default => $roomKey,
+        };
+    }
+
+    /** Confirma «Mover…»: la misma `MoveActivity` y las mismas reglas que el arrastre (CA-031-26). */
+    public function confirmMove(): void
+    {
+        $this->clearNotice();
+
+        if ($this->moveActivityId === '') {
+            return;
+        }
+
+        if ($this->move($this->moveActivityId, $this->moveDate, $this->moveTime, $this->moveRoom === '' ? null : $this->moveRoom)) {
+            $this->closeMove();
+        }
+    }
+
+    public function closeMove(): void
+    {
+        $this->moveActivityId = '';
+        $this->moveDate = '';
+        $this->moveTime = '';
+        $this->moveRoom = '';
     }
 
     public function render(): View
@@ -108,6 +189,60 @@ class EventAgenda extends Component
         $value = round($minutes / max(1, $agenda->stepMinutes), 2);
 
         return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.') ?: '0';
+    }
+
+    /** Mueve con `MoveActivity` y deja el resultado en el aviso. Verdadero si se movió. Autorización y 404 se propagan. */
+    private function move(string $activityId, string $date, string $time, ?string $roomId): bool
+    {
+        $activity = $this->activityOfEvent($activityId);
+        $user = Auth::user();
+        abort_if($user === null, 403);
+
+        try {
+            $moved = app(MoveActivity::class)->handle($user, $activity, $date, $time, $roomId);
+        } catch (ActivityRoomConflict $exception) {
+            $this->notify('error', $exception->getMessage());
+
+            return false;
+        } catch (ValidationException $exception) {
+            $this->notify('error', (string) collect($exception->errors())->flatten()->first());
+
+            return false;
+        }
+
+        $lines = array_map(
+            static fn (array $warning): string => __('program.activities.speaker_clash', ['speaker' => $warning['speaker'], 'activity' => $warning['activity']]),
+            $moved->scheduleWarnings,
+        );
+
+        if ($moved->quotaWarning !== null) {
+            $lines[] = __('program.activities.quota_over_capacity', $moved->quotaWarning);
+        }
+
+        $this->notify($lines === [] ? 'success' : 'warning', __('program.agenda.moved', ['title' => $moved->title]), $lines);
+
+        return true;
+    }
+
+    /** La actividad pedida por el cliente, acotada a este evento y a la organización (otra responde 404). */
+    private function activityOfEvent(string $activityId): EventActivity
+    {
+        return EventActivity::query()->where('event_id', $this->eventId)->findOrFail($activityId);
+    }
+
+    /** @param  list<string>  $lines */
+    private function notify(string $type, string $message, array $lines = []): void
+    {
+        $this->noticeType = $type;
+        $this->noticeMessage = $message;
+        $this->noticeLines = $lines;
+    }
+
+    private function clearNotice(): void
+    {
+        $this->noticeType = null;
+        $this->noticeMessage = null;
+        $this->noticeLines = [];
     }
 
     /** El día pedido si tiene forma de fecha válida (`Y-m-d`); si no, nulo y `BuildsAgenda` elige el primero. */

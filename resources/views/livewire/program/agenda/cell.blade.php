@@ -5,6 +5,8 @@
     reversa, no publicada, varios días y «continúa al día siguiente».
 --}}
 @php
+    // Solo una actividad de un día, que no cruza la medianoche, se arrastra (CA-031-23); las demás se mueven con «Mover…».
+    $draggable = ! $cell->isMultiDay && ! $cell->continuesNextDay;
     $start = max($cell->startMinute, $agenda->startMinute);
     $end = min(max($cell->endMinute, $start), $agenda->endMinute);
     $range = $this->timeLabel($cell->startMinute).' – '.$this->timeLabel($cell->endMinute);
@@ -12,6 +14,7 @@
 <article class="agenda-cell{{ $cell->isPublished ? '' : ' agenda-cell--muted' }}{{ $cell->clashes !== [] ? ' agenda-cell--clash' : '' }}"
          data-agenda-cell="{{ $cell->activityId }}"
          tabindex="0"
+         @if ($draggable) draggable="true" data-drag-id="{{ $cell->activityId }}" data-drag-kind="cell" @endif
          style="--agenda-start: {{ $this->rows($agenda, $start - $agenda->startMinute) }}; --agenda-span: {{ $this->rows($agenda, $end - $start) }}; --agenda-lane: {{ $cell->lane }}; --agenda-lanes: {{ max(1, $cell->lanes) }};"
          title="{{ $cell->title }} · {{ $range }}">
     <p class="agenda-cell__time">{{ $range }}</p>
@@ -56,4 +59,6 @@
             <li class="agenda-badge">{{ __('program.agenda.continues_next_day') }}</li>
         @endif
     </ul>
+
+    <button type="button" class="agenda-move" wire:click="openMove('{{ $cell->activityId }}')" aria-label="{{ __('program.agenda.move_aria', ['title' => $cell->title]) }}">{{ __('program.agenda.move') }}</button>
 </article>

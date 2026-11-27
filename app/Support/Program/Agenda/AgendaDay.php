@@ -22,6 +22,7 @@ final readonly class AgendaDay
      * @param  list<string>  $days
      * @param  list<AgendaColumn>  $columns
      * @param  list<AgendaPending>  $pending
+     * @param  list<AgendaPlace>  $places  todos los lugares del evento, uno por uno, para «Mover…» (plan 031, F5)
      */
     public function __construct(
         public string $date,
@@ -31,5 +32,6 @@ final readonly class AgendaDay
         public array $columns,
         public array $pending = [],
         public int $stepMinutes = 15,
+        public array $places = [],
     ) {}
 }
