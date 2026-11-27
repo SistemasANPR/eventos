@@ -250,7 +250,7 @@
     left: calc(var(--agenda-lane) / var(--agenda-lanes) * 100%);
     width: calc(100% / var(--agenda-lanes));
     overflow: hidden;
-    padding: 0.25rem 0.375rem;
+    padding: 0.25rem 2.75rem 0.25rem 0.375rem;
     border-left: 4px solid var(--agenda-card-border);
     border-radius: 0.375rem;
     background: var(--agenda-card);
@@ -502,4 +502,27 @@
     background: var(--agenda-surface);
     color: var(--agenda-text);
     font-weight: 400;
+}
+
+/* En la tarjeta, «Mover…» es un botón de esquina (no recorta las tarjetas cortas); su nombre accesible va en aria-label. */
+.agenda-cell .agenda-move {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 2.75rem;
+    height: min(2.75rem, 100%);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+/* El aviso del último movimiento sigue a la vista aunque la página esté desplazada hasta la cuadrícula. */
+.agenda > .agenda-notice {
+    position: sticky;
+    top: 4.5rem;
+    z-index: 10;
+    background: var(--agenda-surface);
 }

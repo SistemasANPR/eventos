@@ -60,5 +60,5 @@
         @endif
     </ul>
 
-    <button type="button" class="agenda-move" wire:click="openMove('{{ $cell->activityId }}')" aria-label="{{ __('program.agenda.move_aria', ['title' => $cell->title]) }}">{{ __('program.agenda.move') }}</button>
+    <button type="button" class="agenda-move" wire:click="openMove('{{ $cell->activityId }}')" aria-label="{{ __('program.agenda.move_aria', ['title' => $cell->title]) }}"><span aria-hidden="true">⋯</span></button>
 </article>
