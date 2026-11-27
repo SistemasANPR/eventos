@@ -110,7 +110,7 @@ class EventAgenda extends Component
         $this->moveRoom = match ($roomKey) {
             null => (string) $activity->room_id,
             'none' => '',
-            'external' => collect($agenda->places)->first(static fn (AgendaPlace $place): bool => $place->external)?->id ?? '',
+            'external' => collect($agenda->places)->first(static fn (AgendaPlace $place): bool => $place->external)->id ?? '',
             default => $roomKey,
         };
     }
