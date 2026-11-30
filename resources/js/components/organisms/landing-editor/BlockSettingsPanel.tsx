@@ -158,6 +158,8 @@ export function BlockSettingsPanel({
                 );
             case 'columns':
                 return block.columns.map((column, position) => renderColumn(block, column, position));
+            case 'site_header':
+                return renderSiteHeader(block);
             case 'call_hero':
             case 'call_dates':
             case 'call_axes':
@@ -180,6 +182,59 @@ export function BlockSettingsPanel({
             default:
                 return null;
         }
+    }
+
+    function renderSiteHeader(header: Extract<LandingBlockDraft, { type: 'site_header' }>) {
+        const urlErrors = fieldErrors('url', false);
+        const isUrlInvalid = header.url !== '' && !isHttpsUrl(header.url);
+
+        return (
+            <>
+                <LocalizedField
+                    id={fieldId('brand')}
+                    label={t('landing_editor.field.brand')}
+                    hint={t('landing_editor.field.brand_hint')}
+                    value={header.brand}
+                    onChange={(brand) => onChange({ ...header, brand })}
+                    isRequired
+                    errors={fieldErrors('brand', true)}
+                    {...common}
+                />
+                <LocalizedField
+                    id={fieldId('tagline')}
+                    label={t('landing_editor.field.tagline')}
+                    value={header.tagline}
+                    onChange={(tagline) => onChange({ ...header, tagline })}
+                    errors={fieldErrors('tagline', true)}
+                    {...common}
+                />
+                <div className="flex flex-col gap-1">
+                    <label htmlFor={fieldId('header-url')} className="text-sm font-medium text-text">
+                        {t('landing_editor.field.header_url')}
+                    </label>
+                    <input
+                        id={fieldId('header-url')}
+                        type="url"
+                        inputMode="url"
+                        placeholder="https://"
+                        value={header.url}
+                        onChange={(event) => onChange({ ...header, url: event.target.value })}
+                        aria-describedby={fieldId('header-url-hint')}
+                        aria-invalid={isUrlInvalid || urlErrors.length > 0 ? true : undefined}
+                        className={FORM_CONTROL}
+                    />
+                    <p id={fieldId('header-url-hint')} className="text-sm text-text-muted">
+                        {t('landing_editor.field.header_url_hint')}
+                    </p>
+                    {(isUrlInvalid || urlErrors.length > 0) && (
+                        <p role="alert" className="text-sm font-medium text-error">
+                            {urlErrors.length > 0 ? urlErrors.join(' ') : t('landing_editor.field.url_invalid')}
+                        </p>
+                    )}
+                </div>
+                <p className="text-base text-text-muted">{t('landing_editor.settings.site_header_note')}</p>
+            </>
+        );
     }
 
     function renderHero(hero: Extract<LandingBlockDraft, { type: 'hero' }>) {

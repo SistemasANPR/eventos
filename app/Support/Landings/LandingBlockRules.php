@@ -97,6 +97,11 @@ final class LandingBlockRules
             LandingBlockType::Spacer => [
                 'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
             ],
+            LandingBlockType::SiteHeader => [
+                'brand' => ['kind' => 'text', 'max' => 60, 'required' => true],
+                'tagline' => ['kind' => 'text', 'max' => 100],
+                'url' => ['kind' => 'url'],
+            ],
             LandingBlockType::CallHero => [
                 // Vacío = el dato de la convocatoria (título, descripción) o del evento (nombre, logotipo).
                 'title' => ['kind' => 'text', 'max' => 160],

@@ -1,14 +1,16 @@
 import { Head } from '@inertiajs/react';
+import { useMemo } from 'react';
 
-import { buildLandingView } from '@/components/organisms/call-landing/landing-view';
+import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
 import { Footer, StickyCta, TopBar } from '@/components/organisms/call-landing/LandingParts';
 import { useIsPromoReached } from '@/components/organisms/CallLanding';
 import { LandingRenderer } from '@/components/organisms/LandingRenderer';
 import { useTranslation } from '@/hooks/useTranslation';
-import { zoneLabelOf } from '@/lib/call-landing-content';
+import { buildLandingContent } from '@/lib/call-landing-content';
 import type { PublicCall } from '@/types/call';
+import type { CallLandingData, CallRouteSlugs } from '@/types/call-landing';
 import type { PublicOrganization } from '@/types/event';
-import type { PublicLandingBlock } from '@/types/landing';
+import type { PublicLandingBlock, SiteHeaderData } from '@/types/landing';
 
 interface CallLandingPageProps {
     call: PublicCall;
@@ -16,11 +18,16 @@ interface CallLandingPageProps {
     organization: PublicOrganization;
     /** Bloques de la landing propia de la convocatoria, ya resueltos por el servidor. */
     blocks: PublicLandingBlock[];
+    /** Datos reales de la convocatoria y sus rutas: con ellos se arma lo que el organizador dejó vacío (la página automática). */
+    data: CallLandingData;
+    slugs: CallRouteSlugs;
     eventUrl: string;
     privacyUrl: string | null;
     submitUrl: string | null;
     /** Página para pedir el enlace de acceso a una propuesta ya enviada (plan 034); `null` si no se ofrece. */
     authorRequestUrl?: string | null;
+    /** Encabezado que publicó la landing del evento; sin él, la barra lleva el nombre de la organización. */
+    header?: SiteHeaderData | null;
 }
 
 /**
@@ -28,10 +35,23 @@ interface CallLandingPageProps {
  * bloques que armó el organizador en el editor (el mismo `LandingRenderer` del lienzo) y la barra fija del teléfono.
  * Usar en: `Calls/Show`, cuando el servidor entrega `callLanding` y la convocatoria está en español.
  */
-export function CallLandingPage({ call, event, organization, blocks, eventUrl, privacyUrl, submitUrl, authorRequestUrl = null }: CallLandingPageProps) {
+export function CallLandingPage({
+    call,
+    event,
+    organization,
+    blocks,
+    data,
+    slugs,
+    eventUrl,
+    privacyUrl,
+    submitUrl,
+    authorRequestUrl = null,
+    header,
+}: CallLandingPageProps) {
     const { t } = useTranslation();
     const { promoRef, isReached } = useIsPromoReached('.cl-band--promo');
-    const view = buildLandingView(call, { timezoneLabel: zoneLabelOf(call.timezone) }, submitUrl);
+    const content = useMemo(() => buildLandingContent({ call, event, slugs, data }), [call, event, slugs, data]);
+    const view = buildLandingView(call, content, submitUrl);
 
     const links = [
         ...(call.showBackLink === false ? [] : [{ label: 'Volver al evento', href: eventUrl }]),
@@ -52,15 +72,10 @@ export function CallLandingPage({ call, event, organization, blocks, eventUrl, p
             <a className="cl-saltar" href="#contenido">
                 Saltar al contenido
             </a>
-            <TopBar view={view} />
+            <TopBar view={view} header={header} organizationName={organization.name} nav={navForBlocks(blocks)} />
             <main id="contenido" tabIndex={-1}>
                 <div ref={promoRef}>
-                    <LandingRenderer
-                        blocks={blocks}
-                        locale={call.locale}
-                        t={t}
-                        call={{ call, submitUrl, logoUrl: event.logoUrl ?? null }}
-                    />
+                    <LandingRenderer blocks={blocks} locale={call.locale} t={t} call={{ call, submitUrl, content }} />
                 </div>
             </main>
             <Footer links={links} />

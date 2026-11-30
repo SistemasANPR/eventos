@@ -9,8 +9,10 @@ use App\Enums\CallStatus;
 use App\Enums\LandingBlockType;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
+use App\Models\EventLanding;
 use App\Models\Organization;
 use App\Models\Track;
+use App\Support\Calls\CallLandingData;
 use App\Support\Calls\PublicCallData;
 use App\Support\Calls\ResolveCallState;
 use App\Support\Events\PublicEventData;
@@ -37,6 +39,7 @@ use Illuminate\Support\Arr;
  * - `faq`: `title` e `items: [{question, answerHtml}]`.
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
+ * - `site_header`: `brand`, `tagline` y `url` (los dos últimos pueden ser nulos).
  * - `columns`: `columns: [PublicColumn, PublicColumn]`, cada una `{kind: 'text', html}` o `{kind: 'image', url, alt}`.
  * - `call_*` (plan 033, solo con la convocatoria): los resuelve `CallBlocksResolver`.
  *
@@ -98,6 +101,7 @@ final class ResolveLandingBlocks
                     'images' => $this->gallery($event, $block, $locale, $imageUrl),
                 ],
                 LandingBlockType::Spacer => ['size' => (string) ($block['size'] ?? 'md')],
+                LandingBlockType::SiteHeader => $this->siteHeaderBlock($event, $block, $locale),
                 LandingBlockType::Columns => ['columns' => $this->columns($event, $block, $locale, $imageUrl)],
                 // Los `call_*` ya salieron arriba.
                 default => [],
@@ -105,6 +109,42 @@ final class ResolveLandingBlocks
         }
 
         return $resolved;
+    }
+
+    /**
+     * El encabezado del sitio que publicó la landing del evento (`site_header`), para las páginas de sus convocatorias:
+     * `brand`, `tagline` y `url`; `null` si la landing del evento no está publicada o no tiene ese bloque.
+     *
+     * @return array{brand: string, tagline: ?string, url: ?string}|null
+     */
+    public function siteHeader(Event $event, string $locale): ?array
+    {
+        $landing = EventLanding::currentPublished($event);
+
+        foreach ($landing->published_blocks ?? [] as $block) {
+            if (($block['type'] ?? null) === LandingBlockType::SiteHeader->value) {
+                $resolved = $this->siteHeaderBlock($event, (array) $block, $locale);
+
+                return $resolved['brand'] === '' ? null : $resolved;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $block
+     * @return array{brand: string, tagline: ?string, url: ?string}
+     */
+    private function siteHeaderBlock(Event $event, array $block, string $locale): array
+    {
+        $url = is_string($block['url'] ?? null) && $block['url'] !== '' ? $block['url'] : null;
+
+        return [
+            'brand' => $this->text($event, $block['brand'] ?? null, $locale),
+            'tagline' => $this->nullable($this->text($event, $block['tagline'] ?? null, $locale)),
+            'url' => $url,
+        ];
     }
 
     /**
@@ -138,12 +178,17 @@ final class ResolveLandingBlocks
     private function callPreview(Event $event, Organization $organization, CallForSubmissions $call, string $locale, Closure $imageUrl): array
     {
         $resolver = new CallBlocksResolver($event, $organization, $call, $locale, $imageUrl);
-        $live = $resolver->previewData();
 
         return [
             'call' => PublicCallData::from($call, $event, ResolveCallState::for($call) ?? CallState::Scheduled, $locale),
             'logoUrl' => PublicEventData::logoUrl($event, $organization),
-            ...$live,
+            // Con esto el lienzo arma la misma página automática que ve el público (textos propios de la convocatoria y datos reales).
+            'data' => CallLandingData::from($call, $event, $organization, $locale),
+            'slugs' => ['organization' => $organization->slug, 'event' => $event->slug, 'call' => $call->slug],
+            'promos' => $resolver->promoCovers(),
+            // El encabezado que publicó la landing del evento: la barra de arriba se ve igual que en la página pública.
+            'header' => $this->siteHeader($event, $locale),
+            'organizationName' => $organization->name,
         ];
     }
 

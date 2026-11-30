@@ -121,7 +121,7 @@ it('CA-033-1: opening the editor of a call creates ITS OWN landing, in draft, wi
         ->and($event->landing()->sole()->id)->toBe($eventLanding->id);
 });
 
-it('CA-033-2: the editor of a call receives its own blocks, the template and the live data of the call', function (): void {
+it('CA-033-2: the editor of a call receives its own blocks, the template and the data to draw the same page as the public', function (): void {
     [$organization, $event, $admin] = formScenario();
     $event->forceFill(['status' => EventStatus::Published])->save();
     $call = clCall($organization, $event);
@@ -133,8 +133,10 @@ it('CA-033-2: the editor of a call receives its own blocks, the template and the
         ->and(array_column($props['blocks'], 'type'))->toBe(CL_TEMPLATE_TYPES)
         ->and(array_column($props['template'], 'type'))->toBe(CL_TEMPLATE_TYPES)
         ->and($props['preview']['call']['call']['title'])->toBe('Ponencias ponencias')
-        ->and($props['preview']['call'])->toHaveKeys(['call', 'logoUrl', 'liveItems', 'form', 'promos'])
-        ->and($props['translations']['call_template']['axes_title'])->toBe('Ejes temáticos')
+        ->and($props['preview']['call'])->toHaveKeys(['call', 'logoUrl', 'data', 'slugs', 'promos'])
+        ->and($props['preview']['call']['slugs'])->toBe(['organization' => $organization->slug, 'event' => $event->slug, 'call' => 'ponencias'])
+        // La plantilla solo es la estructura: sin textos de relleno, la sección muestra lo de la página automática.
+        ->and($props['template'][0])->toMatchArray(['type' => 'call_hero'])
         ->and($props['publicUrl'])->toBe("/{$organization->slug}/events/{$event->slug}/call/ponencias");
 });
 
@@ -273,14 +275,14 @@ it('CA-033-10: the public page of a call uses its own landing once published, wi
         ->has('callLanding.blocks', 7)
         ->where('callLanding.blocks.0.type', 'call_hero')
         ->where('callLanding.blocks.0.title', 'Título propio')
-        // Lo vivo sale de la convocatoria y del evento, no de la landing.
-        ->where('callLanding.blocks.0.lede', 'Envía tu ponencia')
+        // Lo que el organizador no escribió llega vacío: la página lo completa con la automática (título, texto, pasos...).
+        ->where('callLanding.blocks.0.lede', '')
         ->where('callLanding.blocks.1.venue', ['name' => 'Parque Central', 'note' => 'Mazatlán'])
-        ->where('callLanding.blocks.2.axes.0.name', 'Eje uno')
-        ->where('callLanding.blocks.3.items.0', fn ($line) => str_contains((string) $line, 'persona') || str_contains((string) $line, 'individual'))
-        ->has('callLanding.blocks.6.promos', 1)
-        ->where('callLanding.blocks.6.promos.0.title', $other->getTranslation('title', 'es'))
-        ->where('callLanding.blocks.6.promos.0.button', 'Ver convocatoria'));
+        ->where('callLanding.blocks.3.items', [])
+        ->where('callLanding.blocks.4.steps', [])
+        // Los datos reales (ejes, formulario, otras convocatorias) llegan en `landing`, los mismos de la página automática.
+        ->where('landing.otherCalls.0.slug', $other->slug)
+        ->has('landing.formProposal'));
 });
 
 it('CA-033-11: a call landing in draft changes nothing on the public page, and the event page ignores call landings', function (): void {
@@ -331,4 +333,58 @@ it('CA-033-12: the cover image of a call landing is served only while it is publ
     // La convocatoria vuelve a borrador: la imagen deja de verse.
     CurrentOrganization::run($organization, fn () => $call->forceFill(['status' => CallStatus::Draft])->save());
     $this->get($url)->assertNotFound();
+});
+
+it('CA-033-19: the header is a block of the landing of the event, and the public page of a call receives it once published', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $event->forceFill(['status' => EventStatus::Published])->save();
+    clCall($organization, $event);
+    clLogin($organization, $admin);
+    $page = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
+    assert($page instanceof EditEventLanding);
+    $landing = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+    $url = "/{$organization->slug}/events/{$event->slug}/call/ponencias?lang=es";
+
+    $blocks = clDraft($landing);
+    array_unshift($blocks, ['id' => 'new-1', 'type' => 'site_header', 'brand' => ['es' => 'ANPR México'], 'tagline' => ['es' => 'Asociación'], 'url' => 'https://anpr.org.mx']);
+    $saved = $page->saveDraft($blocks, $landing->version);
+    expect($saved['ok'])->toBeTrue();
+
+    // Mientras sea borrador, la página de la convocatoria no lo usa.
+    Auth::logout();
+    CurrentOrganization::forget();
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $props) => $props->where('header', null));
+
+    clLogin($organization, $admin);
+    $fresh = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+    expect($page->publish(clDraft($fresh), $fresh->version)['ok'])->toBeTrue();
+
+    Auth::logout();
+    CurrentOrganization::forget();
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $props) => $props
+        ->where('header', ['brand' => 'ANPR México', 'tagline' => 'Asociación', 'url' => 'https://anpr.org.mx']));
+});
+
+it('CA-033-20: the header is rejected in the landing of a call, and the landing of the event admits only one', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $call = clCall($organization, $event);
+    clLogin($organization, $admin);
+    clProps($organization, $event, $call);
+    $header = ['id' => 'new-1', 'type' => 'site_header', 'brand' => ['es' => 'ANPR México']];
+
+    $callPage = clEditor($organization, $event, $call);
+    $callBlocks = clDraft(EventLanding::query()->where('call_id', $call->id)->sole());
+    $callBlocks[] = $header;
+    $rejected = $callPage->saveDraft($callBlocks, 1);
+    expect($rejected['ok'])->toBeFalse()->and($rejected['errors'])->toHaveKey('blocks.'.(count($callBlocks) - 1).'.type');
+
+    $eventPage = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
+    assert($eventPage instanceof EditEventLanding);
+    $eventBlocks = clDraft(EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole());
+    $twice = $eventPage->saveDraft([...$eventBlocks, $header, ['id' => 'new-2'] + $header], 1);
+    expect($twice['ok'])->toBeFalse()->and($twice['errors'])->toHaveKey('blocks');
+
+    // Sin nombre no se guarda: es obligatorio.
+    $unnamed = $eventPage->saveDraft([...$eventBlocks, ['id' => 'new-3', 'type' => 'site_header', 'brand' => ['es' => '']]], 1);
+    expect($unnamed['ok'])->toBeFalse();
 });

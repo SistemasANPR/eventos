@@ -5,6 +5,7 @@ import { Rich } from '@/components/organisms/call-landing/Rich';
 import { RichText } from '@/components/atoms/RichText';
 import type { LandingStatus } from '@/lib/call-landing-view';
 import type { CallLandingContent, LandingAxis, LandingFaq, LandingPromo, LandingStep } from '@/types/call-landing';
+import type { SiteHeaderData } from '@/types/landing';
 
 /** Lo que se calcula con los datos reales de la convocatoria: estado, fechas y botón al formulario. */
 export interface LandingView {
@@ -29,7 +30,14 @@ const TRIANGLES: { style: Record<string, string>; isFar: boolean }[] = [
     { style: { '--c': 'var(--ev-acento-2)', '--s': '18px', '--r': '40deg', bottom: '30%', left: '1.5%' }, isFar: true },
 ];
 
-const NAV = [
+/** Un enlace del menú del encabezado: lleva a una sección de la página. */
+export interface NavItem {
+    href: string;
+    label: string;
+}
+
+/** El menú completo de la landing automática, que siempre tiene todas sus secciones. */
+export const FULL_NAV: NavItem[] = [
     { href: '#fechas', label: 'Fechas' },
     { href: '#ejes', label: 'Ejes temáticos' },
     { href: '#requisitos', label: 'Requisitos' },
@@ -59,20 +67,51 @@ export function Cta({ view, className, children }: CtaProps) {
     );
 }
 
-export function TopBar({ view }: { view: LandingView }) {
+/**
+ * Barra de arriba de la landing de una convocatoria: el nombre (con subtítulo y enlace) que se define en el encabezado de
+ * la landing del evento, el menú con las secciones de ESTA página y el botón al formulario. Sin encabezado definido lleva
+ * el nombre de la organización.
+ */
+export function TopBar({
+    view,
+    header,
+    organizationName,
+    nav = FULL_NAV,
+}: {
+    view: LandingView;
+    header?: SiteHeaderData | null;
+    organizationName: string;
+    nav?: NavItem[];
+}) {
+    const brand = header?.brand ?? organizationName;
+    const tagline = header?.tagline ?? null;
+    const url = header?.url ?? null;
+    const mark = (
+        <>
+            {brand}
+            {tagline !== null && <small>{tagline}</small>}
+        </>
+    );
+
     return (
         <header className="cl-anpr-bar">
             <div className="cl-in">
-                <a className="cl-anpr-marca" href="https://anpr.org.mx">
-                    ANPR México<small>Asociación Nacional de Parques y Recreación</small>
-                </a>
-                <nav className="cl-anpr-nav" aria-label="Secciones de la convocatoria">
-                    {NAV.map((item) => (
-                        <a key={item.href} href={item.href}>
-                            {item.label}
-                        </a>
-                    ))}
-                </nav>
+                {url === null ? (
+                    <span className="cl-anpr-marca">{mark}</span>
+                ) : (
+                    <a className="cl-anpr-marca" href={url}>
+                        {mark}
+                    </a>
+                )}
+                {nav.length > 0 && (
+                    <nav className="cl-anpr-nav" aria-label="Secciones de la convocatoria">
+                        {nav.map((item) => (
+                            <a key={item.href} href={item.href}>
+                                {item.label}
+                            </a>
+                        ))}
+                    </nav>
+                )}
                 <Cta view={view} className="cl-btn cl-btn--mini" />
             </div>
         </header>

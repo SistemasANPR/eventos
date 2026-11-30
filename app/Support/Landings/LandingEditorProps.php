@@ -33,8 +33,7 @@ final class LandingEditorProps
             'locales' => $locales,
             'defaultLocale' => $event->default_locale,
             // Los mismos textos de `lang/public.php` que el sitio público; el editor añade los suyos (`landing_editor.*`).
-            // Con una convocatoria (plan 033) se añaden los textos de relleno de su plantilla.
-            'translations' => $call === null ? Lang::get('public') : [...Lang::get('public'), 'call_template' => Lang::get('landings.call_template')],
+            'translations' => Lang::get('public'),
             'preview' => $resolve->preview($event, $organization, $event->default_locale, $call, LandingImageUrls::forEditor($event, $organization, $landing)),
             // Sin página pública (evento archivado o sin publicar, o convocatoria en borrador) no hay enlace que ofrecer (plan 032, CA-032-6).
             'publicUrl' => $call === null ? PublicPageAvailability::eventUrl($event, $organization) : self::callUrl($event, $organization, $call),

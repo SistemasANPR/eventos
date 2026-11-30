@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFrame';
+import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
+import { TopBar } from '@/components/organisms/call-landing/LandingParts';
 import { LandingRenderer } from '@/components/organisms/LandingRenderer';
+import { buildLandingContent } from '@/lib/call-landing-content';
 import { BUTTON_SECONDARY, FOCUS_RING } from '@/lib/classes';
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
@@ -58,14 +61,44 @@ export function EditorCanvas({
     const elements = useRef(new Map<string, HTMLElement>());
 
     const resolved = useMemo(
-        () => blocks.map((block) => resolveDraftBlock(block, locale, defaultLocale, preview, (key) => t(`call_template.${key}`))),
-        [blocks, locale, defaultLocale, preview, t],
+        () => blocks.map((block) => resolveDraftBlock(block, locale, defaultLocale, preview)),
+        [blocks, locale, defaultLocale, preview],
     );
-    // En el editor de una convocatoria, el lienzo dibuja con el diseño de su landing y lee de ella fechas y estado.
-    const call = useMemo(
-        () => (preview.call === undefined ? undefined : { call: preview.call.call, submitUrl: null, logoUrl: preview.call.logoUrl }),
-        [preview.call],
-    );
+    // En el editor de una convocatoria, el lienzo dibuja con el diseño de su landing y, donde el bloque está vacío, con la
+    // misma página automática que ve el público (sus textos propios y sus datos reales).
+    const call = useMemo(() => {
+        const live = preview.call;
+
+        return live === undefined
+            ? undefined
+            : {
+                  call: live.call,
+                  submitUrl: null,
+                  content: buildLandingContent({
+                      call: live.call,
+                      event: { name: preview.event.name, logoUrl: live.logoUrl },
+                      slugs: live.slugs,
+                      data: live.data,
+                  }),
+              };
+    }, [preview.call, preview.event.name]);
+    // La barra de arriba de la landing de una convocatoria: su menú sigue a las secciones que se van agregando.
+    const topBar = useMemo(() => {
+        if (call === undefined || preview.call === undefined) {
+            return null;
+        }
+
+        return (
+            <div className="cl" inert>
+                <TopBar
+                    view={buildLandingView(call.call, call.content, null)}
+                    header={preview.call.header}
+                    organizationName={preview.call.organizationName}
+                    nav={navForBlocks(blocks)}
+                />
+            </div>
+        );
+    }, [call, preview.call, blocks]);
 
     useEffect(() => {
         if (focusRequest !== null) {
@@ -167,6 +200,7 @@ export function EditorCanvas({
 
     return (
         <ViewportFrame viewport={viewport} title={t(`landing_editor.viewport.frame_${viewport}`)}>
+            {topBar}
             <LandingRenderer blocks={resolved} locale={locale} t={t} call={call} wrapBlock={wrapBlock} />
         </ViewportFrame>
     );

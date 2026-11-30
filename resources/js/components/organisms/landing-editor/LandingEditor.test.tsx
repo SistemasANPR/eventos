@@ -299,7 +299,7 @@ describe('LandingEditor', () => {
         const library = screen.getByRole('region', { name: 'landing_editor.library.title' });
         const additions = within(library).getAllByRole('button');
 
-        expect(additions).toHaveLength(9);
+        expect(additions).toHaveLength(10);
         additions.forEach((add) => expect(add).toBeDisabled());
     });
 

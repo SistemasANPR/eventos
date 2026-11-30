@@ -178,8 +178,19 @@ export function LandingEditor({
             return;
         }
 
+        // El encabezado es único y va siempre arriba: si ya hay uno, se selecciona en vez de añadir otro.
+        const existingHeader = type === 'site_header' ? blocks.find((block) => block.type === 'site_header') : undefined;
+
+        if (existingHeader !== undefined) {
+            setSelectedId(existingHeader.id);
+            setSidePanel('settings');
+            focusBlock(existingHeader.id);
+
+            return;
+        }
+
         const created = createBlock(type, locales);
-        const at = selectedIndex === -1 ? blocks.length : selectedIndex + 1;
+        const at = type === 'site_header' ? 0 : selectedIndex === -1 ? blocks.length : selectedIndex + 1;
 
         setBlocks([...blocks.slice(0, at), created, ...blocks.slice(at)]);
         setSelectedId(created.id);

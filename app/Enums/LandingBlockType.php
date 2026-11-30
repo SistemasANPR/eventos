@@ -9,7 +9,9 @@ namespace App\Enums;
  * lista no se guarda ni se renderiza. Los bloques `event_info`, `calls` y `tracks` no guardan copia de datos:
  * se leen del evento al mostrar la página. Los bloques `call_*` (plan 033) son las secciones de la landing de
  * una CONVOCATORIA: solo se admiten en la landing de una convocatoria y leen sus fechas, ejes, formulario y
- * demás convocatorias al mostrar la página; guardan solo los textos que el organizador personaliza.
+ * demás convocatorias al mostrar la página; guardan solo los textos que el organizador personaliza. El bloque
+ * `site_header` es el encabezado del sitio (nombre, subtítulo y enlace): solo la landing del evento lo admite, una
+ * vez, y las páginas de sus convocatorias lo leen de ahí.
  */
 enum LandingBlockType: string
 {
@@ -22,6 +24,7 @@ enum LandingBlockType: string
     case ImageGallery = 'image_gallery';
     case Spacer = 'spacer';
     case Columns = 'columns';
+    case SiteHeader = 'site_header';
     case CallHero = 'call_hero';
     case CallDates = 'call_dates';
     case CallAxes = 'call_axes';

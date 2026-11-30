@@ -5,10 +5,13 @@ import { BlockLibrary } from '@/components/organisms/landing-editor/BlockLibrary
 import { CallLandingPage } from '@/components/organisms/CallLandingPage';
 import { LandingEditor } from '@/components/organisms/landing-editor/LandingEditor';
 import { LandingRenderer } from '@/components/organisms/LandingRenderer';
-import { blockTypesFor, createBlock } from '@/lib/landing-blocks';
+import { navForBlocks } from '@/components/organisms/call-landing/landing-view';
+import { buildLandingContent } from '@/lib/call-landing-content';
+import { blockTypesFor, createBlock, emptyStepItem } from '@/lib/landing-blocks';
 import { countMissingTexts, resolveDraftBlock } from '@/lib/landing-draft';
 import { createTranslate, type Translate } from '@/lib/translate';
 import type { PublicCall } from '@/types/call';
+import type { CallLandingData, CallRouteSlugs } from '@/types/call-landing';
 import type { LandingBlockDraft, LandingEditorApi, LandingPreviewData, PublicLandingBlock } from '@/types/landing';
 
 vi.mock('@/hooks/useTranslation', () => ({
@@ -36,7 +39,20 @@ const call: PublicCall = {
     tracks: [],
 };
 
-const context = { call, submitUrl: '/parques/events/congreso/call/ponencias/submit?lang=es', logoUrl: '/logo.png' };
+const event = { name: 'Congreso', logoUrl: '/logo.png' };
+const slugs: CallRouteSlugs = { organization: 'parques', event: 'congreso', call: 'ponencias' };
+const data: CallLandingData = {
+    minParticipants: 1,
+    maxParticipants: 3,
+    formProposal: [{ name: 'Resumen de la propuesta', isRequired: true }],
+    formParticipant: [],
+    otherCalls: [{ slug: 'posters', title: 'Pósters', description: 'Comparte tu trabajo', url: '/otra' }],
+};
+
+/** La página automática de la convocatoria: lo que muestra una sección cuando el organizador la deja vacía. */
+const automatic = buildLandingContent({ call, event, slugs, data });
+const submitUrl = '/parques/events/congreso/call/ponencias/submit?lang=es';
+const context = { call, submitUrl, content: automatic };
 
 const sections: PublicLandingBlock[] = [
     {
@@ -56,7 +72,7 @@ const sections: PublicLandingBlock[] = [
         resultsLabel: 'Marzo de 2027',
         venue: { name: 'Parque Central', note: 'Mazatlán' },
     },
-    { id: 'a', type: 'call_axes', title: 'Ejes', intro: 'Elige uno', axes: [{ name: 'Ciencia', description: 'Investigación' }] },
+    { id: 'a', type: 'call_axes', title: 'Ejes', intro: 'Elige uno' },
     {
         id: 'r',
         type: 'call_requirements',
@@ -64,19 +80,26 @@ const sections: PublicLandingBlock[] = [
         intro: null,
         items: ['Participa **solo**'],
         buttonLabel: 'Abrir el formulario',
-        form: {
-            title: 'Lo que pide',
-            requiredNote: '* obligatorio',
-            groups: [{ title: 'Propuesta', fields: [{ name: 'Resumen', isRequired: true }] }],
-        },
     },
     { id: 's', type: 'call_steps', title: 'Pasos', steps: [{ icon: 'doc', title: 'Prepara', text: 'Reúne todo' }] },
     { id: 'f', type: 'faq', title: null, items: [{ question: '¿Dónde?', answerHtml: '<p>Aquí</p>' }] },
     {
         id: 'p',
         type: 'call_promos',
-        promos: [{ url: '/otra', title: 'Pósters', text: 'Comparte tu trabajo', button: 'Ver convocatoria', coverUrl: null }],
+        buttonLabel: 'Postular',
+        promos: [{ url: '/otra', coverUrl: '/otra.webp' }],
     },
+];
+
+/** Los mismos bloques sin ningún texto escrito: el organizador no cambió nada de la plantilla. */
+const untouched: PublicLandingBlock[] = [
+    { id: 'h', type: 'call_hero', title: '', eventLine: '', lede: '', notice: null, imageUrl: null, imageAlt: null },
+    { id: 'd', type: 'call_dates', timezoneLabel: null, resultsLabel: null, venue: null },
+    { id: 'a', type: 'call_axes', title: '', intro: '' },
+    { id: 'r', type: 'call_requirements', title: '', intro: null, items: [], buttonLabel: '' },
+    { id: 's', type: 'call_steps', title: '', steps: [] },
+    { id: 'f', type: 'faq', title: null, items: [] },
+    { id: 'p', type: 'call_promos', buttonLabel: '', promos: [] },
 ];
 
 describe('LandingRenderer with a call (plan 033)', () => {
@@ -88,15 +111,44 @@ describe('LandingRenderer with a call (plan 033)', () => {
         expect(screen.getByText('24 de noviembre de 2026')).toBeInTheDocument();
         expect(screen.getByText('Marzo de 2027')).toBeInTheDocument();
         expect(screen.getByText('Parque Central')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 3, name: 'Ciencia' })).toBeInTheDocument();
-        expect(screen.getByText('Resumen')).toBeInTheDocument();
+        expect(screen.getByText('Resumen de la propuesta')).toBeInTheDocument();
         expect(screen.getByText('solo').tagName).toBe('STRONG');
         expect(screen.getByText('Prepara')).toBeInTheDocument();
         expect(screen.getByText('¿Dónde?')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /Pósters/ })).toHaveAttribute('href', '/otra');
+        expect(screen.getByRole('link', { name: /Postular/ })).toBeInTheDocument();
         screen
             .getAllByRole('link', { name: 'Enviar propuesta' })
             .forEach((link) => expect(link).toHaveAttribute('href', context.submitUrl));
+    });
+
+    it('CA-033-17: with no text written, every section shows the automatic page of the call (same title, texts, steps and questions)', () => {
+        const { container } = render(<LandingRenderer blocks={untouched} locale="es" t={t} call={context} />);
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Convocatoria de ponencias' })).toBeInTheDocument();
+        expect(screen.getByText('Envía tu propuesta')).toBeInTheDocument();
+        expect(screen.getByText('Resumen de la propuesta')).toBeInTheDocument();
+        automatic.steps.forEach((step) => expect(screen.getAllByText(step.title).length).toBeGreaterThan(0));
+        expect(screen.getByText('¿Cuándo cierra la convocatoria?')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /Pósters/ })).toHaveAttribute('href', '/otra');
+        expect(container.querySelector('#requisitos')).not.toBeNull();
+    });
+
+    it('CA-033-17: a call with its own curated texts and cover shows them in the empty sections', () => {
+        const curated = buildLandingContent({
+            call,
+            event,
+            slugs: { organization: 'convocatorias', event: 'congreso-parques-2027', call: 'registro-de-poster-cientifico' },
+            data,
+        });
+        render(<LandingRenderer blocks={untouched} locale="es" t={t} call={{ call, submitUrl, content: curated }} />);
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Exhibe tu póster científico' })).toBeInTheDocument();
+        expect(screen.getByText('No necesitas ser miembro de la ANPR México')).toBeInTheDocument();
+        expect(screen.getByRole('img', { name: /Pósters Científicos/ })).toHaveAttribute(
+            'src',
+            expect.stringContaining('portada-posters-cientificos'),
+        );
     });
 
     it('CA-033-15: uses the logo of the event as the cover when the section has no image, and its own image when it has one', () => {
@@ -121,7 +173,7 @@ describe('LandingRenderer with a call (plan 033)', () => {
                 blocks={sections.slice(0, 1)}
                 locale="es"
                 t={t}
-                call={{ call: { ...call, state: 'closed' }, submitUrl: null, logoUrl: null }}
+                call={{ call: { ...call, state: 'closed' }, submitUrl: null, content: automatic }}
             />,
         );
 
@@ -162,6 +214,8 @@ describe('CallLandingPage', () => {
                 event={{ name: 'Congreso', logoUrl: null }}
                 organization={{ name: 'Parques', slug: 'parques' }}
                 blocks={sections}
+                data={data}
+                slugs={slugs}
                 eventUrl="/parques/events/congreso?lang=es"
                 privacyUrl="/parques/events/congreso/privacy"
                 submitUrl={context.submitUrl}
@@ -188,16 +242,8 @@ const preview: LandingPreviewData = {
     },
     calls: [],
     tracks: [{ name: 'Eje uno', description: null }],
-    call: {
-        call,
-        logoUrl: null,
-        liveItems: ['Participa **en equipo**'],
-        form: null,
-        promos: [{ url: '/otra', title: 'Pósters', text: 'Texto', button: 'Ver convocatoria', coverUrl: null }],
-    },
+    call: { call, logoUrl: null, data, slugs, promos: [], header: null, organizationName: 'Parques' },
 };
-
-const defaults = (key: string): string => `relleno:${key}`;
 
 describe('call blocks in the draft (plan 033)', () => {
     it('every call section can be created empty and has valid starting values', () => {
@@ -221,24 +267,16 @@ describe('call blocks in the draft (plan 033)', () => {
         expect(blockTypesFor('call')).toContain('hero');
     });
 
-    it('an empty text falls back to the data of the call or the template text, a written one wins', () => {
+    it('an empty text stays empty (the section then shows the automatic page), a written one wins', () => {
         const hero = createBlock('call_hero', ['es', 'en']);
-        const axes = createBlock('call_axes', ['es', 'en']);
 
-        expect(resolveDraftBlock(hero, 'es', 'es', preview, defaults)).toMatchObject({
-            title: 'Convocatoria de ponencias',
-            eventLine: 'Congreso Parques',
-            lede: 'Envía tu propuesta',
-        });
-        expect(resolveDraftBlock(axes, 'es', 'es', preview, defaults)).toMatchObject({ title: 'relleno:axes_title', axes: preview.tracks });
-        expect(
-            resolveDraftBlock({ ...hero, title: { es: 'Mío', en: '' } } as LandingBlockDraft, 'es', 'es', preview, defaults),
-        ).toMatchObject({
+        expect(resolveDraftBlock(hero, 'es', 'es', preview)).toMatchObject({ title: '', eventLine: '', lede: '' });
+        expect(resolveDraftBlock({ ...hero, title: { es: 'Mío', en: '' } } as LandingBlockDraft, 'es', 'es', preview)).toMatchObject({
             title: 'Mío',
         });
     });
 
-    it('requirements add the live lines before the custom ones and skip the empty custom lines', () => {
+    it('requirements keep only the written lines and skip the empty ones', () => {
         const base = createBlock('call_requirements', ['es', 'en']);
         const block = {
             ...base,
@@ -248,15 +286,76 @@ describe('call blocks in the draft (plan 033)', () => {
             ],
         } as LandingBlockDraft;
 
-        expect(resolveDraftBlock(block, 'es', 'es', preview, defaults)).toMatchObject({ items: ['Participa **en equipo**', 'Uno'] });
+        expect(resolveDraftBlock(block, 'es', 'es', preview)).toMatchObject({ items: ['Uno'] });
     });
 
     it('counts the required texts that are missing in a language (steps need title and text, a venue-less date none)', () => {
-        const steps = createBlock('call_steps', ['es', 'en']);
+        const steps = { ...createBlock('call_steps', ['es', 'en']), items: [emptyStepItem(['es', 'en'])] } as LandingBlockDraft;
         const dates = createBlock('call_dates', ['es', 'en']);
 
         expect(countMissingTexts(steps, 'es')).toBe(2);
         expect(countMissingTexts(dates, 'es')).toBe(0);
+    });
+});
+
+describe('site header and menu of a call (plan 033)', () => {
+    const baseProps = {
+        call,
+        event,
+        organization: { name: 'Parques', slug: 'parques' },
+        data,
+        slugs,
+        eventUrl: '/parques/events/congreso?lang=es',
+        privacyUrl: null,
+        submitUrl,
+    };
+
+    it('CA-033-18: the top bar uses the header of the event landing, with its link, and the menu follows the sections of the call', () => {
+        render(
+            <CallLandingPage
+                {...baseProps}
+                blocks={sections.filter((block) => block.type === 'call_hero' || block.type === 'call_dates' || block.type === 'faq')}
+                header={{ brand: 'ANPR México', tagline: 'Asociación Nacional de Parques', url: 'https://anpr.org.mx' }}
+            />,
+        );
+
+        const bar = within(screen.getByRole('banner'));
+        expect(bar.getByRole('link', { name: /ANPR México/ })).toHaveAttribute('href', 'https://anpr.org.mx');
+        expect(bar.getByText('Asociación Nacional de Parques')).toBeInTheDocument();
+        expect(bar.getAllByRole('navigation')[0]).toBeDefined();
+        expect(bar.getByRole('link', { name: 'Fechas' })).toHaveAttribute('href', '#fechas');
+        expect(bar.getByRole('link', { name: 'Preguntas' })).toHaveAttribute('href', '#preguntas');
+        expect(bar.queryByRole('link', { name: 'Ejes temáticos' })).not.toBeInTheDocument();
+        expect(bar.queryByRole('link', { name: 'Requisitos' })).not.toBeInTheDocument();
+    });
+
+    it('CA-033-18: without a header the bar carries the name of the organization, and the menu keeps the order of the sections', () => {
+        render(<CallLandingPage {...baseProps} blocks={sections} header={null} />);
+
+        const bar = within(screen.getByRole('banner'));
+        expect(bar.getByText('Parques')).toBeInTheDocument();
+        expect(bar.queryByRole('link', { name: 'Parques' })).not.toBeInTheDocument();
+        expect(navForBlocks(sections).map((item) => item.label)).toEqual(['Fechas', 'Ejes temáticos', 'Requisitos', 'Preguntas']);
+    });
+
+    it('CA-033-19: the header is a block of the event landing only: the event library offers it first and the one of a call does not', () => {
+        expect(blockTypesFor('event')[0]).toBe('site_header');
+        expect(blockTypesFor('call')).not.toContain('site_header');
+        expect(createBlock('site_header', ['es', 'en'])).toMatchObject({ type: 'site_header', url: '' });
+    });
+
+    it('CA-033-19: the header block draws its name and tagline in the page of the event, with a link when it has one', () => {
+        const header: PublicLandingBlock = {
+            id: 'x',
+            type: 'site_header',
+            brand: 'ANPR México',
+            tagline: 'Parques',
+            url: 'https://anpr.org.mx',
+        };
+        render(<LandingRenderer blocks={[header]} locale="es" t={t} />);
+
+        expect(screen.getByRole('link', { name: /ANPR México/ })).toHaveAttribute('href', 'https://anpr.org.mx');
+        expect(screen.getByText('Parques')).toBeInTheDocument();
     });
 });
 

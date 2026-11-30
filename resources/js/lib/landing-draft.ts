@@ -100,6 +100,11 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             ];
         case 'call_promos':
             return [{ path: 'buttonLabel', text: block.buttonLabel, isRequired: false }];
+        case 'site_header':
+            return [
+                { path: 'brand', text: block.brand, isRequired: true },
+                { path: 'tagline', text: block.tagline, isRequired: false },
+            ];
         case 'event_info':
         case 'spacer':
             return [];
@@ -120,13 +125,9 @@ export function resolveDraftBlock(
     locale: string,
     defaultLocale: string,
     preview: LandingPreviewData,
-    /** Texto de relleno de la plantilla de convocatoria por clave (`axes_title`...); sin él, vacío. */
-    template: (key: string) => string = () => '',
 ): PublicLandingBlock {
     const text = (value: LocalizedText): string => pickText(value, locale, defaultLocale);
     const optional = (value: LocalizedText): string | null => pickOptionalText(value, locale, defaultLocale);
-    const orDefault = (value: LocalizedText, key: string): string => optional(value) ?? template(key);
-    const call = preview.call;
 
     switch (block.type) {
         case 'hero': {
@@ -174,13 +175,22 @@ export function resolveDraftBlock(
                 type: 'columns',
                 columns: [resolveColumn(block.columns[0], text), resolveColumn(block.columns[1], text)],
             };
+        case 'site_header':
+            return {
+                id: block.id,
+                type: 'site_header',
+                brand: text(block.brand),
+                tagline: optional(block.tagline),
+                url: block.url === '' ? null : block.url,
+            };
         case 'call_hero':
             return {
                 id: block.id,
                 type: 'call_hero',
-                title: optional(block.title) ?? call?.call.title ?? '',
-                eventLine: optional(block.eventLine) ?? preview.event.name,
-                lede: optional(block.lede) ?? call?.call.description ?? '',
+                // Vacío = lo de la página automática de la convocatoria: lo completa `CallBlocks`.
+                title: text(block.title),
+                eventLine: text(block.eventLine),
+                lede: text(block.lede),
                 notice: optional(block.notice),
                 imageUrl: block.image?.url ?? null,
                 imageAlt: block.image === null ? null : optional(block.imageAlt),
@@ -200,32 +210,31 @@ export function resolveDraftBlock(
             return {
                 id: block.id,
                 type: 'call_axes',
-                title: orDefault(block.title, 'axes_title'),
-                intro: orDefault(block.intro, 'axes_intro'),
-                axes: preview.tracks,
+                title: text(block.title),
+                intro: text(block.intro),
             };
         case 'call_requirements':
             return {
                 id: block.id,
                 type: 'call_requirements',
-                title: orDefault(block.title, 'requirements_title'),
-                intro: orDefault(block.intro, 'requirements_intro'),
-                items: [...(call?.liveItems ?? []), ...block.items.map((item) => text(item.text)).filter((item) => item !== '')],
-                buttonLabel: orDefault(block.buttonLabel, 'requirements_button'),
-                form: call?.form ?? null,
+                title: text(block.title),
+                intro: optional(block.intro),
+                items: block.items.map((item) => text(item.text)).filter((item) => item !== ''),
+                buttonLabel: text(block.buttonLabel),
             };
         case 'call_steps':
             return {
                 id: block.id,
                 type: 'call_steps',
-                title: orDefault(block.title, 'steps_title'),
+                title: text(block.title),
                 steps: block.items.map((item) => ({ icon: item.icon, title: text(item.title), text: text(item.text) })),
             };
         case 'call_promos':
             return {
                 id: block.id,
                 type: 'call_promos',
-                promos: (call?.promos ?? []).map((promo) => ({ ...promo, button: orDefault(block.buttonLabel, 'promo_button') })),
+                buttonLabel: text(block.buttonLabel),
+                promos: preview.call?.promos ?? [],
             };
     }
 }

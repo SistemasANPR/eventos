@@ -1,5 +1,5 @@
 import type { CallState, PublicCall, PublicTrack } from '@/types/call';
-import type { LandingIconName } from '@/types/call-landing';
+import type { CallLandingData, CallRouteSlugs, LandingIconName } from '@/types/call-landing';
 import type { TimeFormat } from '@/types/event';
 import type { Translations } from '@/types/inertia';
 
@@ -16,7 +16,17 @@ import type { Translations } from '@/types/inertia';
 
 /** Tipos de bloque de la lista blanca (DA-3): coincide con `App\Enums\LandingBlockType`. */
 export type LandingBlockType =
-    'hero' | 'rich_text' | 'event_info' | 'calls' | 'tracks' | 'faq' | 'image_gallery' | 'spacer' | 'columns' | CallLandingBlockType;
+    | 'hero'
+    | 'rich_text'
+    | 'event_info'
+    | 'calls'
+    | 'tracks'
+    | 'faq'
+    | 'image_gallery'
+    | 'spacer'
+    | 'columns'
+    | 'site_header'
+    | CallLandingBlockType;
 
 /** Secciones propias de la landing de una convocatoria (plan 033). */
 export type CallLandingBlockType = 'call_hero' | 'call_dates' | 'call_axes' | 'call_requirements' | 'call_steps' | 'call_promos';
@@ -162,31 +172,18 @@ export interface PublicCallDatesBlock extends PublicBlockBase {
 
 export interface PublicCallAxesBlock extends PublicBlockBase {
     type: 'call_axes';
+    /** Vacío = el título de la página automática de la convocatoria. */
     title: string;
     intro: string;
-    axes: PublicTrack[];
-}
-
-export interface PublicFormField {
-    name: string;
-    isRequired: boolean;
-}
-
-export interface PublicCallForm {
-    title: string;
-    requiredNote: string;
-    groups: { title: string; fields: PublicFormField[] }[];
 }
 
 export interface PublicCallRequirementsBlock extends PublicBlockBase {
     type: 'call_requirements';
     title: string;
     intro: string | null;
-    /** Texto con partes en negrita entre `**`. */
+    /** Texto con partes en negrita entre `**`. Vacío = los requisitos de la página automática. */
     items: string[];
     buttonLabel: string;
-    /** Vista previa de lo que pide el formulario publicado; `null` si la convocatoria no tiene uno. */
-    form: PublicCallForm | null;
 }
 
 export interface PublicCallStep {
@@ -201,17 +198,17 @@ export interface PublicCallStepsBlock extends PublicBlockBase {
     steps: PublicCallStep[];
 }
 
-export interface PublicCallPromo {
+/** La portada propia de otra convocatoria (la imagen de su landing publicada), por la dirección de su página. */
+export interface PublicCallPromoCover {
     url: string;
-    title: string;
-    text: string;
-    button: string;
-    coverUrl: string | null;
+    coverUrl: string;
 }
 
 export interface PublicCallPromosBlock extends PublicBlockBase {
     type: 'call_promos';
-    promos: PublicCallPromo[];
+    /** Vacío = el texto del botón de la página automática. */
+    buttonLabel: string;
+    promos: PublicCallPromoCover[];
 }
 
 export type PublicLandingBlock =
@@ -229,7 +226,19 @@ export type PublicLandingBlock =
     | PublicFaqBlock
     | PublicImageGalleryBlock
     | PublicSpacerBlock
-    | PublicColumnsBlock;
+    | PublicColumnsBlock
+    | PublicSiteHeaderBlock;
+
+/** Encabezado del sitio: nombre, subtítulo y enlace. Lo publica la landing del evento y lo usan también las páginas de sus convocatorias. */
+export interface SiteHeaderData {
+    brand: string;
+    tagline: string | null;
+    url: string | null;
+}
+
+export interface PublicSiteHeaderBlock extends PublicBlockBase, SiteHeaderData {
+    type: 'site_header';
+}
 
 /** Prop `landing` de `Events/Show`: `null` (o ausente) conserva la página actual del evento. */
 export interface PublicLanding {
@@ -320,6 +329,14 @@ export interface DraftSpacerBlock extends DraftBlockBase {
     size: LandingSpacerSize;
 }
 
+/** Encabezado del sitio (solo en la landing del evento, una vez). */
+export interface DraftSiteHeaderBlock extends DraftBlockBase {
+    type: 'site_header';
+    brand: LocalizedText;
+    tagline: LocalizedText;
+    url: string;
+}
+
 export type DraftColumn = { kind: 'text'; html: LocalizedText } | { kind: 'image'; image: DraftImageRef | null; alt: LocalizedText };
 
 export interface DraftColumnsBlock extends DraftBlockBase {
@@ -402,7 +419,8 @@ export type LandingBlockDraft =
     | DraftFaqBlock
     | DraftImageGalleryBlock
     | DraftSpacerBlock
-    | DraftColumnsBlock;
+    | DraftColumnsBlock
+    | DraftSiteHeaderBlock;
 
 /* ------------------------------------------------------------------ */
 /* Editor: props y API que monta el panel                              */
@@ -425,10 +443,13 @@ export interface LandingCallPreview {
     /** La convocatoria como la ve el público (un borrador cuenta como «próximamente»). */
     call: PublicCall;
     logoUrl: string | null;
-    /** Líneas de requisitos que salen de los datos reales (límite de personas, ejes). */
-    liveItems: string[];
-    form: PublicCallForm | null;
-    promos: PublicCallPromo[];
+    /** Los datos reales de la convocatoria con que se arma la misma página automática que ve el público. */
+    data: CallLandingData;
+    slugs: CallRouteSlugs;
+    promos: PublicCallPromoCover[];
+    /** Encabezado que publicó la landing del evento; `null` si no tiene (la barra lleva el nombre de la organización). */
+    header: SiteHeaderData | null;
+    organizationName: string;
 }
 
 export interface LandingEditorProps {

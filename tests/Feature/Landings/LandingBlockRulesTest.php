@@ -42,9 +42,9 @@ function landingErrors(Event $event, array $blocks): array
     return [];
 }
 
-it('CA-022-9: the block types are exactly the whitelist (nine of the event plus six sections of a call, plan 033)', function (): void {
+it('CA-022-9: the block types are exactly the whitelist (nine of the event, the site header and six sections of a call, plan 033)', function (): void {
     expect(LandingBlockType::values())->toBe([
-        'hero', 'rich_text', 'event_info', 'calls', 'tracks', 'faq', 'image_gallery', 'spacer', 'columns',
+        'hero', 'rich_text', 'event_info', 'calls', 'tracks', 'faq', 'image_gallery', 'spacer', 'columns', 'site_header',
         'call_hero', 'call_dates', 'call_axes', 'call_requirements', 'call_steps', 'call_promos',
     ]);
 });

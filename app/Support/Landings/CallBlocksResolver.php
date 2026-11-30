@@ -9,23 +9,20 @@ use App\Models\CallForSubmissions;
 use App\Models\Event;
 use App\Models\EventLanding;
 use App\Models\Organization;
-use App\Models\Track;
 use App\Support\Calls\CallLandingData;
 use Closure;
 
 /**
  * Resuelve los bloques `call_*` de la landing de una convocatoria para la página pública y para el lienzo del
- * editor (plan 033): textos en el idioma pedido (o el base del evento si falta), con el texto de relleno del
- * idioma donde el organizador no escribió nada, y los datos vivos de la convocatoria (ejes, formulario, límite
- * de personas, otras convocatorias) leídos AL MOSTRAR, nunca copiados en la landing. Las fechas, el estado y el
- * botón al formulario no viajan aquí: salen de la propia convocatoria (`call`) que recibe la página. La forma es
- * la de `PublicCall*Block` (`resources/js/types/landing.ts`).
+ * editor (plan 033): entrega SOLO lo que el organizador escribió, en el idioma pedido (o el base del evento si
+ * falta). Un campo vacío significa «usa lo de la página automática de la convocatoria» (sus textos propios, si los
+ * tiene, y sus datos reales: ejes, formulario, límite de personas, fechas, otras convocatorias), que arma el
+ * navegador con `buildLandingContent` para que el editor y la página pública muestren exactamente lo mismo. Las
+ * fechas, el estado y el botón al formulario tampoco viajan aquí: salen de la propia convocatoria (`call`). La
+ * forma es la de `PublicCall*Block` (`resources/js/types/landing.ts`).
  */
 final class CallBlocksResolver
 {
-    /** @var array<string, mixed>|null */
-    private ?array $live = null;
-
     /** @param  Closure(string): ?string  $imageUrl */
     public function __construct(
         private readonly Event $event,
@@ -44,24 +41,36 @@ final class CallBlocksResolver
         return match ($type) {
             LandingBlockType::CallHero => $this->hero($block),
             LandingBlockType::CallDates => $this->dates($block),
-            LandingBlockType::CallAxes => $this->axes($block),
+            LandingBlockType::CallAxes => ['title' => $this->text($block['title'] ?? null), 'intro' => $this->text($block['intro'] ?? null)],
             LandingBlockType::CallRequirements => $this->requirements($block),
             LandingBlockType::CallSteps => $this->steps($block),
-            LandingBlockType::CallPromos => $this->promos($block),
+            LandingBlockType::CallPromos => ['buttonLabel' => $this->text($block['buttonLabel'] ?? null), 'promos' => $this->promoCovers()],
             default => [],
         };
     }
 
     /**
-     * Los datos vivos que el lienzo del editor combina con el borrador: líneas de requisitos, formulario y anuncios.
+     * Las portadas propias de las otras convocatorias del evento (la imagen de la portada de SU landing publicada),
+     * por dirección de su página: lo único de los anuncios que no sale de la página automática.
      *
-     * @return array{liveItems: list<string>, form: mixed, promos: mixed}
+     * @return list<array{url: string, coverUrl: string}>
      */
-    public function previewData(): array
+    public function promoCovers(): array
     {
-        $requirements = $this->requirements([]);
+        $covers = [];
 
-        return ['liveItems' => $requirements['items'], 'form' => $requirements['form'], 'promos' => $this->promos([])['promos']];
+        /** @var list<array{slug: string, title: string, description: ?string, url: string}> $others */
+        $others = CallLandingData::from($this->call, $this->event, $this->organization, $this->locale)['otherCalls'];
+
+        foreach ($others as $other) {
+            $cover = $this->coverOf($other['slug']);
+
+            if ($cover !== null) {
+                $covers[] = ['url' => $other['url'], 'coverUrl' => $cover];
+            }
+        }
+
+        return $covers;
     }
 
     /**
@@ -74,9 +83,9 @@ final class CallBlocksResolver
         $url = is_string($imageId) ? ($this->imageUrl)($imageId) : null;
 
         return [
-            'title' => $this->text($block['title'] ?? null) ?: $this->callText('title'),
-            'eventLine' => $this->text($block['eventLine'] ?? null) ?: (string) $this->event->getTranslation('name', $this->locale),
-            'lede' => $this->text($block['lede'] ?? null) ?: $this->callText('description'),
+            'title' => $this->text($block['title'] ?? null),
+            'eventLine' => $this->text($block['eventLine'] ?? null),
+            'lede' => $this->text($block['lede'] ?? null),
             'notice' => $this->nullable($this->text($block['notice'] ?? null)),
             'imageUrl' => $url,
             'imageAlt' => $url === null ? null : $this->nullable($this->text($block['imageAlt'] ?? null)),
@@ -102,29 +111,9 @@ final class CallBlocksResolver
      * @param  array<string, mixed>  $block
      * @return array<string, mixed>
      */
-    private function axes(array $block): array
-    {
-        return [
-            'title' => $this->text($block['title'] ?? null) ?: $this->template('axes_title'),
-            'intro' => $this->text($block['intro'] ?? null) ?: $this->template('axes_intro'),
-            'axes' => $this->event->tracks()->active()->orderBy('position')->get()
-                ->map(fn (Track $track): array => [
-                    'name' => $this->translated($track, 'name'),
-                    'description' => $this->nullable($this->translated($track, 'description')),
-                ])
-                ->values()
-                ->all(),
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $block
-     * @return array<string, mixed>
-     */
     private function requirements(array $block): array
     {
-        $live = $this->liveData();
-        $items = $this->liveRequirements($live);
+        $items = [];
 
         foreach ((array) ($block['items'] ?? []) as $item) {
             $text = $this->text(((array) $item)['text'] ?? null);
@@ -134,25 +123,11 @@ final class CallBlocksResolver
             }
         }
 
-        /** @var list<array{name: string, isRequired: bool}> $proposal */
-        $proposal = $live['formProposal'];
-        /** @var list<array{name: string, isRequired: bool}> $participant */
-        $participant = $live['formParticipant'];
-        $groups = array_values(array_filter([
-            ['title' => $this->live('form_proposal'), 'fields' => $proposal],
-            ['title' => $this->live('form_participant'), 'fields' => $participant],
-        ], static fn (array $group): bool => $group['fields'] !== []));
-
         return [
-            'title' => $this->text($block['title'] ?? null) ?: $this->template('requirements_title'),
-            'intro' => $this->nullable($this->text($block['intro'] ?? null) ?: $this->template('requirements_intro')),
+            'title' => $this->text($block['title'] ?? null),
+            'intro' => $this->nullable($this->text($block['intro'] ?? null)),
             'items' => $items,
-            'buttonLabel' => $this->text($block['buttonLabel'] ?? null) ?: $this->template('requirements_button'),
-            'form' => $groups === [] ? null : [
-                'title' => $this->live('form_title'),
-                'requiredNote' => $this->live('form_required'),
-                'groups' => $groups,
-            ],
+            'buttonLabel' => $this->text($block['buttonLabel'] ?? null),
         ];
     }
 
@@ -173,35 +148,7 @@ final class CallBlocksResolver
             ];
         }
 
-        return ['title' => $this->text($block['title'] ?? null) ?: $this->template('steps_title'), 'steps' => $steps];
-    }
-
-    /**
-     * Anuncios de las demás convocatorias del evento. La portada de cada uno es la imagen de la portada de SU
-     * landing, si esa landing está publicada y la tiene.
-     *
-     * @param  array<string, mixed>  $block
-     * @return array<string, mixed>
-     */
-    private function promos(array $block): array
-    {
-        $button = $this->text($block['buttonLabel'] ?? null) ?: $this->template('promo_button');
-        $promos = [];
-
-        /** @var list<array{slug: string, title: string, description: ?string, url: string}> $others */
-        $others = $this->liveData()['otherCalls'];
-
-        foreach ($others as $other) {
-            $promos[] = [
-                'url' => $other['url'],
-                'title' => $other['title'],
-                'text' => $other['description'] ?? $this->live('promo_fallback'),
-                'button' => $button,
-                'coverUrl' => $this->coverOf($other['slug']),
-            ];
-        }
-
-        return ['promos' => $promos];
+        return ['title' => $this->text($block['title'] ?? null), 'steps' => $steps];
     }
 
     /** La portada propia de otra convocatoria: la imagen de su `call_hero` publicado, o `null`. */
@@ -223,61 +170,6 @@ final class CallBlocksResolver
         }
 
         return null;
-    }
-
-    /**
-     * Líneas de requisitos que salen de los datos reales de la convocatoria (límite de personas y ejes).
-     *
-     * @param  array<string, mixed>  $live
-     * @return list<string>
-     */
-    private function liveRequirements(array $live): array
-    {
-        $max = (int) $live['maxParticipants'];
-        $min = (int) $live['minParticipants'];
-        $items = [$max > 1 ? $this->live('team', ['max' => $max]) : $this->live('individual')];
-
-        if ($min > 1) {
-            $items[] = $this->live('minimum', ['min' => $min]);
-        }
-
-        if ($this->event->tracks()->active()->exists()) {
-            $items[] = $this->live('one_axis');
-        }
-
-        return $items;
-    }
-
-    /** @return array<string, mixed> */
-    private function liveData(): array
-    {
-        return $this->live ??= CallLandingData::from($this->call, $this->event, $this->organization, $this->locale);
-    }
-
-    /** @param  array<string, int|string>  $replace */
-    private function live(string $key, array $replace = []): string
-    {
-        return (string) __("landings.call_live.{$key}", $replace, $this->locale);
-    }
-
-    private function template(string $key): string
-    {
-        return (string) __("landings.call_template.{$key}", [], $this->locale);
-    }
-
-    /** Texto de la convocatoria en el idioma pedido; si falta, en el idioma base del evento. */
-    private function callText(string $attribute): string
-    {
-        $text = (string) $this->call->getTranslation($attribute, $this->locale, false);
-
-        return $text !== '' ? $text : (string) $this->call->getTranslation($attribute, $this->event->default_locale, false);
-    }
-
-    private function translated(Track $track, string $attribute): string
-    {
-        $text = (string) $track->getTranslation($attribute, $this->locale, false);
-
-        return $text !== '' ? $text : (string) $track->getTranslation($attribute, $this->event->default_locale, false);
     }
 
     /** Texto por idioma en el idioma pedido; si falta, en el idioma base del evento. */

@@ -22,6 +22,9 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'spacer',
 ];
 
+/** Bloques que solo ofrece el editor del evento (no el de una convocatoria): el encabezado del sitio. */
+export const EVENT_ONLY_BLOCK_TYPES: readonly LandingBlockType[] = ['site_header'];
+
 /** Secciones propias de la landing de una convocatoria (plan 033), en el orden de su plantilla. */
 export const CALL_BLOCK_TYPES: readonly CallLandingBlockType[] = [
     'call_hero',
@@ -34,7 +37,7 @@ export const CALL_BLOCK_TYPES: readonly CallLandingBlockType[] = [
 
 /** Los tipos que ofrece la biblioteca según el editor: el del evento, o el de una convocatoria (que suma sus secciones). */
 export function blockTypesFor(kind: 'event' | 'call'): readonly LandingBlockType[] {
-    return kind === 'call' ? [...CALL_BLOCK_TYPES, ...BLOCK_TYPES] : BLOCK_TYPES;
+    return kind === 'call' ? [...CALL_BLOCK_TYPES, ...BLOCK_TYPES] : [...EVENT_ONLY_BLOCK_TYPES, ...BLOCK_TYPES];
 }
 
 /** Límites de la especificación (DA-14): el servidor los hace cumplir; el editor los respeta para no ofrecer lo imposible. */
@@ -103,6 +106,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             return { id, type, size: 'md' };
         case 'columns':
             return { id, type, columns: [emptyTextColumn(locales), emptyTextColumn(locales)] };
+        case 'site_header':
+            return { id, type, brand: emptyText(locales), tagline: emptyText(locales), url: '' };
         case 'call_hero':
             return {
                 id,
@@ -128,7 +133,7 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
         case 'call_requirements':
             return { id, type, title: emptyText(locales), intro: emptyText(locales), items: [], buttonLabel: emptyText(locales) };
         case 'call_steps':
-            return { id, type, title: emptyText(locales), items: [emptyStepItem(locales)] };
+            return { id, type, title: emptyText(locales), items: [] };
         case 'call_promos':
             return { id, type, buttonLabel: emptyText(locales) };
     }

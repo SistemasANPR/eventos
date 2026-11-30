@@ -5,7 +5,7 @@
 > Amplía el plan 022 (landing del evento y su editor de bloques) y reutiliza su editor, su guardado, su publicación y sus imágenes.
 
 - **Fecha:** 2026-11-26
-- **Estado:** En curso (2026-11-26: F0 a F2 construidas; falta la verificación en navegador, CA-033-16, y registrar la suite completa)
+- **Estado:** En curso (2026-11-27: F0 a F2 construidas y la plantilla alineada con la página; falta la verificación en navegador, CA-033-16, y registrar la suite completa)
 - **Esfuerzo:** L
 - **Deuda relacionada:** ninguna
 
@@ -45,14 +45,16 @@ Cerradas el 2026-11-26 por Gabriel (landing propia: «sí, una landing por convo
 - DA-4: la plantilla nace **en borrador**; la página pública no cambia hasta «Actualizar».
 - DA-5: la portada del anuncio de otra convocatoria es la imagen de **su** portada, si su landing está publicada.
 - DA-6: las imágenes de la landing de una convocatoria se sirven solo si su landing está publicada y la convocatoria **no es un borrador**.
+- DA-8: **el editor muestra lo mismo que la página** (2026-11-27). La plantilla solo es la estructura: sus bloques salen vacíos y cada sección muestra lo que el organizador escribió y, donde lo dejó vacío, el contenido de la página automática de esa convocatoria (`buildLandingContent`: sus textos y portada propios de `lib/call-landings.ts`, si los tiene, y sus datos reales). El servidor ya no inventa textos de relleno; el lienzo y el sitio público arman ese contenido con los mismos datos (`preview.call.data` y `slugs`; `landing` y `slugs` en la página).
+- DA-9: **encabezado del sitio como bloque del evento** (2026-11-27, decidido por Gabriel). El bloque `site_header` (nombre obligatorio, subtítulo y enlace https opcionales) solo existe en la landing del evento, una vez y arriba; el servidor lo rechaza en la de una convocatoria y no admite dos. Se guarda, se publica y se descarta con el mismo flujo de la landing. La página de cada convocatoria lo lee de la landing del evento **publicada** (`header`); sin él, la barra lleva el nombre de la organización. El menú de la barra no se guarda: se arma con las secciones que tiene la landing de esa convocatoria (fechas, ejes, requisitos, preguntas), en su orden.
 - DA-7: sin permiso nuevo: se reutiliza `events.manage` (`viewLanding`, `updateLanding`, `publishLanding`).
 
 ## 4. Contrato
 
 - **Ruta del panel:** `/admin/{organización}/events/{evento}/calls/{convocatoria}/landing` (página `EditCallLanding`, que extiende `EditEventLanding`). Convocatoria de otro evento o identificador inválido: 404; sin `events.manage`: 403.
 - **Base de datos:** migración `add_call_id_to_event_landings_table` (columna nula, no cambia datos).
-- **Props del editor:** `kind` (`event` | `call`), `template` (bloques de la plantilla o `null`), `preview.call` (la convocatoria como la ve el público, logotipo, líneas vivas de requisitos, formulario y anuncios) y `translations.call_template`.
-- **Prop de la página pública:** `callLanding: { blocks } | null` en `Calls/Show`.
+- **Props del editor:** `kind` (`event` | `call`), `template` (bloques de la plantilla o `null`) y `preview.call` (la convocatoria como la ve el público, logotipo, sus datos reales `data`, sus rutas `slugs` y las portadas de las otras convocatorias).
+- **Prop de la página pública:** `callLanding: { blocks } | null` en `Calls/Show` (junto con `landing` y `slugs`, que completan lo vacío).
 - **Bloques:** ver `LandingBlockRules::schema` y `CallBlocksResolver`; forma pública en `resources/js/types/landing.ts`.
 
 ## 5. Permisos, aislamiento y datos personales
@@ -95,6 +97,10 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-033-n: ...`) o decla
 - **CA-033-13:** *Dado* el editor de una convocatoria, *cuando* el organizador aplica la plantilla y confirma, *entonces* los bloques se reemplazan por los de la plantilla como cambio sin guardar; si cancela, no cambia nada.
 - **CA-033-14:** *Dado* la biblioteca de bloques, *cuando* es la del evento, *entonces* no ofrece las secciones de convocatoria ni la plantilla; la de una convocatoria las ofrece primero.
 - **CA-033-15:** *Dado* las secciones de convocatoria, *cuando* se dibujan con su convocatoria, *entonces* muestran sus fechas, estado, ejes y formulario reales, usan el logotipo del evento si no hay portada y bloquean el botón si la convocatoria no recibe propuestas.
+- **CA-033-17:** *Dado* una convocatoria con o sin textos propios, *cuando* sus secciones están vacías, *entonces* el editor y la página pública muestran lo mismo que la página automática (título, texto, aviso, portada, fechas, ejes, requisitos con lo que pide el formulario, pasos, preguntas y anuncios); lo que el organizador escribe lo reemplaza solo en esa sección.
+- **CA-033-18:** *Dado* la página pública o el lienzo del editor de una convocatoria, *cuando* se dibuja la barra de arriba, *entonces* lleva el nombre, subtítulo y enlace del encabezado de la landing del evento (o el nombre de la organización si no hay), y su menú tiene un enlace por cada sección que esa landing tiene, en su orden.
+- **CA-033-19:** *Dado* el editor del evento, *cuando* se añade un encabezado y se publica, *entonces* es un bloque de la landing del evento (la biblioteca lo ofrece primero y no la de una convocatoria, y se dibuja arriba en la página del evento) y la página de cada convocatoria lo recibe; mientras sea borrador no lo usa.
+- **CA-033-20:** *Dado* el encabezado, *cuando* se intenta guardar en la landing de una convocatoria, dos en la del evento, o uno sin nombre, *entonces* se rechaza y no se guarda nada.
 - **CA-033-16:** *Dado* la página pública y el editor de una convocatoria, *cuando* se abren en un teléfono (~375 px) y en un escritorio (~1280 px), *entonces* se ven completos y sin desbordes, con la consola sin errores.
   Manual: verificar en navegador a 375 y 1280 px con la consola abierta y registrar el resultado en §9.
 
