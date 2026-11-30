@@ -24,6 +24,8 @@ use Illuminate\Support\Str;
  * - `rich`: como `text`, pero con formato; se sanea con `RichTextSanitizer` al guardar.
  * - `enum`: una de varias opciones fijas (variantes sobre tokens, DA-15); sin valor, el predeterminado.
  * - `url`: enlace `https` externo (nunca `javascript:`, `data:` ni `http`); vacío es «sin enlace».
+ * - `link`: como `url`, pero también admite un ancla de la misma página (`#fechas`); con `required`, no puede faltar.
+ * - `slug`: identificador de una convocatoria del evento (minúsculas, números y guiones).
  * - `image`: referencia a una imagen de la landing, `{id}`; el `url` que trae el editor se ignora. La
  *   existencia de la imagen la comprueba la Action.
  * - `ignored`: lo que el cliente usa solo como clave de lista; se acepta y no se guarda.
@@ -50,6 +52,13 @@ final class LandingBlockRules
     public const STEP_ICONS = ['doc', 'enviar', 'lupa', 'premio', 'micro', 'check', 'calendario', 'reloj', 'pin', 'impresora', 'hoja', 'personas', 'plano', 'chip', 'ciudad', 'monedas'];
 
     public const MAX_RICH_CHARACTERS = 5_000;
+
+    /** Enlaces del encabezado y del pie, y convocatorias elegidas para el menú (plan 033, DA-10). */
+    public const MAX_HEADER_LINKS = 6;
+
+    public const MAX_FOOTER_LINKS = 8;
+
+    public const MAX_MENU_CALLS = 20;
 
     /**
      * Esquema de los campos de un tipo de bloque (sin `id` ni `type`).
@@ -101,6 +110,34 @@ final class LandingBlockRules
                 'brand' => ['kind' => 'text', 'max' => 60, 'required' => true],
                 'tagline' => ['kind' => 'text', 'max' => 100],
                 'url' => ['kind' => 'url'],
+                // Logotipo del evento junto al nombre y estilo de la barra (sobre tokens, nunca colores libres).
+                'logo' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'style' => ['kind' => 'enum', 'values' => ['brand', 'light'], 'default' => 'brand'],
+                'links' => ['kind' => 'list', 'max' => self::MAX_HEADER_LINKS, 'fields' => [
+                    'key' => ['kind' => 'ignored'],
+                    'label' => ['kind' => 'text', 'max' => 40, 'required' => true],
+                    'url' => ['kind' => 'link', 'required' => true],
+                ]],
+                'ctaUrl' => ['kind' => 'link'],
+                'ctaLabel' => ['kind' => 'text', 'max' => 30, 'requiredWhen' => 'ctaUrl'],
+                // Convocatorias del menú: todas las publicadas (por defecto) o las que se elijan, en el orden elegido.
+                'callsMode' => ['kind' => 'enum', 'values' => ['all', 'custom'], 'default' => 'all'],
+                'calls' => ['kind' => 'list', 'max' => self::MAX_MENU_CALLS, 'fields' => [
+                    'key' => ['kind' => 'ignored'],
+                    'slug' => ['kind' => 'slug', 'required' => true],
+                ]],
+            ],
+            LandingBlockType::SiteFooter => [
+                'title' => ['kind' => 'text', 'max' => 80],
+                'text' => ['kind' => 'text', 'max' => 300],
+                'links' => ['kind' => 'list', 'max' => self::MAX_FOOTER_LINKS, 'fields' => [
+                    'key' => ['kind' => 'ignored'],
+                    'label' => ['kind' => 'text', 'max' => 40, 'required' => true],
+                    'url' => ['kind' => 'link', 'required' => true],
+                ]],
+                'ctaUrl' => ['kind' => 'link'],
+                'ctaLabel' => ['kind' => 'text', 'max' => 30, 'requiredWhen' => 'ctaUrl'],
+                'copyright' => ['kind' => 'text', 'max' => 120],
             ],
             LandingBlockType::CallHero => [
                 // Vacío = el dato de la convocatoria (título, descripción) o del evento (nombre, logotipo).
@@ -213,7 +250,7 @@ final class LandingBlockRules
             $out[$name] = match ($field['kind']) {
                 'text', 'rich' => self::presentText($value, $locales),
                 'enum' => (string) ($value ?? $field['default']),
-                'url' => is_string($value) ? $value : '',
+                'url', 'link', 'slug' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
                 default => self::presentList($field, $value, $locales, $imageUrl, "{$keyPrefix}-{$name}"),
@@ -314,6 +351,8 @@ final class LandingBlockRules
                 'rich' => self::text($value, $field, $required, true, $fieldPath, $locales, $baseLocale, $errors),
                 'enum' => self::option($value, $field, $fieldPath, $errors),
                 'url' => self::url($value, $fieldPath, $errors),
+                'link' => self::link($value, $required, $fieldPath, $errors),
+                'slug' => self::slug($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
                 default => self::items($value, $field, $fieldPath, $locales, $baseLocale, $errors),
             };
@@ -427,6 +466,55 @@ final class LandingBlockRules
 
         if (! $valid) {
             $errors[$path] = self::message('landings.errors.url_https');
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Enlace de la barra o del pie: `https` externo (las mismas reglas que `url`) o un ancla de la misma página.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function link(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (is_string($value) && preg_match('/^#[A-Za-z0-9_-]{1,60}$/', trim($value)) === 1) {
+            return trim($value);
+        }
+
+        $before = count($errors);
+        $url = self::url($value, $path, $errors);
+
+        if (count($errors) > $before) {
+            $errors[$path] = self::message('landings.errors.link');
+        }
+
+        return $url;
+    }
+
+    /** @param  array<string, string>  $errors */
+    private static function slug(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (! is_string($value) || strlen($value) > 100 || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value) !== 1) {
+            $errors[$path] = self::message('landings.errors.invalid');
 
             return null;
         }

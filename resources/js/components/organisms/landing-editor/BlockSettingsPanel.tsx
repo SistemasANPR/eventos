@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
+import { SiteFooterForm, SiteHeaderForm } from '@/components/organisms/landing-editor/SiteChromeForm';
 import { ImageField } from '@/components/molecules/ImageField';
 import { LocaleTabs } from '@/components/molecules/LocaleTabs';
 import { LocalizedField } from '@/components/molecules/LocalizedField';
@@ -36,6 +37,8 @@ interface BlockSettingsPanelProps {
     onLocaleChange: (locale: string) => void;
     onChange: (block: LandingBlockDraft) => void;
     onUpload: (file: File) => Promise<LandingUploadResult>;
+    /** Convocatorias publicadas del evento, para elegir las del menú del encabezado. */
+    menuCalls?: { slug: string; title: string }[];
     errors: LandingFieldErrors;
     t: Translate;
 }
@@ -54,6 +57,7 @@ export function BlockSettingsPanel({
     onLocaleChange,
     onChange,
     onUpload,
+    menuCalls = [],
     errors,
     t,
 }: BlockSettingsPanelProps) {
@@ -81,7 +85,9 @@ export function BlockSettingsPanel({
     return (
         <section aria-labelledby={`${panelId}-heading`} className="flex flex-col gap-4">
             <h2 id={`${panelId}-heading`} className={HEADING_LG}>
-                {t('landing_editor.settings.block_title', { block: t(blockLabelKey(block.type)) })}
+                {t('landing_editor.settings.block_title', {
+                    block: t(blockLabelKey(block.type)),
+                })}
             </h2>
             {locales.length > 1 && localizedFields(block).length > 0 && (
                 <LocaleTabs
@@ -159,7 +165,32 @@ export function BlockSettingsPanel({
             case 'columns':
                 return block.columns.map((column, position) => renderColumn(block, column, position));
             case 'site_header':
-                return renderSiteHeader(block);
+                return (
+                    <SiteHeaderForm
+                        block={block}
+                        onChange={onChange}
+                        locales={locales}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                        menuCalls={menuCalls}
+                    />
+                );
+            case 'site_footer':
+                return (
+                    <SiteFooterForm
+                        block={block}
+                        onChange={onChange}
+                        locales={locales}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
             case 'call_hero':
             case 'call_dates':
             case 'call_axes':
@@ -182,59 +213,6 @@ export function BlockSettingsPanel({
             default:
                 return null;
         }
-    }
-
-    function renderSiteHeader(header: Extract<LandingBlockDraft, { type: 'site_header' }>) {
-        const urlErrors = fieldErrors('url', false);
-        const isUrlInvalid = header.url !== '' && !isHttpsUrl(header.url);
-
-        return (
-            <>
-                <LocalizedField
-                    id={fieldId('brand')}
-                    label={t('landing_editor.field.brand')}
-                    hint={t('landing_editor.field.brand_hint')}
-                    value={header.brand}
-                    onChange={(brand) => onChange({ ...header, brand })}
-                    isRequired
-                    errors={fieldErrors('brand', true)}
-                    {...common}
-                />
-                <LocalizedField
-                    id={fieldId('tagline')}
-                    label={t('landing_editor.field.tagline')}
-                    value={header.tagline}
-                    onChange={(tagline) => onChange({ ...header, tagline })}
-                    errors={fieldErrors('tagline', true)}
-                    {...common}
-                />
-                <div className="flex flex-col gap-1">
-                    <label htmlFor={fieldId('header-url')} className="text-sm font-medium text-text">
-                        {t('landing_editor.field.header_url')}
-                    </label>
-                    <input
-                        id={fieldId('header-url')}
-                        type="url"
-                        inputMode="url"
-                        placeholder="https://"
-                        value={header.url}
-                        onChange={(event) => onChange({ ...header, url: event.target.value })}
-                        aria-describedby={fieldId('header-url-hint')}
-                        aria-invalid={isUrlInvalid || urlErrors.length > 0 ? true : undefined}
-                        className={FORM_CONTROL}
-                    />
-                    <p id={fieldId('header-url-hint')} className="text-sm text-text-muted">
-                        {t('landing_editor.field.header_url_hint')}
-                    </p>
-                    {(isUrlInvalid || urlErrors.length > 0) && (
-                        <p role="alert" className="text-sm font-medium text-error">
-                            {urlErrors.length > 0 ? urlErrors.join(' ') : t('landing_editor.field.url_invalid')}
-                        </p>
-                    )}
-                </div>
-                <p className="text-base text-text-muted">{t('landing_editor.settings.site_header_note')}</p>
-            </>
-        );
     }
 
     function renderHero(hero: Extract<LandingBlockDraft, { type: 'hero' }>) {
@@ -334,7 +312,10 @@ export function BlockSettingsPanel({
 
     function renderFaq(faq: Extract<LandingBlockDraft, { type: 'faq' }>) {
         const updateItem = (position: number, patch: Partial<(typeof faq.items)[number]>): void =>
-            onChange({ ...faq, items: faq.items.map((item, at) => (at === position ? { ...item, ...patch } : item)) });
+            onChange({
+                ...faq,
+                items: faq.items.map((item, at) => (at === position ? { ...item, ...patch } : item)),
+            });
 
         return (
             <>
@@ -350,7 +331,9 @@ export function BlockSettingsPanel({
                 {faq.items.map((item, position) => (
                     <fieldset key={item.key} className={EDITOR_ITEM_FIELDSET}>
                         <legend className="px-1 text-sm font-semibold text-text">
-                            {t('landing_editor.field.faq_item', { number: String(position + 1) })}
+                            {t('landing_editor.field.faq_item', {
+                                number: String(position + 1),
+                            })}
                         </legend>
                         <LocalizedField
                             id={fieldId(`q-${item.key}`)}
@@ -372,10 +355,17 @@ export function BlockSettingsPanel({
                         />
                         <button
                             type="button"
-                            onClick={() => onChange({ ...faq, items: faq.items.filter((_, at) => at !== position) })}
+                            onClick={() =>
+                                onChange({
+                                    ...faq,
+                                    items: faq.items.filter((_, at) => at !== position),
+                                })
+                            }
                             className={cn(BUTTON_SECONDARY, 'self-start')}
                         >
-                            {t('landing_editor.field.remove_item', { number: String(position + 1) })}
+                            {t('landing_editor.field.remove_item', {
+                                number: String(position + 1),
+                            })}
                         </button>
                     </fieldset>
                 ))}
@@ -394,7 +384,10 @@ export function BlockSettingsPanel({
     function renderGallery(gallery: Extract<LandingBlockDraft, { type: 'image_gallery' }>) {
         const addImage = (image: DraftImageRef | null): void => {
             if (image !== null) {
-                onChange({ ...gallery, images: [...gallery.images, { key: newClientId(), image, alt: emptyText(locales) }] });
+                onChange({
+                    ...gallery,
+                    images: [...gallery.images, { key: newClientId(), image, alt: emptyText(locales) }],
+                });
             }
         };
 
@@ -412,7 +405,9 @@ export function BlockSettingsPanel({
                 {gallery.images.map((entry, position) => (
                     <fieldset key={entry.key} className={EDITOR_ITEM_FIELDSET}>
                         <legend className="px-1 text-sm font-semibold text-text">
-                            {t('landing_editor.field.gallery_image', { number: String(position + 1) })}
+                            {t('landing_editor.field.gallery_image', {
+                                number: String(position + 1),
+                            })}
                         </legend>
                         <img
                             src={entry.image.url}
@@ -436,10 +431,17 @@ export function BlockSettingsPanel({
                         />
                         <button
                             type="button"
-                            onClick={() => onChange({ ...gallery, images: gallery.images.filter((_, at) => at !== position) })}
+                            onClick={() =>
+                                onChange({
+                                    ...gallery,
+                                    images: gallery.images.filter((_, at) => at !== position),
+                                })
+                            }
                             className={cn(BUTTON_SECONDARY, 'self-start')}
                         >
-                            {t('landing_editor.field.remove_item', { number: String(position + 1) })}
+                            {t('landing_editor.field.remove_item', {
+                                number: String(position + 1),
+                            })}
                         </button>
                     </fieldset>
                 ))}
@@ -454,7 +456,9 @@ export function BlockSettingsPanel({
                     />
                 ) : (
                     <p className="text-sm text-text-muted">
-                        {t('landing_editor.field.gallery_full', { max: String(LANDING_LIMITS.galleryImages) })}
+                        {t('landing_editor.field.gallery_full', {
+                            max: String(LANDING_LIMITS.galleryImages),
+                        })}
                     </p>
                 )}
             </>
@@ -464,7 +468,10 @@ export function BlockSettingsPanel({
     function renderColumn(columns: Extract<LandingBlockDraft, { type: 'columns' }>, column: DraftColumn, position: 0 | 1 | number) {
         const replace = (next: DraftColumn): void => {
             const [first, second] = columns.columns;
-            onChange({ ...columns, columns: position === 0 ? [next, second] : [first, next] });
+            onChange({
+                ...columns,
+                columns: position === 0 ? [next, second] : [first, next],
+            });
         };
 
         return (

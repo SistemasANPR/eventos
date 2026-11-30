@@ -65,6 +65,7 @@ function pageLanding(Event $event, array $published, ?array $draft = null): Even
     ]));
 }
 
+/** El encabezado y el pie son fijos (plan 033, DA-10): acompañan siempre a los bloques guardados, uno arriba y otro abajo. */
 function pageUrl(Event $event, string $query = '?lang=es'): string
 {
     return "/{$event->organization->slug}/events/{$event->slug}{$query}";
@@ -99,19 +100,19 @@ it('CA-022-21: shows the blocks in the saved order, in the requested language, f
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Events/Show')
-            ->where('landing.blocks.0.type', 'rich_text')
-            ->where('landing.blocks.0.html', '<p>English text</p>')
-            ->where('landing.blocks.1.type', 'hero')
-            ->where('landing.blocks.1.title', 'Welcome')
+            ->where('landing.blocks.1.type', 'rich_text')
+            ->where('landing.blocks.1.html', '<p>English text</p>')
+            ->where('landing.blocks.2.type', 'hero')
+            ->where('landing.blocks.2.title', 'Welcome')
             // Falta el subtítulo en inglés: se ve el del idioma base.
-            ->where('landing.blocks.1.subtitle', 'Solo español')
-            ->where('landing.blocks.2.type', 'event_info')
+            ->where('landing.blocks.2.subtitle', 'Solo español')
+            ->where('landing.blocks.3.type', 'event_info')
             // Fechas en UTC con la zona y el formato de hora del evento para que el cliente las formatee.
-            ->where('landing.blocks.2.startsAt', '2027-03-10T15:00:00Z')
-            ->where('landing.blocks.2.timezone', 'America/Mexico_City')
-            ->where('landing.blocks.2.timeFormat', '24h')
-            ->where('landing.blocks.3.type', 'spacer')
-            ->where('landing.blocks.3.size', 'lg'));
+            ->where('landing.blocks.3.startsAt', '2027-03-10T15:00:00Z')
+            ->where('landing.blocks.3.timezone', 'America/Mexico_City')
+            ->where('landing.blocks.3.timeFormat', '24h')
+            ->where('landing.blocks.4.type', 'spacer')
+            ->where('landing.blocks.4.size', 'lg'));
 });
 
 it('CA-022-22: an event without published landing shows the current page, identical to today', function (): void {
@@ -136,7 +137,7 @@ it('CA-022-17: a visitor sees the last published version, never the draft', func
 
     $response = $this->get(pageUrl($event))->assertOk();
 
-    $response->assertInertia(fn (Assert $page) => $page->has('landing.blocks', 1)->where('landing.blocks.0.type', 'spacer'));
+    $response->assertInertia(fn (Assert $page) => $page->has('landing.blocks', 3)->where('landing.blocks.1.type', 'spacer'));
     expect($response->getContent())->not->toContain('Secreto del borrador');
 });
 
@@ -166,15 +167,15 @@ it('CA-022-24: the calls block lists only the published calls of the event and f
     pageCall(pageEvent(Organization::factory()->create()), 'De otro evento');
 
     $this->get(pageUrl($event))->assertInertia(fn (Assert $page) => $page
-        ->where('landing.blocks.0.title', 'Participa')
-        ->has('landing.blocks.0.calls', 1)
-        ->where('landing.blocks.0.calls.0.title', 'Ponencias')
-        ->where('landing.blocks.0.calls.0.state', 'open'));
+        ->where('landing.blocks.1.title', 'Participa')
+        ->has('landing.blocks.1.calls', 1)
+        ->where('landing.blocks.1.calls.0.title', 'Ponencias')
+        ->where('landing.blocks.1.calls.0.state', 'open'));
 
     // Cambian las fechas de la convocatoria, no la landing: la página lo refleja.
     CurrentOrganization::run($event->organization, fn () => CallForSubmissions::query()->where('event_id', $event->id)->update(['closes_at' => now()->subHour()]));
 
-    $this->get(pageUrl($event))->assertInertia(fn (Assert $page) => $page->where('landing.blocks.0.calls.0.state', 'closed'));
+    $this->get(pageUrl($event))->assertInertia(fn (Assert $page) => $page->where('landing.blocks.1.calls.0.state', 'closed'));
 });
 
 it('CA-022-25: an open call links its register button to the call page, not straight to the form', function (): void {
@@ -183,7 +184,7 @@ it('CA-022-25: an open call links its register button to the call page, not stra
     $call = pageCall($event, 'Ponencias');
 
     $this->get(pageUrl($event, '?lang=es'))->assertInertia(fn (Assert $page) => $page
-        ->where('landing.blocks.0.calls.0.registerUrl', "/{$event->organization->slug}/events/{$event->slug}/call/{$call->slug}?lang=es"));
+        ->where('landing.blocks.1.calls.0.registerUrl', "/{$event->organization->slug}/events/{$event->slug}/call/{$call->slug}?lang=es"));
 });
 
 it('CA-022-26: a scheduled, paused or closed call has no register link, and the direct link does not offer the form', function (string $label, array $attributes, string $state): void {
@@ -192,8 +193,8 @@ it('CA-022-26: a scheduled, paused or closed call has no register link, and the 
     $call = pageCall($event, 'Ponencias', $attributes);
 
     $this->get(pageUrl($event))->assertInertia(fn (Assert $page) => $page
-        ->where('landing.blocks.0.calls.0.state', $state)
-        ->where('landing.blocks.0.calls.0.registerUrl', null));
+        ->where('landing.blocks.1.calls.0.state', $state)
+        ->where('landing.blocks.1.calls.0.registerUrl', null));
 
     // El servidor lo hace cumplir aparte: el enlace directo no muestra el formulario.
     $this->get("/{$event->organization->slug}/events/{$event->slug}/call/{$call->slug}/submit")
@@ -216,8 +217,8 @@ it('CA-022-24: the tracks block lists the active tracks of the event', function 
     });
 
     $this->get(pageUrl($event))->assertInertia(fn (Assert $page) => $page
-        ->has('landing.blocks.0.tracks', 1)
-        ->where('landing.blocks.0.tracks.0.name', 'Biodiversidad'));
+        ->has('landing.blocks.1.tracks', 1)
+        ->where('landing.blocks.1.tracks.0.name', 'Biodiversidad'));
 });
 
 it('CA-022-27: the page props carry neither the draft nor internal ids nor team data', function (): void {

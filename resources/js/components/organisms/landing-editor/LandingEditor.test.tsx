@@ -1,13 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { LandingEditor, type LandingEditorComponentProps } from '@/components/organisms/landing-editor/LandingEditor';
+import { createBlock } from '@/lib/landing-blocks';
 import type { LandingBlockDraft, LandingEditorApi, LandingPreviewData, LandingSaveResult } from '@/types/landing';
 
 const translations = {
     languages: { es: 'Español', en: 'English' },
     landing_editor: {
-        canvas: { block_label: 'Bloque :position de :total: :block', actions: 'Acciones de :block' },
-        block: { hero: 'Portada', rich_text: 'Texto', event_info: 'Datos del evento', calls: 'Convocatorias', spacer: 'Espacio' },
+        canvas: {
+            block_label: 'Bloque :position de :total: :block',
+            actions: 'Acciones de :block',
+        },
+        block: {
+            hero: 'Portada',
+            rich_text: 'Texto',
+            event_info: 'Datos del evento',
+            calls: 'Convocatorias',
+            spacer: 'Espacio',
+        },
         announce: {
             moved: ':block movido a la posición :position de :total',
             duplicated: ':block duplicado en la posición :position de :total',
@@ -82,7 +92,9 @@ function simulatedUser() {
             return Promise.resolve();
         },
         type: (element: HTMLElement, text: string): Promise<void> => {
-            fireEvent.change(element, { target: { value: asInput(element).value + text } });
+            fireEvent.change(element, {
+                target: { value: asInput(element).value + text },
+            });
 
             return Promise.resolve();
         },
@@ -106,7 +118,10 @@ function simulatedUser() {
                 }
 
                 const key = name ?? character ?? '';
-                fireEvent.keyDown(document.activeElement ?? document.body, { key, altKey });
+                fireEvent.keyDown(document.activeElement ?? document.body, {
+                    key,
+                    altKey,
+                });
             }
 
             return Promise.resolve();
@@ -118,8 +133,19 @@ function makeApi(overrides: Partial<LandingEditorApi> = {}): LandingEditorApi {
     return {
         saveDraft: vi.fn((blocks, version) => Promise.resolve({ ok: true as const, version: version + 1, blocks })),
         publish: vi.fn((blocks, version) => Promise.resolve({ ok: true as const, version: version + 1, blocks })),
-        discard: vi.fn(() => Promise.resolve({ ok: true as const, version: 9, blocks: [hero('h1', 'Publicado')] })),
-        uploadImage: vi.fn(() => Promise.resolve({ ok: true as const, image: { id: 'img-1', url: '/editor/img-1' } })),
+        discard: vi.fn(() =>
+            Promise.resolve({
+                ok: true as const,
+                version: 9,
+                blocks: [hero('h1', 'Publicado')],
+            }),
+        ),
+        uploadImage: vi.fn(() =>
+            Promise.resolve({
+                ok: true as const,
+                image: { id: 'img-1', url: '/editor/img-1' },
+            }),
+        ),
         ...overrides,
     };
 }
@@ -160,7 +186,9 @@ describe('LandingEditor', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Bienvenidos' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /landing_editor.action.view/ })).toHaveAttribute('href', 'https://example.test/p/events/e');
 
-        const mobile = screen.getByRole('button', { name: 'landing_editor.viewport.mobile' });
+        const mobile = screen.getByRole('button', {
+            name: 'landing_editor.viewport.mobile',
+        });
         await user.click(mobile);
 
         expect(mobile).toHaveAttribute('aria-pressed', 'true');
@@ -255,7 +283,11 @@ describe('LandingEditor', () => {
         await user.click(screen.getByRole('button', { name: 'landing_editor.action.remove' }));
 
         const dialog = screen.getByRole('alertdialog');
-        expect(within(dialog).getByRole('button', { name: 'landing_editor.confirm.cancel' })).toHaveFocus();
+        expect(
+            within(dialog).getByRole('button', {
+                name: 'landing_editor.confirm.cancel',
+            }),
+        ).toHaveFocus();
 
         await user.keyboard('{Escape}');
 
@@ -269,7 +301,11 @@ describe('LandingEditor', () => {
 
         block(1).focus();
         await user.keyboard('{Delete}');
-        await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'landing_editor.confirm.remove_confirm' }));
+        await user.click(
+            within(screen.getByRole('alertdialog')).getByRole('button', {
+                name: 'landing_editor.confirm.remove_confirm',
+            }),
+        );
 
         expect(screen.getAllByRole('button', { name: /^Bloque/ })).toHaveLength(1);
         expect(screen.getByTestId('announcer')).toHaveTextContent('Espacio quitado, quedan 1');
@@ -281,7 +317,9 @@ describe('LandingEditor', () => {
 
         await user.click(block(0));
         await user.click(screen.getByRole('button', { name: 'landing_editor.side.library' }));
-        const library = screen.getByRole('region', { name: 'landing_editor.library.title' });
+        const library = screen.getByRole('region', {
+            name: 'landing_editor.library.title',
+        });
         await user.click(within(library).getByRole('button', { name: /Texto/ }));
 
         expect(screen.getAllByRole('button', { name: /^Bloque/ })).toHaveLength(3);
@@ -296,10 +334,13 @@ describe('LandingEditor', () => {
 
         await user.click(screen.getByRole('button', { name: 'landing_editor.side.library' }));
 
-        const library = screen.getByRole('region', { name: 'landing_editor.library.title' });
+        const library = screen.getByRole('region', {
+            name: 'landing_editor.library.title',
+        });
         const additions = within(library).getAllByRole('button');
 
-        expect(additions).toHaveLength(10);
+        // Nueve tipos: el encabezado y el pie son fijos y ya no salen de la biblioteca.
+        expect(additions).toHaveLength(9);
         additions.forEach((add) => expect(add).toBeDisabled());
     });
 
@@ -334,7 +375,9 @@ describe('LandingEditor', () => {
                     }),
             ),
         });
-        const { user } = setup([hero('h1', 'Uno')], api, { hasUnpublishedChanges: true });
+        const { user } = setup([hero('h1', 'Uno')], api, {
+            hasUnpublishedChanges: true,
+        });
 
         await user.click(screen.getByRole('button', { name: 'landing_editor.action.publish' }));
 
@@ -346,12 +389,18 @@ describe('LandingEditor', () => {
     });
 
     it('CA-022-18: discarding asks for confirmation and then loads the published version', async () => {
-        const { user, api } = setup([hero('h1', 'Borrador')], makeApi(), { hasUnpublishedChanges: true });
+        const { user, api } = setup([hero('h1', 'Borrador')], makeApi(), {
+            hasUnpublishedChanges: true,
+        });
 
         await user.click(screen.getByRole('button', { name: 'landing_editor.action.discard' }));
         expect(api.discard).not.toHaveBeenCalled();
 
-        await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'landing_editor.confirm.discard_confirm' }));
+        await user.click(
+            within(screen.getByRole('alertdialog')).getByRole('button', {
+                name: 'landing_editor.confirm.discard_confirm',
+            }),
+        );
 
         await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Publicado' })).toBeInTheDocument());
         expect(api.discard).toHaveBeenCalledTimes(1);
@@ -360,7 +409,12 @@ describe('LandingEditor', () => {
     it('CA-022-15: on a version conflict it warns and lets the organizer reload the newest version', async () => {
         const api = makeApi({
             saveDraft: vi.fn(() =>
-                Promise.resolve({ ok: false as const, reason: 'conflict' as const, version: 7, blocks: [hero('h1', 'De otra persona')] }),
+                Promise.resolve({
+                    ok: false as const,
+                    reason: 'conflict' as const,
+                    version: 7,
+                    blocks: [hero('h1', 'De otra persona')],
+                }),
             ),
         });
         const { user } = setup([hero('h1', 'Mío')], api);
@@ -381,14 +435,23 @@ describe('LandingEditor', () => {
     it('CA-022-15: keeping my changes after a conflict saves with the server version', async () => {
         const saveDraft = vi
             .fn<LandingEditorApi['saveDraft']>()
-            .mockResolvedValueOnce({ ok: false, reason: 'conflict', version: 7, blocks: [hero('h1', 'Otra')] })
+            .mockResolvedValueOnce({
+                ok: false,
+                reason: 'conflict',
+                version: 7,
+                blocks: [hero('h1', 'Otra')],
+            })
             .mockImplementation((blocks, version) => Promise.resolve({ ok: true, version: version + 1, blocks }));
         const { user } = setup([hero('h1', 'Mío')], makeApi({ saveDraft }));
 
         await user.click(block(0));
         await user.type(screen.getByLabelText('landing_editor.field.subtitle'), 'x');
         await user.click(screen.getByRole('button', { name: 'landing_editor.action.save_draft' }));
-        await user.click(await screen.findByRole('button', { name: 'landing_editor.conflict.keep_mine' }));
+        await user.click(
+            await screen.findByRole('button', {
+                name: 'landing_editor.conflict.keep_mine',
+            }),
+        );
         await user.click(screen.getByRole('button', { name: 'landing_editor.action.save_draft' }));
 
         await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(2));
@@ -417,7 +480,9 @@ describe('LandingEditor', () => {
     });
 
     it('CA-022-20: a failed request shows the error and keeps the work in the editor', async () => {
-        const api = makeApi({ saveDraft: vi.fn(() => Promise.reject(new Error('red'))) });
+        const api = makeApi({
+            saveDraft: vi.fn(() => Promise.reject(new Error('red'))),
+        });
         const { user } = setup([hero('h1', 'Mío')], api);
 
         await user.click(block(0));
@@ -443,7 +508,12 @@ describe('LandingEditor', () => {
 
     it('CA-022-9: shows the upload errors the server returns', async () => {
         const api = makeApi({
-            uploadImage: vi.fn(() => Promise.resolve({ ok: false as const, errors: ['El archivo pesa más de 5 MB.'] })),
+            uploadImage: vi.fn(() =>
+                Promise.resolve({
+                    ok: false as const,
+                    errors: ['El archivo pesa más de 5 MB.'],
+                }),
+            ),
         });
         const { user } = setup([hero('h1', 'Uno')], api);
 
@@ -458,5 +528,115 @@ describe('LandingEditor', () => {
 
         expect(screen.getByRole('toolbar', { name: 'landing_editor.toolbar' })).toBeInTheDocument();
         expect(screen.getByTestId('announcer')).toHaveAttribute('aria-live', 'polite');
+    });
+});
+
+describe('LandingEditor: fixed header and footer (plan 033, DA-10)', () => {
+    const locales = ['es', 'en'];
+    const header = (): LandingBlockDraft => createBlock('site_header', locales);
+    const footer = (): LandingBlockDraft => createBlock('site_footer', locales);
+
+    function withBrand(block: LandingBlockDraft, brand: string): LandingBlockDraft {
+        return block.type === 'site_header' ? { ...block, brand: { es: brand, en: '' } } : block;
+    }
+
+    it('CA-033-21: the header and the footer are always selectable but have no actions to move, duplicate or remove', async () => {
+        const { user } = setup([withBrand(header(), 'ANPR'), hero('h1', 'Bienvenidos'), footer()]);
+
+        await user.click(block(0));
+
+        expect(block(0)).toHaveAttribute('aria-current', 'true');
+        expect(screen.getByText('landing_editor.canvas.fixed_note')).toBeInTheDocument();
+        expect(screen.queryByRole('toolbar', { name: /landing_editor.canvas.actions/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'landing_editor.action.remove' })).toBeNull();
+
+        await user.click(block(2));
+
+        expect(block(2)).toHaveAttribute('aria-current', 'true');
+        expect(screen.queryByRole('button', { name: 'landing_editor.action.remove' })).toBeNull();
+    });
+
+    it('CA-033-21: the keys to move, duplicate and remove do nothing on the header', async () => {
+        const { user } = setup([withBrand(header(), 'ANPR'), hero('h1', 'Bienvenidos'), footer()]);
+
+        block(0).focus();
+        await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+        await user.keyboard('d');
+        await user.keyboard('{Delete}');
+
+        expect(screen.queryByText('landing_editor.confirm.remove_title')).toBeNull();
+        expect(screen.getAllByTestId(/canvas-block-/)).toHaveLength(3);
+        expect(block(0)).toHaveAttribute('aria-label', 'landing_editor.canvas.fixed_label.site_header');
+    });
+
+    it('CA-033-21: a block moved down stops below the last block, never past the footer', async () => {
+        const { user } = setup([header(), hero('h1', 'Uno'), spacer('s1'), footer()]);
+
+        await user.click(block(2));
+        await user.click(screen.getByRole('button', { name: 'landing_editor.action.move_down' }));
+
+        // El espaciador ya era el último de los del medio: el pie sigue abajo y el orden no cambió.
+        expect(block(2)).toHaveAttribute('aria-label', expect.stringContaining('Espacio'));
+        expect(block(3)).toHaveAttribute('aria-label', 'landing_editor.canvas.fixed_label.site_footer');
+    });
+
+    it('CA-033-21: the settings of the header offer the logo, the style, the links, the button and the menu calls', async () => {
+        const { user } = setup([withBrand(header(), 'ANPR'), hero('h1', 'Bienvenidos'), footer()], makeApi(), {
+            preview: { ...preview, menuCalls: [{ slug: 'ponencias', title: 'Ponencias' }] },
+        });
+
+        await user.click(block(0));
+
+        expect(screen.getByLabelText('landing_editor.field.brand')).toHaveValue('ANPR');
+        expect(screen.getByLabelText('landing_editor.field.header_logo')).toBeInTheDocument();
+        expect(screen.getByLabelText('landing_editor.field.header_style')).toBeInTheDocument();
+        expect(screen.getByText('landing_editor.field.header_links')).toBeInTheDocument();
+        expect(screen.getByLabelText('landing_editor.field.cta_url')).toBeInTheDocument();
+
+        // Un enlace nuevo con su texto y dirección; una dirección que el servidor rechazaría se avisa al momento.
+        await user.click(screen.getByRole('button', { name: 'landing_editor.field.add_link' }));
+        const url = screen.getByLabelText(/landing_editor\.field\.link_url/);
+        await user.type(url, 'javascript:alert(1)');
+
+        expect(screen.getByText('landing_editor.field.link_url_invalid')).toBeInTheDocument();
+
+        // Menú: «Elegir y ordenar» parte de todas las convocatorias publicadas.
+        await user.selectOptions(screen.getByLabelText('landing_editor.field.menu_calls_mode'), 'custom');
+
+        expect(screen.getAllByText('Ponencias').length).toBeGreaterThan(0);
+        expect(screen.getByRole('button', { name: /landing_editor.field.menu_call_remove/ })).toBeInTheDocument();
+    });
+
+    it('CA-033-21: the settings of the footer offer the title, the text, the links, the button and the copyright', async () => {
+        const { user } = setup([header(), hero('h1', 'Bienvenidos'), footer()]);
+
+        await user.click(block(2));
+
+        expect(screen.getByLabelText('landing_editor.field.footer_title')).toBeInTheDocument();
+        expect(screen.getByLabelText('landing_editor.field.footer_text')).toBeInTheDocument();
+        expect(screen.getByText('landing_editor.field.footer_links')).toBeInTheDocument();
+        expect(screen.getByLabelText('landing_editor.field.footer_copyright')).toBeInTheDocument();
+    });
+
+    it('CA-033-21: the library of the event offers neither the header nor the footer', async () => {
+        const { user } = setup([header(), hero('h1', 'Bienvenidos'), footer()]);
+
+        await user.click(screen.getByRole('button', { name: 'landing_editor.side.library' }));
+
+        expect(screen.queryByText('landing_editor.block.site_header')).toBeNull();
+        expect(screen.queryByText('landing_editor.block.site_footer')).toBeNull();
+        expect(screen.getAllByRole('button', { name: /Portada/ }).length).toBeGreaterThan(0);
+    });
+
+    it('CA-033-21: a block added from the library lands between the header and the footer', async () => {
+        const { user } = setup([header(), hero('h1', 'Bienvenidos'), footer()]);
+
+        await user.click(screen.getByRole('button', { name: 'landing_editor.side.library' }));
+        await user.click(screen.getByRole('button', { name: /Espacio/ }));
+
+        expect(screen.getAllByTestId(/canvas-block-/)).toHaveLength(4);
+        expect(block(0)).toHaveAttribute('aria-label', 'landing_editor.canvas.fixed_label.site_header');
+        expect(block(2)).toHaveAttribute('aria-label', expect.stringContaining('Espacio'));
+        expect(block(3)).toHaveAttribute('aria-label', 'landing_editor.canvas.fixed_label.site_footer');
     });
 });

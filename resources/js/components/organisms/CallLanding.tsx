@@ -19,7 +19,7 @@ import { buildLandingContent } from '@/lib/call-landing-content';
 import type { PublicCall } from '@/types/call';
 import type { CallLandingData, CallRouteSlugs } from '@/types/call-landing';
 import type { PublicOrganization } from '@/types/event';
-import type { SiteHeaderData } from '@/types/landing';
+import type { SiteFooterData, SiteHeaderData } from '@/types/landing';
 
 import '../../../css/call-landing.css';
 
@@ -37,6 +37,8 @@ interface CallLandingProps {
     authorRequestUrl?: string | null;
     /** Encabezado que publicó la landing del evento; sin él, la barra lleva el nombre de la organización. */
     header?: SiteHeaderData | null;
+    /** Pie que publicó la landing del evento. */
+    footer?: SiteFooterData | null;
 }
 
 /** Oculta la barra fija del teléfono cuando el anuncio de otra convocatoria entra en pantalla (o ya quedó atrás). */
@@ -81,6 +83,7 @@ export function CallLanding({
     submitUrl,
     authorRequestUrl = null,
     header,
+    footer,
 }: CallLandingProps) {
     const { t } = useTranslation();
     const { promoRef, isReached } = useIsPromoReached();
@@ -91,10 +94,18 @@ export function CallLanding({
         ...(call.showBackLink === false ? [] : [{ label: 'Volver al evento', href: eventUrl }]),
         ...(authorRequestUrl === null ? [] : [{ label: t('call.already_submitted'), href: authorRequestUrl }]),
         ...(privacyUrl === null ? [] : [{ label: 'Aviso de privacidad', href: privacyUrl }]),
-        ...(call.extraLinks ?? []).map((link) => ({ label: link.label, href: link.url, rel: 'noopener noreferrer nofollow' })),
+        ...(call.extraLinks ?? []).map((link) => ({
+            label: link.label,
+            href: link.url,
+            rel: 'noopener noreferrer nofollow',
+        })),
         ...call.locales
             .filter((locale) => locale !== call.locale)
-            .map((locale) => ({ label: t(`languages.${locale}`), href: `?lang=${locale}`, lang: locale })),
+            .map((locale) => ({
+                label: t(`languages.${locale}`),
+                href: `?lang=${locale}`,
+                lang: locale,
+            })),
     ];
 
     return (
@@ -121,7 +132,7 @@ export function CallLanding({
                     ))}
                 </div>
             </main>
-            <Footer links={links} />
+            <Footer links={links} chrome={footer} />
             <StickyCta view={view} isHidden={isReached} />
         </div>
     );

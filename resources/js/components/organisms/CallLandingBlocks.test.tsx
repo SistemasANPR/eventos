@@ -7,7 +7,8 @@ import { LandingEditor } from '@/components/organisms/landing-editor/LandingEdit
 import { LandingRenderer } from '@/components/organisms/LandingRenderer';
 import { navForBlocks } from '@/components/organisms/call-landing/landing-view';
 import { buildLandingContent } from '@/lib/call-landing-content';
-import { blockTypesFor, createBlock, emptyStepItem } from '@/lib/landing-blocks';
+import { blockTypesFor, chromeBounds, createBlock, emptyStepItem, isChromeBlock, moveBlock } from '@/lib/landing-blocks';
+import { isSiteLink } from '@/lib/site-link';
 import { countMissingTexts, resolveDraftBlock } from '@/lib/landing-draft';
 import { createTranslate, type Translate } from '@/lib/translate';
 import type { PublicCall } from '@/types/call';
@@ -338,24 +339,159 @@ describe('site header and menu of a call (plan 033)', () => {
         expect(navForBlocks(sections).map((item) => item.label)).toEqual(['Fechas', 'Ejes temáticos', 'Requisitos', 'Preguntas']);
     });
 
-    it('CA-033-19: the header is a block of the event landing only: the event library offers it first and the one of a call does not', () => {
-        expect(blockTypesFor('event')[0]).toBe('site_header');
+    it('CA-033-19: the header and the footer are fixed blocks: the libraries offer neither, and they stay on top and at the bottom', () => {
+        expect(blockTypesFor('event')).not.toContain('site_header');
+        expect(blockTypesFor('event')).not.toContain('site_footer');
         expect(blockTypesFor('call')).not.toContain('site_header');
-        expect(createBlock('site_header', ['es', 'en'])).toMatchObject({ type: 'site_header', url: '' });
+        expect(createBlock('site_header', ['es', 'en'])).toMatchObject({
+            type: 'site_header',
+            url: '',
+            logo: 'show',
+            style: 'brand',
+            callsMode: 'all',
+        });
+        expect(createBlock('site_footer', ['es', 'en'])).toMatchObject({ type: 'site_footer', links: [], ctaUrl: '' });
+
+        const header = createBlock('site_header', ['es']);
+        const footer = createBlock('site_footer', ['es']);
+        const middle = [createBlock('spacer', ['es']), createBlock('calls', ['es'])];
+        const blocks = [header, ...middle, footer];
+
+        expect(blocks.map(isChromeBlock)).toEqual([true, false, false, true]);
+        expect(chromeBounds(blocks)).toEqual({ top: 1, bottom: 1 });
+        expect(chromeBounds(middle)).toEqual({ top: 0, bottom: 0 });
+        // Ni se mueven ni se pasan por encima.
+        expect(moveBlock(blocks, 0, 1)).toBe(blocks);
+        expect(moveBlock(blocks, 3, -1)).toBe(blocks);
+        expect(moveBlock(blocks, 1, -1)).toBe(blocks);
+        expect(moveBlock(blocks, 2, 1)).toBe(blocks);
+        expect(moveBlock(blocks, 1, 1).map((block) => block.id)).toEqual([header.id, middle[1]?.id, middle[0]?.id, footer.id]);
     });
 
-    it('CA-033-19: the header block draws its name and tagline in the page of the event, with a link when it has one', () => {
+    it('CA-033-22: a link of the header or the footer is https or, where allowed, an anchor of the page', () => {
+        expect(isSiteLink('https://anpr.org.mx', false)).toBe(true);
+        expect(isSiteLink('#fechas', true)).toBe(true);
+        expect(isSiteLink('#fechas', false)).toBe(false);
+        expect(isSiteLink('http://anpr.org.mx', true)).toBe(false);
+        expect(isSiteLink('javascript:alert(1)', true)).toBe(false);
+        expect(isSiteLink('#con espacio', true)).toBe(false);
+        expect(isSiteLink('', true)).toBe(false);
+    });
+
+    it('CA-033-19: the header block draws its name, tagline, logo, menu and button in the page of the event', () => {
         const header: PublicLandingBlock = {
             id: 'x',
             type: 'site_header',
             brand: 'ANPR México',
             tagline: 'Parques',
             url: 'https://anpr.org.mx',
+            logoUrl: '/logo.png',
+            style: 'light',
+            links: [{ label: 'Contacto', url: 'https://anpr.org.mx/contacto' }],
+            cta: { label: 'Regístrate', url: '#registro' },
+            calls: [{ label: 'Ponencias', url: '/parques/events/congreso/call/ponencias' }],
         };
-        render(<LandingRenderer blocks={[header]} locale="es" t={t} />);
+        const { container } = render(<LandingRenderer blocks={[header]} locale="es" t={t} />);
 
         expect(screen.getByRole('link', { name: /ANPR México/ })).toHaveAttribute('href', 'https://anpr.org.mx');
         expect(screen.getByText('Parques')).toBeInTheDocument();
+        expect(container.querySelector('img')).toHaveAttribute('src', '/logo.png');
+        expect(screen.getByRole('navigation', { name: 'landing.site_menu' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Contacto' })).toHaveAttribute('href', 'https://anpr.org.mx/contacto');
+        expect(screen.getByRole('link', { name: 'Ponencias' })).toHaveAttribute('href', '/parques/events/congreso/call/ponencias');
+        expect(screen.getByRole('link', { name: 'Regístrate' })).toHaveAttribute('href', '#registro');
+    });
+
+    it('CA-033-19: the header works with only a name (no menu, no button, no logo)', () => {
+        const header: PublicLandingBlock = { id: 'x', type: 'site_header', brand: 'ANPR', tagline: null, url: null };
+        const { container } = render(<LandingRenderer blocks={[header]} locale="es" t={t} />);
+
+        expect(screen.getByText('ANPR')).toBeInTheDocument();
+        expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+        expect(container.querySelector('img')).toBeNull();
+    });
+
+    it('CA-033-24: the footer block draws its title, text, links, button and copyright', () => {
+        const footer: PublicLandingBlock = {
+            id: 'f',
+            type: 'site_footer',
+            title: 'ANPR',
+            text: 'Plataforma de eventos',
+            links: [{ label: 'Privacidad', url: 'https://anpr.org.mx/privacidad' }],
+            cta: { label: 'Donar', url: 'https://anpr.org.mx/dona' },
+            copyright: '© 2027 ANPR',
+        };
+        render(<LandingRenderer blocks={[footer]} locale="es" t={t} />);
+
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+        expect(screen.getByText('Plataforma de eventos')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', 'https://anpr.org.mx/privacidad');
+        expect(screen.getByRole('link', { name: 'Donar' })).toHaveAttribute('href', 'https://anpr.org.mx/dona');
+        expect(screen.getByText('© 2027 ANPR')).toBeInTheDocument();
+    });
+
+    it('CA-033-23: the bar of a call shows the fixed links of the header before the sections of that call, and the footer of the event its own', () => {
+        render(
+            <CallLandingPage
+                {...baseProps}
+                blocks={sections.filter((block) => block.type === 'call_hero' || block.type === 'call_dates')}
+                header={{
+                    brand: 'ANPR México',
+                    tagline: null,
+                    url: null,
+                    logoUrl: '/logo.png',
+                    style: 'light',
+                    links: [{ label: 'Contacto', url: 'https://anpr.org.mx/contacto' }],
+                }}
+                footer={{
+                    title: 'ANPR',
+                    text: 'Plataforma de eventos',
+                    links: [{ label: 'Privacidad', url: 'https://anpr.org.mx/privacidad' }],
+                    cta: { label: 'Donar', url: 'https://anpr.org.mx/dona' },
+                    copyright: '© 2027 ANPR',
+                }}
+            />,
+        );
+
+        const bar = within(screen.getByRole('banner'));
+        const labels = bar.getAllByRole('link').map((link) => link.textContent);
+        expect(labels.indexOf('Contacto')).toBeLessThan(labels.indexOf('Fechas'));
+        expect(screen.getByRole('banner')).toHaveClass('cl-anpr-bar--clara');
+
+        const footer = within(screen.getByRole('contentinfo'));
+        expect(footer.getByText('Plataforma de eventos')).toBeInTheDocument();
+        expect(footer.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', 'https://anpr.org.mx/privacidad');
+        expect(footer.getByRole('link', { name: 'Donar' })).toBeInTheDocument();
+        expect(footer.getByText('© 2027 ANPR')).toBeInTheDocument();
+    });
+
+    it('CA-033-23: the canvas resolves the menu with the chosen calls in the chosen order', () => {
+        const draft = createBlock('site_header', ['es']);
+        const withMenu =
+            draft.type === 'site_header'
+                ? {
+                      ...draft,
+                      callsMode: 'custom' as const,
+                      calls: [
+                          { key: 'a', slug: 'posters' },
+                          { key: 'b', slug: 'ponencias' },
+                      ],
+                  }
+                : draft;
+        const menuPreview = {
+            ...preview,
+            menuCalls: [
+                { slug: 'ponencias', title: 'Ponencias' },
+                { slug: 'posters', title: 'Pósters' },
+                { slug: 'talleres', title: 'Talleres' },
+            ],
+        };
+        const resolved = resolveDraftBlock(withMenu, 'es', 'es', menuPreview);
+
+        expect(resolved.type === 'site_header' && resolved.calls?.map((item) => item.label)).toEqual(['Pósters', 'Ponencias']);
+        expect(resolveDraftBlock(draft, 'es', 'es', menuPreview)).toMatchObject({
+            calls: [{ label: 'Ponencias' }, { label: 'Pósters' }, { label: 'Talleres' }],
+        });
     });
 });
 

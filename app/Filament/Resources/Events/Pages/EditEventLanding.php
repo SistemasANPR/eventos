@@ -18,6 +18,7 @@ use App\Models\Event;
 use App\Models\EventLanding;
 use App\Models\Organization;
 use App\Support\Landings\LandingBlocks;
+use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingEditorProps;
 use App\Support\Landings\LandingImageUrls;
 use App\Support\Tenancy\CurrentOrganization;
@@ -224,7 +225,7 @@ class EditEventLanding extends ViewRecord
     protected function blocksFor(EventLanding $landing): array
     {
         return LandingBlocks::forEditor(
-            $landing->draft_blocks,
+            $landing->isForCall() ? $landing->draft_blocks : LandingChrome::ensure($landing->draft_blocks, $this->event(), $this->organization()),
             $this->event()->offeredLocales(),
             LandingImageUrls::forEditor($this->event(), $this->organization(), $landing),
         );

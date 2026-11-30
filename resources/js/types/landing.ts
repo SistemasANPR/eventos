@@ -26,6 +26,7 @@ export type LandingBlockType =
     | 'spacer'
     | 'columns'
     | 'site_header'
+    | 'site_footer'
     | CallLandingBlockType;
 
 /** Secciones propias de la landing de una convocatoria (plan 033). */
@@ -227,17 +228,48 @@ export type PublicLandingBlock =
     | PublicImageGalleryBlock
     | PublicSpacerBlock
     | PublicColumnsBlock
-    | PublicSiteHeaderBlock;
+    | PublicSiteHeaderBlock
+    | PublicSiteFooterBlock;
 
-/** Encabezado del sitio: nombre, subtítulo y enlace. Lo publica la landing del evento y lo usan también las páginas de sus convocatorias. */
+/** Enlace del encabezado o del pie: `https` externo o un ancla de la misma página (`#fechas`). */
+export interface SiteLink {
+    label: string;
+    url: string;
+}
+
+export type SiteHeaderStyle = 'brand' | 'light';
+
+/**
+ * Encabezado del sitio (plan 033, DA-10): nombre, subtítulo, logotipo, enlaces, botón y convocatorias del menú. Lo publica la
+ * landing del evento y lo usan también las páginas de sus convocatorias. Siempre existe: sin edición, el de por defecto.
+ */
 export interface SiteHeaderData {
     brand: string;
     tagline: string | null;
     url: string | null;
+    logoUrl?: string | null;
+    style?: SiteHeaderStyle;
+    links?: SiteLink[];
+    cta?: SiteLink | null;
+    /** Convocatorias publicadas que van al menú (todas o las elegidas, en el orden elegido). */
+    calls?: SiteLink[];
 }
 
 export interface PublicSiteHeaderBlock extends PublicBlockBase, SiteHeaderData {
     type: 'site_header';
+}
+
+/** Pie del sitio: título, texto, enlaces, botón y derechos. */
+export interface SiteFooterData {
+    title: string;
+    text: string | null;
+    links: SiteLink[];
+    cta: SiteLink | null;
+    copyright: string;
+}
+
+export interface PublicSiteFooterBlock extends PublicBlockBase, SiteFooterData {
+    type: 'site_footer';
 }
 
 /** Prop `landing` de `Events/Show`: `null` (o ausente) conserva la página actual del evento. */
@@ -329,12 +361,45 @@ export interface DraftSpacerBlock extends DraftBlockBase {
     size: LandingSpacerSize;
 }
 
-/** Encabezado del sitio (solo en la landing del evento, una vez). */
+/** Enlace editable del encabezado o del pie. `url` es `https` externo o un ancla (`#fechas`). */
+export interface DraftSiteLink {
+    /** Clave de lista del cliente; el servidor no la guarda. */
+    key: string;
+    label: LocalizedText;
+    url: string;
+}
+
+/** Convocatoria elegida para el menú del encabezado, por la dirección de su página. */
+export interface DraftMenuCall {
+    key: string;
+    slug: string;
+}
+
+/** Encabezado del sitio: fijo, solo en la landing del evento, una vez y siempre arriba (plan 033, DA-10). */
 export interface DraftSiteHeaderBlock extends DraftBlockBase {
     type: 'site_header';
     brand: LocalizedText;
     tagline: LocalizedText;
     url: string;
+    logo: 'show' | 'hide';
+    style: SiteHeaderStyle;
+    links: DraftSiteLink[];
+    ctaLabel: LocalizedText;
+    ctaUrl: string;
+    /** `all`: todas las convocatorias publicadas; `custom`: las de `calls`, en ese orden. */
+    callsMode: 'all' | 'custom';
+    calls: DraftMenuCall[];
+}
+
+/** Pie del sitio: fijo, solo en la landing del evento, una vez y siempre abajo. */
+export interface DraftSiteFooterBlock extends DraftBlockBase {
+    type: 'site_footer';
+    title: LocalizedText;
+    text: LocalizedText;
+    links: DraftSiteLink[];
+    ctaLabel: LocalizedText;
+    ctaUrl: string;
+    copyright: LocalizedText;
 }
 
 export type DraftColumn = { kind: 'text'; html: LocalizedText } | { kind: 'image'; image: DraftImageRef | null; alt: LocalizedText };
@@ -420,7 +485,8 @@ export type LandingBlockDraft =
     | DraftImageGalleryBlock
     | DraftSpacerBlock
     | DraftColumnsBlock
-    | DraftSiteHeaderBlock;
+    | DraftSiteHeaderBlock
+    | DraftSiteFooterBlock;
 
 /* ------------------------------------------------------------------ */
 /* Editor: props y API que monta el panel                              */
@@ -435,6 +501,10 @@ export interface LandingPreviewData {
     event: Omit<PublicEventInfoBlock, 'id' | 'type'>;
     calls: PublicLandingCall[];
     tracks: PublicTrack[];
+    /** Logotipo del evento (si lo tiene), para el encabezado del sitio. */
+    logoUrl?: string | null;
+    /** Convocatorias publicadas, para elegir las del menú del encabezado. */
+    menuCalls?: { slug: string; title: string }[];
     /** Solo en el editor de una convocatoria (plan 033): lo que sus secciones leen de ella. */
     call?: LandingCallPreview;
 }
@@ -447,8 +517,9 @@ export interface LandingCallPreview {
     data: CallLandingData;
     slugs: CallRouteSlugs;
     promos: PublicCallPromoCover[];
-    /** Encabezado que publicó la landing del evento; `null` si no tiene (la barra lleva el nombre de la organización). */
+    /** Encabezado y pie de la landing del evento (los publicados o, si nadie los editó, los de por defecto). */
     header: SiteHeaderData | null;
+    footer?: SiteFooterData | null;
     organizationName: string;
 }
 
@@ -469,6 +540,8 @@ export interface LandingEditorProps {
     hasUnpublishedChanges: boolean;
     /** `call` en el editor de la landing de una convocatoria (plan 033): ofrece sus secciones y su plantilla. */
     kind?: 'event' | 'call';
+    /** En el editor de una convocatoria: dirección del editor del evento, donde se edita el encabezado y el pie. */
+    eventEditorUrl?: string | null;
     /** La plantilla de convocatoria, lista para aplicar; `null` en el editor del evento. */
     template?: LandingBlockDraft[] | null;
 }

@@ -335,7 +335,7 @@ it('CA-033-12: the cover image of a call landing is served only while it is publ
     $this->get($url)->assertNotFound();
 });
 
-it('CA-033-19: the header is a block of the landing of the event, and the public page of a call receives it once published', function (): void {
+it('CA-033-19: the header and the footer are always there: the default ones (the organization name) until the event landing publishes its own', function (): void {
     [$organization, $event, $admin] = formScenario();
     $event->forceFill(['status' => EventStatus::Published])->save();
     clCall($organization, $event);
@@ -350,10 +350,13 @@ it('CA-033-19: the header is a block of the landing of the event, and the public
     $saved = $page->saveDraft($blocks, $landing->version);
     expect($saved['ok'])->toBeTrue();
 
-    // Mientras sea borrador, la página de la convocatoria no lo usa.
+    // Sin publicar, la página de la convocatoria usa los de por defecto: el nombre de la organización.
     Auth::logout();
     CurrentOrganization::forget();
-    $this->get($url)->assertOk()->assertInertia(fn (Assert $props) => $props->where('header', null));
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $props) => $props
+        ->where('header.brand', $organization->name)
+        ->where('header.url', null)
+        ->where('footer.title', $organization->name));
 
     clLogin($organization, $admin);
     $fresh = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
@@ -362,21 +365,29 @@ it('CA-033-19: the header is a block of the landing of the event, and the public
     Auth::logout();
     CurrentOrganization::forget();
     $this->get($url)->assertOk()->assertInertia(fn (Assert $props) => $props
-        ->where('header', ['brand' => 'ANPR México', 'tagline' => 'Asociación', 'url' => 'https://anpr.org.mx']));
+        ->where('header.brand', 'ANPR México')
+        ->where('header.tagline', 'Asociación')
+        ->where('header.url', 'https://anpr.org.mx')
+        ->where('header.style', 'brand')
+        ->where('header.links', [])
+        ->where('footer.title', $organization->name));
 });
 
-it('CA-033-20: the header is rejected in the landing of a call, and the landing of the event admits only one', function (): void {
+it('CA-033-20: the header and the footer are rejected in the landing of a call, and the landing of the event admits one of each', function (): void {
     [$organization, $event, $admin] = formScenario();
     $call = clCall($organization, $event);
     clLogin($organization, $admin);
     clProps($organization, $event, $call);
     $header = ['id' => 'new-1', 'type' => 'site_header', 'brand' => ['es' => 'ANPR México']];
+    $footer = ['id' => 'new-9', 'type' => 'site_footer', 'title' => ['es' => 'ANPR']];
 
     $callPage = clEditor($organization, $event, $call);
     $callBlocks = clDraft(EventLanding::query()->where('call_id', $call->id)->sole());
-    $callBlocks[] = $header;
-    $rejected = $callPage->saveDraft($callBlocks, 1);
-    expect($rejected['ok'])->toBeFalse()->and($rejected['errors'])->toHaveKey('blocks.'.(count($callBlocks) - 1).'.type');
+
+    foreach ([$header, $footer] as $fixed) {
+        $rejected = $callPage->saveDraft([...$callBlocks, $fixed], 1);
+        expect($rejected['ok'])->toBeFalse()->and($rejected['errors'])->toHaveKey('blocks.'.count($callBlocks).'.type');
+    }
 
     $eventPage = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
     assert($eventPage instanceof EditEventLanding);
@@ -384,7 +395,145 @@ it('CA-033-20: the header is rejected in the landing of a call, and the landing 
     $twice = $eventPage->saveDraft([...$eventBlocks, $header, ['id' => 'new-2'] + $header], 1);
     expect($twice['ok'])->toBeFalse()->and($twice['errors'])->toHaveKey('blocks');
 
+    $twiceFooter = $eventPage->saveDraft([...$eventBlocks, $footer, ['id' => 'new-8'] + $footer], 1);
+    expect($twiceFooter['ok'])->toBeFalse()->and($twiceFooter['errors'])->toHaveKey('blocks');
+
     // Sin nombre no se guarda: es obligatorio.
     $unnamed = $eventPage->saveDraft([...$eventBlocks, ['id' => 'new-3', 'type' => 'site_header', 'brand' => ['es' => '']]], 1);
     expect($unnamed['ok'])->toBeFalse();
+});
+
+it('CA-033-21: the editor of the event always receives the header first and the footer last, the saved ones kept in their place', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    clLogin($organization, $admin);
+    $page = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
+    assert($page instanceof EditEventLanding);
+    $landing = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+
+    $html = Livewire::test(EditEventLanding::class, ['record' => $event->id])->html();
+    preg_match('/data-props="([^"]*)"/', $html, $matches);
+    $props = json_decode(html_entity_decode($matches[1] ?? ''), true, flags: JSON_THROW_ON_ERROR);
+    $types = array_column($props['blocks'], 'type');
+
+    expect($types[0])->toBe('site_header')
+        ->and(end($types))->toBe('site_footer')
+        ->and($props['blocks'][0]['brand']['es'])->toBe($organization->name)
+        ->and($props['blocks'][0]['callsMode'])->toBe('all')
+        ->and($props['preview'])->toHaveKey('menuCalls');
+
+    // Un pie guardado antes que el encabezado se reordena: el encabezado siempre arriba y el pie siempre abajo.
+    $blocks = clDraft($landing);
+    $saved = $page->saveDraft([
+        ['id' => 'new-2', 'type' => 'site_footer', 'title' => ['es' => 'Pie propio']],
+        ...$blocks,
+        ['id' => 'new-1', 'type' => 'site_header', 'brand' => ['es' => 'Marca propia']],
+    ], $landing->version);
+
+    expect($saved['ok'])->toBeTrue();
+
+    $stored = array_column(EventLanding::query()->whereKey($landing->id)->sole()->draft_blocks, 'type');
+
+    expect($stored[0])->toBe('site_header')->and(end($stored))->toBe('site_footer');
+});
+
+it('CA-033-22: links of the header and the footer are https or an anchor of the page, never javascript: or http, with their limits', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    clLogin($organization, $admin);
+    $page = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
+    assert($page instanceof EditEventLanding);
+    $landing = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+    $blocks = clDraft($landing);
+    $link = fn (string $url): array => ['label' => ['es' => 'Enlace'], 'url' => $url];
+    $header = fn (array $fields): array => ['id' => 'new-1', 'type' => 'site_header', 'brand' => ['es' => 'ANPR'], ...$fields];
+
+    $ok = $page->saveDraft([$header(['links' => [$link('https://anpr.org.mx'), $link('#fechas')], 'ctaUrl' => '#registro', 'ctaLabel' => ['es' => 'Registro']]), ...$blocks], $landing->version);
+    expect($ok['ok'])->toBeTrue();
+
+    $version = EventLanding::query()->whereKey($landing->id)->sole()->version;
+
+    foreach (['javascript:alert(1)', 'http://anpr.org.mx', 'data:text/html,hi', 'sin-esquema', '#con espacio', ''] as $bad) {
+        $rejected = $page->saveDraft([$header(['links' => [$link($bad)]]), ...$blocks], $version);
+        expect($rejected['ok'])->toBeFalse($bad)->and($rejected['errors'])->toHaveKey('blocks.0.links.0.url');
+    }
+
+    // El botón sin texto, los enlaces de más y una convocatoria con una dirección que no es una dirección se rechazan.
+    $noLabel = $page->saveDraft([$header(['ctaUrl' => 'https://anpr.org.mx']), ...$blocks], $version);
+    expect($noLabel['ok'])->toBeFalse()->and($noLabel['errors'])->toHaveKey('blocks.0.ctaLabel.es');
+
+    $tooMany = $page->saveDraft([$header(['links' => array_fill(0, 7, $link('#fechas'))]), ...$blocks], $version);
+    expect($tooMany['ok'])->toBeFalse()->and($tooMany['errors'])->toHaveKey('blocks.0.links');
+
+    $badSlug = $page->saveDraft([$header(['callsMode' => 'custom', 'calls' => [['slug' => 'No Es Un Slug']]]), ...$blocks], $version);
+    expect($badSlug['ok'])->toBeFalse()->and($badSlug['errors'])->toHaveKey('blocks.0.calls.0.slug');
+
+    $footerTooMany = $page->saveDraft([...$blocks, ['id' => 'new-2', 'type' => 'site_footer', 'links' => array_fill(0, 9, $link('#fechas'))]], $version);
+    expect($footerTooMany['ok'])->toBeFalse()->and($footerTooMany['errors'])->toHaveKey('blocks.'.count($blocks).'.links');
+});
+
+it('CA-033-23: the menu of the header lists the published calls (all by default) or the chosen ones in the chosen order, with the fixed links and the call sections apart', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $event->forceFill(['status' => EventStatus::Published])->save();
+    clCall($organization, $event, 'ponencias');
+    clCall($organization, $event, 'posters');
+    clCall($organization, $event, 'talleres');
+    clLogin($organization, $admin);
+    $page = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
+    assert($page instanceof EditEventLanding);
+    $landing = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+    $blocks = clDraft($landing);
+    $header = fn (array $fields): array => ['id' => 'new-1', 'type' => 'site_header', 'brand' => ['es' => 'ANPR'], 'links' => [['label' => ['es' => 'Contacto'], 'url' => 'https://anpr.org.mx/contacto']], ...$fields];
+    $publish = function (array $fields) use ($page, $blocks, $event, $header): void {
+        $current = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+        expect($page->publish([$header($fields), ...$blocks], $current->version)['ok'])->toBeTrue();
+    };
+    $callPage = "/{$organization->slug}/events/{$event->slug}/call/ponencias?lang=es";
+    // El encabezado que recibe la página pública de la convocatoria.
+    $headerOf = function () use ($callPage): array {
+        $header = [];
+        $this->get($callPage)->assertOk()->assertInertia(function (Assert $props) use (&$header): Assert {
+            $header = $props->toArray()['props']['header'];
+
+            return $props;
+        });
+
+        return $header;
+    };
+    $labels = fn (): array => array_column($headerOf()['calls'], 'label');
+
+    $publish([]);
+    Auth::logout();
+    CurrentOrganization::forget();
+    expect($labels())->toBe(['Ponencias ponencias', 'Ponencias posters', 'Ponencias talleres']);
+
+    clLogin($organization, $admin);
+    $publish(['callsMode' => 'custom', 'calls' => [['slug' => 'talleres'], ['slug' => 'ponencias'], ['slug' => 'ya-no-existe']]]);
+    Auth::logout();
+    CurrentOrganization::forget();
+
+    // Solo las elegidas que existen, en el orden elegido; los enlaces fijos viajan aparte de las convocatorias.
+    expect($labels())->toBe(['Ponencias talleres', 'Ponencias ponencias'])
+        ->and($headerOf()['links'])->toBe([['label' => 'Contacto', 'url' => 'https://anpr.org.mx/contacto']]);
+});
+
+it('CA-033-24: the footer of the event is resolved with its links, button and copyright (the default one when empty)', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $event->forceFill(['status' => EventStatus::Published])->save();
+    clCall($organization, $event);
+    clLogin($organization, $admin);
+    $page = Livewire::test(EditEventLanding::class, ['record' => $event->id])->instance();
+    assert($page instanceof EditEventLanding);
+    $landing = EventLanding::query()->where('event_id', $event->id)->whereNull('call_id')->sole();
+    $url = "/{$organization->slug}/events/{$event->slug}/call/ponencias?lang=es";
+
+    $footer = ['id' => 'new-2', 'type' => 'site_footer', 'title' => ['es' => 'ANPR'], 'text' => ['es' => 'Plataforma'], 'links' => [['label' => ['es' => 'Privacidad'], 'url' => 'https://anpr.org.mx/privacidad']], 'ctaUrl' => 'https://anpr.org.mx/dona', 'ctaLabel' => ['es' => 'Donar']];
+    expect($page->publish([...clDraft($landing), $footer], $landing->version)['ok'])->toBeTrue();
+
+    Auth::logout();
+    CurrentOrganization::forget();
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $props) => $props
+        ->where('footer.title', 'ANPR')
+        ->where('footer.text', 'Plataforma')
+        ->where('footer.links', [['label' => 'Privacidad', 'url' => 'https://anpr.org.mx/privacidad']])
+        ->where('footer.cta', ['label' => 'Donar', 'url' => 'https://anpr.org.mx/dona'])
+        ->where('footer.copyright', '© '.now()->year.' ANPR'));
 });

@@ -28,7 +28,8 @@ final class LandingEditorProps
         $locales = $event->offeredLocales();
 
         return [
-            'blocks' => LandingBlocks::forEditor($landing->draft_blocks, $locales, LandingImageUrls::forEditor($event, $organization, $landing)),
+            // La landing del evento siempre tiene encabezado y pie (los de por defecto, mientras nadie los edite); la de una convocatoria, no.
+            'blocks' => LandingBlocks::forEditor($call === null ? LandingChrome::ensure($landing->draft_blocks, $event, $organization) : $landing->draft_blocks, $locales, LandingImageUrls::forEditor($event, $organization, $landing)),
             'version' => $landing->version,
             'locales' => $locales,
             'defaultLocale' => $event->default_locale,

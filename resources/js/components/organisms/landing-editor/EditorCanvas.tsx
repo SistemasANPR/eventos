@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from '
 
 import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFrame';
 import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
-import { TopBar } from '@/components/organisms/call-landing/LandingParts';
+import { Footer, TopBar } from '@/components/organisms/call-landing/LandingParts';
 import { LandingRenderer } from '@/components/organisms/LandingRenderer';
 import { buildLandingContent } from '@/lib/call-landing-content';
 import { BUTTON_SECONDARY, FOCUS_RING } from '@/lib/classes';
+import { isChromeBlock } from '@/lib/landing-blocks';
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -100,6 +101,19 @@ export function EditorCanvas({
         );
     }, [call, preview.call, blocks]);
 
+    // El pie de la landing de una convocatoria es el del evento: solo se ve (se edita en el evento).
+    const footer = useMemo(() => {
+        if (call === undefined || preview.call === undefined) {
+            return null;
+        }
+
+        return (
+            <div className="cl" inert>
+                <Footer links={[]} chrome={preview.call.footer} />
+            </div>
+        );
+    }, [call, preview.call]);
+
     useEffect(() => {
         if (focusRequest !== null) {
             elements.current.get(focusRequest.blockId)?.focus();
@@ -115,6 +129,9 @@ export function EditorCanvas({
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             onSelect(blockId);
+        } else if (blocks.some((block) => block.id === blockId && isChromeBlock(block))) {
+            // El encabezado y el pie son fijos: no se mueven, duplican ni quitan.
+            return;
         } else if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
             event.preventDefault();
             onMove(blockId, event.key === 'ArrowUp' ? -1 : 1);
@@ -138,11 +155,23 @@ export function EditorCanvas({
 
         const isSelected = block.id === selectedId;
         const name = t(blockLabelKey(draft.type));
-        const label = t('landing_editor.canvas.block_label', { block: name, position: String(index + 1), total: String(blocks.length) });
+        const isFixed = isChromeBlock(draft);
+        const label = isFixed
+            ? t('landing_editor.canvas.fixed_label.' + draft.type)
+            : t('landing_editor.canvas.block_label', {
+                  block: name,
+                  position: String(index + 1),
+                  total: String(blocks.length),
+              });
 
         return (
             <div className="flex flex-col gap-2">
-                {isSelected && (
+                {isSelected && isFixed && (
+                    <div className="rounded-md bg-primary p-2 px-4 text-sm font-semibold text-primary-contrast">
+                        {t('landing_editor.canvas.fixed_note', { block: name })}
+                    </div>
+                )}
+                {isSelected && !isFixed && (
                     <div className="flex flex-wrap items-center gap-2 rounded-md bg-primary p-2 text-primary-contrast">
                         <span className="px-2 text-sm font-semibold">{name}</span>
                         <div
@@ -182,7 +211,7 @@ export function EditorCanvas({
                     tabIndex={0}
                     aria-label={label}
                     aria-current={isSelected ? 'true' : undefined}
-                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
+                    aria-keyshortcuts={isFixed ? undefined : 'Alt+ArrowUp Alt+ArrowDown D Delete'}
                     data-testid={`canvas-block-${index}`}
                     onClick={() => onSelect(block.id)}
                     onKeyDown={(event) => handleKeyDown(event, block.id)}
@@ -202,6 +231,7 @@ export function EditorCanvas({
         <ViewportFrame viewport={viewport} title={t(`landing_editor.viewport.frame_${viewport}`)}>
             {topBar}
             <LandingRenderer blocks={resolved} locale={locale} t={t} call={call} wrapBlock={wrapBlock} />
+            {footer}
         </ViewportFrame>
     );
 }

@@ -17,12 +17,12 @@ import { LandingFaqBlock } from '@/components/organisms/landing/LandingFaqBlock'
 import { LandingGalleryBlock } from '@/components/organisms/landing/LandingGalleryBlock';
 import { LandingHeroBlock } from '@/components/organisms/landing/LandingHeroBlock';
 import { LandingRichTextBlock } from '@/components/organisms/landing/LandingRichTextBlock';
+import { LandingSiteFooter } from '@/components/organisms/landing/LandingSiteFooter';
+import { LandingSiteHeader } from '@/components/organisms/landing/LandingSiteHeader';
 import { LandingSpacerBlock } from '@/components/organisms/landing/LandingSpacerBlock';
 import { LandingTracksBlock } from '@/components/organisms/landing/LandingTracksBlock';
-import { FOCUS_RING } from '@/lib/classes';
 import type { Translate } from '@/lib/translate';
-import { cn } from '@/lib/utils';
-import type { PublicLandingBlock, PublicSiteHeaderBlock } from '@/types/landing';
+import type { PublicLandingBlock } from '@/types/landing';
 
 interface LandingRendererProps {
     blocks: PublicLandingBlock[];
@@ -68,28 +68,6 @@ function mainHeadingIndex(blocks: PublicLandingBlock[]): number {
     return hero !== -1 ? hero : blocks.findIndex((block) => block.type === 'event_info');
 }
 
-/** Encabezado del sitio en la página del evento: nombre y subtítulo, con enlace si se indicó. */
-function LandingSiteHeader({ block }: { block: PublicSiteHeaderBlock }) {
-    const mark = (
-        <>
-            <span className="font-display text-xl font-extrabold text-text">{block.brand}</span>
-            {block.tagline !== null && <span className="block text-sm text-text-muted">{block.tagline}</span>}
-        </>
-    );
-
-    return (
-        <header className="border-b border-border pb-3">
-            {block.url === null ? (
-                mark
-            ) : (
-                <a href={block.url} className={cn('inline-block rounded-md', FOCUS_RING)}>
-                    {mark}
-                </a>
-            )}
-        </header>
-    );
-}
-
 /** Bloque del evento dentro de la landing de una convocatoria: centrado en el ancho de sus secciones. */
 function inCall(content: ReactNode): ReactNode {
     return <div className="cl-in cl-libre">{content}</div>;
@@ -133,7 +111,9 @@ function renderBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: 
 function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: string, t: Translate): ReactNode {
     switch (block.type) {
         case 'site_header':
-            return <LandingSiteHeader block={block} />;
+            return <LandingSiteHeader block={block} t={t} />;
+        case 'site_footer':
+            return <LandingSiteFooter block={block} t={t} />;
         case 'hero':
             return <LandingHeroBlock block={block} isMainHeading={isMainHeading} />;
         case 'rich_text':

@@ -53,7 +53,7 @@ final class LandingBlocks
 
             $type = is_string($block['type'] ?? null) ? LandingBlockType::tryFrom($block['type']) : null;
 
-            if ($type === null || (! $forCall && $type->isForCall()) || ($forCall && $type === LandingBlockType::SiteHeader)) {
+            if ($type === null || (! $forCall && $type->isForCall()) || ($forCall && $type->isChrome())) {
                 $errors["{$path}.type"] = __('landings.errors.block_type');
 
                 continue;
@@ -76,7 +76,7 @@ final class LandingBlocks
             throw ValidationException::withMessages($errors);
         }
 
-        return $clean;
+        return LandingChrome::pin($clean);
     }
 
     /**
@@ -164,9 +164,9 @@ final class LandingBlocks
      */
     private static function limits(array $clean): array
     {
-        $headers = count(array_filter($clean, static fn (array $block): bool => $block['type'] === LandingBlockType::SiteHeader->value));
+        $count = static fn (LandingBlockType $type): int => count(array_filter($clean, static fn (array $block): bool => $block['type'] === $type->value));
 
-        if ($headers > 1) {
+        if ($count(LandingBlockType::SiteHeader) > 1 || $count(LandingBlockType::SiteFooter) > 1) {
             return ['blocks' => __('landings.errors.one_header')];
         }
 

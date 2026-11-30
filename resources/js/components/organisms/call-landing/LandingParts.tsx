@@ -5,7 +5,7 @@ import { Rich } from '@/components/organisms/call-landing/Rich';
 import { RichText } from '@/components/atoms/RichText';
 import type { LandingStatus } from '@/lib/call-landing-view';
 import type { CallLandingContent, LandingAxis, LandingFaq, LandingPromo, LandingStep } from '@/types/call-landing';
-import type { SiteHeaderData } from '@/types/landing';
+import type { SiteFooterData, SiteHeaderData } from '@/types/landing';
 
 /** Lo que se calcula con los datos reales de la convocatoria: estado, fechas y botón al formulario. */
 export interface LandingView {
@@ -23,11 +23,55 @@ export interface LandingView {
 
 /** Confeti de la portada: `c` color, `s` tamaño, `r` giro y la posición; `far` se oculta en pantallas angostas. */
 const TRIANGLES: { style: Record<string, string>; isFar: boolean }[] = [
-    { style: { '--c': 'var(--ev-acento)', '--r': '18deg', top: '5%', left: '2.5%' }, isFar: true },
-    { style: { '--c': 'var(--ev-acento-2)', '--s': '20px', '--r': '-12deg', top: '9%', left: '5.5%' }, isFar: true },
-    { style: { '--c': 'var(--ev-acento)', '--s': '30px', '--r': '200deg', top: '6%', right: '3%' }, isFar: false },
-    { style: { '--c': 'var(--ev-acento-3)', '--s': '22px', '--r': '160deg', top: '58%', right: '1.5%' }, isFar: true },
-    { style: { '--c': 'var(--ev-acento-2)', '--s': '18px', '--r': '40deg', bottom: '30%', left: '1.5%' }, isFar: true },
+    {
+        style: {
+            '--c': 'var(--ev-acento)',
+            '--r': '18deg',
+            top: '5%',
+            left: '2.5%',
+        },
+        isFar: true,
+    },
+    {
+        style: {
+            '--c': 'var(--ev-acento-2)',
+            '--s': '20px',
+            '--r': '-12deg',
+            top: '9%',
+            left: '5.5%',
+        },
+        isFar: true,
+    },
+    {
+        style: {
+            '--c': 'var(--ev-acento)',
+            '--s': '30px',
+            '--r': '200deg',
+            top: '6%',
+            right: '3%',
+        },
+        isFar: false,
+    },
+    {
+        style: {
+            '--c': 'var(--ev-acento-3)',
+            '--s': '22px',
+            '--r': '160deg',
+            top: '58%',
+            right: '1.5%',
+        },
+        isFar: true,
+    },
+    {
+        style: {
+            '--c': 'var(--ev-acento-2)',
+            '--s': '18px',
+            '--r': '40deg',
+            bottom: '30%',
+            left: '1.5%',
+        },
+        isFar: true,
+    },
 ];
 
 /** Un enlace del menú del encabezado: lleva a una sección de la página. */
@@ -86,15 +130,27 @@ export function TopBar({
     const brand = header?.brand ?? organizationName;
     const tagline = header?.tagline ?? null;
     const url = header?.url ?? null;
+    const logoUrl = header?.logoUrl ?? null;
     const mark = (
         <>
-            {brand}
-            {tagline !== null && <small>{tagline}</small>}
+            {logoUrl !== null && <img className="cl-anpr-logo" src={logoUrl} alt="" />}
+            <span>
+                {brand}
+                {tagline !== null && <small>{tagline}</small>}
+            </span>
         </>
     );
+    // El menú: primero los enlaces fijos del encabezado del evento y después las secciones de ESTA página.
+    const items = [
+        ...(header?.links ?? []).map((link) => ({
+            href: link.url,
+            label: link.label,
+        })),
+        ...nav,
+    ];
 
     return (
-        <header className="cl-anpr-bar">
+        <header className={header?.style === 'light' ? 'cl-anpr-bar cl-anpr-bar--clara' : 'cl-anpr-bar'}>
             <div className="cl-in">
                 {url === null ? (
                     <span className="cl-anpr-marca">{mark}</span>
@@ -103,10 +159,10 @@ export function TopBar({
                         {mark}
                     </a>
                 )}
-                {nav.length > 0 && (
-                    <nav className="cl-anpr-nav" aria-label="Secciones de la convocatoria">
-                        {nav.map((item) => (
-                            <a key={item.href} href={item.href}>
+                {items.length > 0 && (
+                    <nav className="cl-anpr-nav" aria-label="Menú de la página">
+                        {items.map((item) => (
+                            <a key={`${item.href}-${item.label}`} href={item.href}>
                                 {item.label}
                             </a>
                         ))}
@@ -448,21 +504,43 @@ interface FooterLink {
     rel?: string;
 }
 
-export function Footer({ links }: { links: FooterLink[] }) {
+/**
+ * Pie de la landing de una convocatoria: el que se define en el pie de la landing del evento (título, texto, enlaces, botón
+ * y derechos) más los enlaces propios de la página. Sin pie definido lleva el de siempre.
+ */
+export function Footer({ links, chrome }: { links: FooterLink[]; chrome?: SiteFooterData | null }) {
+    const all = [
+        ...(chrome?.links ?? []).map((link) => ({
+            label: link.label,
+            href: link.url,
+        })),
+        ...links,
+    ];
+
     return (
         <footer className="cl-anpr-pie">
             <div className="cl-in">
                 <div>
-                    <strong>Asociación Nacional de Parques y Recreación</strong>
-                    <small>Plataforma de gestión de eventos</small>
+                    <strong>{chrome?.title ?? 'Asociación Nacional de Parques y Recreación'}</strong>
+                    {chrome === undefined || chrome === null ? (
+                        <small>Plataforma de gestión de eventos</small>
+                    ) : (
+                        chrome.text !== null && <small>{chrome.text}</small>
+                    )}
                 </div>
                 <nav aria-label="Enlaces del evento">
-                    {links.map((link) => (
+                    {all.map((link: FooterLink) => (
                         <a key={`${link.href}-${link.label}`} href={link.href} lang={link.lang} hrefLang={link.lang} rel={link.rel}>
                             {link.label}
                         </a>
                     ))}
+                    {chrome?.cta != null && (
+                        <a className="cl-btn cl-btn--mini" href={chrome.cta.url}>
+                            {chrome.cta.label}
+                        </a>
+                    )}
                 </nav>
+                {chrome != null && <p className="cl-anpr-derechos">{chrome.copyright}</p>}
             </div>
         </footer>
     );

@@ -10,7 +10,7 @@ import { buildLandingContent } from '@/lib/call-landing-content';
 import type { PublicCall } from '@/types/call';
 import type { CallLandingData, CallRouteSlugs } from '@/types/call-landing';
 import type { PublicOrganization } from '@/types/event';
-import type { PublicLandingBlock, SiteHeaderData } from '@/types/landing';
+import type { PublicLandingBlock, SiteFooterData, SiteHeaderData } from '@/types/landing';
 
 interface CallLandingPageProps {
     call: PublicCall;
@@ -28,6 +28,8 @@ interface CallLandingPageProps {
     authorRequestUrl?: string | null;
     /** Encabezado que publicó la landing del evento; sin él, la barra lleva el nombre de la organización. */
     header?: SiteHeaderData | null;
+    /** Pie que publicó la landing del evento. */
+    footer?: SiteFooterData | null;
 }
 
 /**
@@ -47,6 +49,7 @@ export function CallLandingPage({
     submitUrl,
     authorRequestUrl = null,
     header,
+    footer,
 }: CallLandingPageProps) {
     const { t } = useTranslation();
     const { promoRef, isReached } = useIsPromoReached('.cl-band--promo');
@@ -57,10 +60,18 @@ export function CallLandingPage({
         ...(call.showBackLink === false ? [] : [{ label: 'Volver al evento', href: eventUrl }]),
         ...(authorRequestUrl === null ? [] : [{ label: t('call.already_submitted'), href: authorRequestUrl }]),
         ...(privacyUrl === null ? [] : [{ label: 'Aviso de privacidad', href: privacyUrl }]),
-        ...(call.extraLinks ?? []).map((link) => ({ label: link.label, href: link.url, rel: 'noopener noreferrer nofollow' })),
+        ...(call.extraLinks ?? []).map((link) => ({
+            label: link.label,
+            href: link.url,
+            rel: 'noopener noreferrer nofollow',
+        })),
         ...call.locales
             .filter((locale) => locale !== call.locale)
-            .map((locale) => ({ label: t(`languages.${locale}`), href: `?lang=${locale}`, lang: locale })),
+            .map((locale) => ({
+                label: t(`languages.${locale}`),
+                href: `?lang=${locale}`,
+                lang: locale,
+            })),
     ];
 
     return (
@@ -78,7 +89,7 @@ export function CallLandingPage({
                     <LandingRenderer blocks={blocks} locale={call.locale} t={t} call={{ call, submitUrl, content }} />
                 </div>
             </main>
-            <Footer links={links} />
+            <Footer links={links} chrome={footer} />
             <StickyCta view={view} isHidden={isReached} />
         </div>
     );

@@ -43,7 +43,8 @@ export default function Show({ event, organization, privacyUrl, landing = null }
                 <EventHero event={event} privacyUrl={privacyUrl} />
             ) : (
                 <div className="flex flex-col gap-8">
-                    <EventLogo src={event.logoUrl} name={event.name} className={LOGO_PLATE} />
+                    {/* Si el encabezado del sitio ya muestra el logotipo, no se repite encima. */}
+                    {!headerShowsLogo(landing.blocks) && <EventLogo src={event.logoUrl} name={event.name} className={LOGO_PLATE} />}
                     <LandingRenderer blocks={landing.blocks} locale={event.locale} t={t} />
                     <div className={PAGE_FOOTER}>
                         {privacyUrl !== null && <TextLink href={privacyUrl}>{t('event.privacy_link')}</TextLink>}
@@ -53,6 +54,10 @@ export default function Show({ event, organization, privacyUrl, landing = null }
             )}
         </PublicLayout>
     );
+}
+
+function headerShowsLogo(blocks: PublicLandingBlock[]): boolean {
+    return blocks.some((block) => block.type === 'site_header' && block.logoUrl != null);
 }
 
 function firstHero(blocks: PublicLandingBlock[]): PublicHeroBlock | null {

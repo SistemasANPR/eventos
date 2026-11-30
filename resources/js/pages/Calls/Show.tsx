@@ -8,7 +8,7 @@ import { PageBanner } from '@/components/molecules/PageBanner';
 import { CallLanding } from '@/components/organisms/CallLanding';
 import { CallLandingPage } from '@/components/organisms/CallLandingPage';
 import type { CallLandingData, CallRouteSlugs } from '@/types/call-landing';
-import type { PublicLanding, SiteHeaderData } from '@/types/landing';
+import type { PublicLanding, SiteFooterData, SiteHeaderData } from '@/types/landing';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { BUTTON_PRIMARY, CALL_COLUMN, FACTS_PANEL, FOCUS_RING_ON_DARK } from '@/lib/classes';
@@ -37,6 +37,8 @@ interface ShowProps {
     callLanding?: PublicLanding | null;
     /** Encabezado que publicó la landing del evento (nombre, subtítulo y enlace); `null` si no tiene. */
     header?: SiteHeaderData | null;
+    /** Pie de la landing del evento (publicado o el de por defecto). */
+    footer?: SiteFooterData | null;
 }
 
 /**
@@ -57,6 +59,7 @@ export default function Show({
     landing,
     callLanding,
     header,
+    footer,
 }: ShowProps) {
     const { t } = useTranslation();
 
@@ -69,6 +72,7 @@ export default function Show({
                 organization={organization}
                 blocks={callLanding.blocks}
                 header={header}
+                footer={footer}
                 data={landing}
                 slugs={slugs}
                 eventUrl={eventUrl}
@@ -93,6 +97,7 @@ export default function Show({
                 submitUrl={submitUrl}
                 authorRequestUrl={authorRequestUrl}
                 header={header}
+                footer={footer}
             />
         );
     }

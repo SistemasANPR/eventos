@@ -10,6 +10,7 @@ use App\Models\EventLanding;
 use App\Models\Organization;
 use App\Models\PrivacyNotice;
 use App\Support\Events\PublicEventData;
+use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingImageUrls;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -52,7 +53,8 @@ final class ShowEventController
             return null;
         }
 
-        $blocks = $landing->published_blocks ?? [];
+        // El encabezado y el pie son fijos (plan 033, DA-10): sin los editados, los de por defecto.
+        $blocks = LandingChrome::ensure($landing->published_blocks ?? [], $event, $organization);
         $imageUrl = LandingImageUrls::forPublic($event, $organization, $landing);
         $meta = $resolve->meta($event, $blocks, $locale, $imageUrl);
 

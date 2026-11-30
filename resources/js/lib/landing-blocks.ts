@@ -2,6 +2,7 @@ import type {
     CallLandingBlockType,
     DraftColumn,
     DraftFaqItem,
+    DraftSiteLink,
     DraftStepItem,
     DraftTextItem,
     LandingBlockDraft,
@@ -22,8 +23,26 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'spacer',
 ];
 
-/** Bloques que solo ofrece el editor del evento (no el de una convocatoria): el encabezado del sitio. */
-export const EVENT_ONLY_BLOCK_TYPES: readonly LandingBlockType[] = ['site_header'];
+/**
+ * Encabezado y pie del sitio (plan 033, DA-10): bloques fijos de la landing del evento. No están en la biblioteca, no se
+ * mueven, duplican ni quitan: el encabezado va siempre arriba y el pie siempre abajo.
+ */
+export const CHROME_BLOCK_TYPES: readonly LandingBlockType[] = ['site_header', 'site_footer'];
+
+export function isChromeBlock(block: { type: LandingBlockType }): boolean {
+    return CHROME_BLOCK_TYPES.includes(block.type);
+}
+
+/** Cuántos bloques fijos hay arriba (0 o 1) y abajo (0 o 1): lo que queda en medio es lo que el organizador ordena. */
+export function chromeBounds(blocks: { type: LandingBlockType }[]): {
+    top: number;
+    bottom: number;
+} {
+    return {
+        top: blocks[0]?.type === 'site_header' ? 1 : 0,
+        bottom: blocks[blocks.length - 1]?.type === 'site_footer' ? 1 : 0,
+    };
+}
 
 /** Secciones propias de la landing de una convocatoria (plan 033), en el orden de su plantilla. */
 export const CALL_BLOCK_TYPES: readonly CallLandingBlockType[] = [
@@ -37,11 +56,19 @@ export const CALL_BLOCK_TYPES: readonly CallLandingBlockType[] = [
 
 /** Los tipos que ofrece la biblioteca según el editor: el del evento, o el de una convocatoria (que suma sus secciones). */
 export function blockTypesFor(kind: 'event' | 'call'): readonly LandingBlockType[] {
-    return kind === 'call' ? [...CALL_BLOCK_TYPES, ...BLOCK_TYPES] : [...EVENT_ONLY_BLOCK_TYPES, ...BLOCK_TYPES];
+    return kind === 'call' ? [...CALL_BLOCK_TYPES, ...BLOCK_TYPES] : BLOCK_TYPES;
 }
 
 /** Límites de la especificación (DA-14): el servidor los hace cumplir; el editor los respeta para no ofrecer lo imposible. */
-export const LANDING_LIMITS = { blocks: 30, galleryImages: 12, faqItems: 20, callItems: 12 } as const;
+export const LANDING_LIMITS = {
+    blocks: 30,
+    galleryImages: 12,
+    faqItems: 20,
+    callItems: 12,
+    headerLinks: 6,
+    footerLinks: 8,
+    menuCalls: 20,
+} as const;
 
 let counter = 0;
 
@@ -58,7 +85,15 @@ export function emptyText(locales: string[]): LocalizedText {
 }
 
 export function emptyFaqItem(locales: string[]): DraftFaqItem {
-    return { key: newClientId(), question: emptyText(locales), answer: emptyText(locales) };
+    return {
+        key: newClientId(),
+        question: emptyText(locales),
+        answer: emptyText(locales),
+    };
+}
+
+export function emptySiteLink(locales: string[]): DraftSiteLink {
+    return { key: newClientId(), label: emptyText(locales), url: '' };
 }
 
 export function emptyTextItem(locales: string[]): DraftTextItem {
@@ -66,7 +101,12 @@ export function emptyTextItem(locales: string[]): DraftTextItem {
 }
 
 export function emptyStepItem(locales: string[]): DraftStepItem {
-    return { key: newClientId(), icon: 'doc', title: emptyText(locales), text: emptyText(locales) };
+    return {
+        key: newClientId(),
+        icon: 'doc',
+        title: emptyText(locales),
+        text: emptyText(locales),
+    };
 }
 
 export function emptyTextColumn(locales: string[]): DraftColumn {
@@ -99,15 +139,48 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
         case 'tracks':
             return { id, type, title: emptyText(locales) };
         case 'faq':
-            return { id, type, title: emptyText(locales), items: [emptyFaqItem(locales)] };
+            return {
+                id,
+                type,
+                title: emptyText(locales),
+                items: [emptyFaqItem(locales)],
+            };
         case 'image_gallery':
             return { id, type, title: emptyText(locales), images: [] };
         case 'spacer':
             return { id, type, size: 'md' };
         case 'columns':
-            return { id, type, columns: [emptyTextColumn(locales), emptyTextColumn(locales)] };
+            return {
+                id,
+                type,
+                columns: [emptyTextColumn(locales), emptyTextColumn(locales)],
+            };
         case 'site_header':
-            return { id, type, brand: emptyText(locales), tagline: emptyText(locales), url: '' };
+            return {
+                id,
+                type,
+                brand: emptyText(locales),
+                tagline: emptyText(locales),
+                url: '',
+                logo: 'show',
+                style: 'brand',
+                links: [],
+                ctaLabel: emptyText(locales),
+                ctaUrl: '',
+                callsMode: 'all',
+                calls: [],
+            };
+        case 'site_footer':
+            return {
+                id,
+                type,
+                title: emptyText(locales),
+                text: emptyText(locales),
+                links: [],
+                ctaLabel: emptyText(locales),
+                ctaUrl: '',
+                copyright: emptyText(locales),
+            };
         case 'call_hero':
             return {
                 id,
@@ -131,7 +204,14 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
         case 'call_axes':
             return { id, type, title: emptyText(locales), intro: emptyText(locales) };
         case 'call_requirements':
-            return { id, type, title: emptyText(locales), intro: emptyText(locales), items: [], buttonLabel: emptyText(locales) };
+            return {
+                id,
+                type,
+                title: emptyText(locales),
+                intro: emptyText(locales),
+                items: [],
+                buttonLabel: emptyText(locales),
+            };
         case 'call_steps':
             return { id, type, title: emptyText(locales), items: [] };
         case 'call_promos':
@@ -145,7 +225,8 @@ export function moveBlock(blocks: LandingBlockDraft[], index: number, direction:
     const block = blocks[index];
     const other = blocks[target];
 
-    if (block === undefined || other === undefined) {
+    // El encabezado y el pie no se mueven ni se pasan por encima.
+    if (block === undefined || other === undefined || isChromeBlock(block) || isChromeBlock(other)) {
         return blocks;
     }
 
@@ -172,7 +253,10 @@ export function duplicateBlock(blocks: LandingBlockDraft[], index: number): Land
     }
 
     if (copy.type === 'image_gallery') {
-        copy.images = copy.images.map((image) => ({ ...image, key: newClientId() }));
+        copy.images = copy.images.map((image) => ({
+            ...image,
+            key: newClientId(),
+        }));
     }
 
     return [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)];
