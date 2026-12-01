@@ -14,7 +14,7 @@
     --agenda-col: 11rem;
     --agenda-line: var(--gray-200);
     --agenda-surface: #fff;
-    --agenda-muted: var(--gray-500);
+    --agenda-muted: var(--gray-600);
     --agenda-text: var(--gray-950);
     --agenda-card: var(--primary-50);
     --agenda-card-border: var(--primary-600);
