@@ -3,7 +3,7 @@
 > Plan 028. Especificación (SDD, ADR-0001).
 
 - **Fecha:** 2026-11-23
-- **Estado:** En curso (2026-11-23: aprobado; la pagina de edicion de los datos de la organizacion ya esta fusionada en staging, sin registro de avance en §9)
+- **Estado:** Terminado (2026-12-01: pagina de datos de la organizacion y edicion del identificador construidas y fusionadas en staging; CA-028-1 a CA-028-8 con prueba, 16 pruebas en verde)
 - **Esfuerzo:** S
 - **Deuda relacionada:** ninguna
 
@@ -51,3 +51,11 @@ Sin datos ni rutas JSON nuevas. Ruta del panel: `/admin/{slug}/profile`. Validac
 - **CA-028-6:** *Dado* un administrador de A, *cuando* cambia el identificador por uno válido y libre, *entonces* A queda con el identificador nuevo, la auditoría guarda el anterior y el nuevo, y el panel redirige a la URL nueva.
 - **CA-028-7:** *Dado* un identificador con formato inválido, reservado o ya usado por otra organización (aunque esté eliminada), *cuando* se guarda, *entonces* se rechaza y nada cambia; conservar el propio identificador no cuenta como repetido.
 - **CA-028-8:** *Dado* que A cambió su identificador, *cuando* se visita una URL pública con el identificador anterior, *entonces* responde 404, y con el nuevo responde igual que antes.
+
+## 9. Registro de avance
+
+> Se actualiza al cerrar cada fase, en un commit `docs(plans)`.
+
+| Fase | Commit | Fecha | Notas (salida real de las validaciones) |
+|---|---|---|---|
+| Única (S) | `dfb2e3a`, `a9e69fa` | 2026-11-23 | `dfb2e3a`: página `EditOrganizationProfile` (perfil del tenant), `UpdateOrganization`, `UpdateOrganizationRequest`, `OrganizationPolicy::update` y textos es/en. `a9e69fa`: identificador editable con advertencia y redirección a la URL nueva (DA-2). Revisión de cierre 2026-12-01: `php artisan test --filter=UpdateOrganizationTest` = 16 pruebas, 57 aserciones; CA-028-1 a CA-028-8 con prueba, sin comprobaciones manuales. |
