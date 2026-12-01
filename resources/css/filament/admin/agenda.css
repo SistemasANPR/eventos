@@ -267,11 +267,29 @@
 .agenda-cell--clash {
     border-left-color: var(--danger-600);
     background: color-mix(in oklab, var(--danger-500) 14%, var(--agenda-surface));
-    /* Una tarjeta con choque nunca recorta su insignia: el texto dice con cuál choca (CA-031-20); va por encima de la tarjeta de abajo. */
+    /* DT-70: mantiene su alto para no tapar a la tarjeta corta que sigue en la sala. El texto del choque (CA-031-20) está en
+       el DOM y se despliega con hover o foco (regla de abajo); mientras tanto la marca «!» avisa del choque. */
     z-index: 2;
-    overflow: visible;
-    height: auto;
-    min-height: calc(var(--agenda-span) * var(--agenda-row));
+}
+
+.agenda-cell--clash::after {
+    content: "!" / "";
+    position: absolute;
+    right: 0.25rem;
+    bottom: 0.125rem;
+    min-width: 1rem;
+    border-radius: 999px;
+    background: var(--danger-600);
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+}
+
+.agenda-cell--clash:hover::after,
+.agenda-cell--clash:focus-within::after {
+    display: none;
 }
 
 .agenda-cell:hover,
