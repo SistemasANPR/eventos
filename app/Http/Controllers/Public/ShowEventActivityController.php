@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\Organization;
 use App\Support\Events\PublicEventData;
 use App\Support\Program\PublicActivityData;
+use App\Support\Program\PublicPageSeo;
 use App\Support\Program\PublicProgramLinks;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -35,6 +36,7 @@ final class ShowEventActivityController
             'event' => PublicEventData::from($event, $organization, $locale),
             'organization' => ['name' => $organization->name, 'slug' => $organization->slug],
             'activity' => PublicActivityData::detail($found, $event),
+            'seo' => PublicPageSeo::for($request, $event, 'events.activities.show', [...PublicProgramLinks::parameters($organization, $event), 'activity' => $found->id]),
             'nav' => PublicProgramLinks::nav($organization, $event, PublicProgramLinks::explicitLanguage($request, $event)),
         ]);
     }

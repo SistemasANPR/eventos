@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\PrivacyNotice;
 use App\Models\Speaker;
 use App\Support\Events\PublicEventData;
+use App\Support\Program\PublicPageSeo;
 use App\Support\Program\PublicProgramLinks;
 use App\Support\Program\PublicSpeakerData;
 use Illuminate\Http\Request;
@@ -52,6 +53,7 @@ final class ShowEventSpeakersController
                     : null,
             ],
             'nav' => PublicProgramLinks::nav($organization, $event, $language),
+            'seo' => PublicPageSeo::for($request, $event, 'events.speakers.index', $parameters, $speakers->currentPage() > 1 ? ['page' => (string) $speakers->currentPage()] : []),
             // Solo se enlaza si hay una versión PUBLICADA (CA-003-19); un borrador no cuenta.
             'privacyUrl' => PrivacyNotice::currentPublished($event) === null
                 ? null
