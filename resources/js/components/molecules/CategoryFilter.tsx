@@ -1,5 +1,5 @@
 import { useTranslation } from '@/hooks/useTranslation';
-import { FOCUS_RING } from '@/lib/classes';
+import { PILL_LINK, PILL_LINK_ACTIVE, PILL_LINK_IDLE } from '@/lib/classes';
 import { cn } from '@/lib/utils';
 import type { PublicCategory } from '@/types/program';
 
@@ -34,11 +34,7 @@ export function CategoryFilter({ categories, selectedId, onSelect }: CategoryFil
                         type="button"
                         aria-pressed={isPressed}
                         onClick={() => onSelect(isPressed ? null : category.id)}
-                        className={cn(
-                            'inline-flex min-h-11 items-center rounded-full border-2 px-4 text-base font-semibold',
-                            FOCUS_RING,
-                            isPressed ? 'border-primary bg-primary text-primary-contrast' : 'border-primary bg-surface text-primary hover:bg-bg',
-                        )}
+                        className={cn(PILL_LINK, isPressed ? PILL_LINK_ACTIVE : PILL_LINK_IDLE)}
                     >
                         {category.name}
                     </button>

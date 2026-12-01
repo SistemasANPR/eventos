@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Program from '@/pages/Events/Program';
 import { createTranslate } from '@/lib/translate';
 import type { PublicEvent } from '@/types/event';
-import type { Paginated, ProgramNav, PublicActivitySummary, PublicCategory } from '@/types/program';
+import type { Paginated, ProgramNav, SeoMeta, PublicActivitySummary, PublicCategory } from '@/types/program';
 
 const translations = {
     layout: { skip_to_content: 'Saltar al contenido', footer: 'Plataforma' },
@@ -61,6 +61,13 @@ const event: PublicEvent = {
     logoUrl: null,
 };
 const organization = { name: 'Parques de México', slug: 'parques' };
+const seo: SeoMeta = {
+    canonicalUrl: 'https://eventos.test/parques/events/congreso/program',
+    alternates: [
+        { locale: 'es', url: 'https://eventos.test/parques/events/congreso/program' },
+        { locale: 'en', url: 'https://eventos.test/parques/events/congreso/program?lang=en' },
+    ],
+};
 const nav: ProgramNav = { programUrl: '/parques/events/congreso/program', speakersUrl: '/parques/events/congreso/speakers', eventUrl: '/parques/events/congreso' };
 const talleres: PublicCategory = { id: 'c1', name: 'Talleres' };
 const charlas: PublicCategory = { id: 'c2', name: 'Charlas' };
@@ -96,7 +103,7 @@ function renderProgram(props: Partial<Parameters<typeof Program>[0]> = {}) {
             day="2026-11-20"
             activities={page([activity('a1', 'Taller de huertos', [talleres]), activity('a2', 'Charla de biodiversidad', [charlas])])}
             categories={[talleres, charlas]}
-            nav={nav}
+            nav={nav} seo={seo}
             privacyUrl={null}
             {...props}
         />,
@@ -104,6 +111,13 @@ function renderProgram(props: Partial<Parameters<typeof Program>[0]> = {}) {
 }
 
 describe('Events/Program', () => {
+    it('CA-029-18: puts the canonical and one hreflang per language in the head', () => {
+        renderProgram();
+
+        expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', seo.canonicalUrl);
+        expect([...document.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute('hreflang'))).toEqual(['es', 'en']);
+    });
+
     it('CA-035-24: marks with a limited quota badge only the activities that have a quota, with no number', () => {
         renderProgram({
             activities: page([activity('a1', 'Taller de huertos', [talleres], { limitedSeats: true }), activity('a2', 'Charla de biodiversidad', [charlas])]),

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Speaker from '@/pages/Events/Speaker';
 import { createTranslate } from '@/lib/translate';
 import type { PublicEvent } from '@/types/event';
-import type { ProgramNav, PublicActivitySummary, PublicSpeaker } from '@/types/program';
+import type { ProgramNav, SeoMeta, PublicActivitySummary, PublicSpeaker } from '@/types/program';
 
 const translations = {
     layout: { skip_to_content: 'Saltar al contenido', footer: 'Plataforma' },
@@ -52,6 +52,13 @@ const event: PublicEvent = {
     logoUrl: null,
 };
 const organization = { name: 'Parques de México', slug: 'parques' };
+const seo: SeoMeta = {
+    canonicalUrl: 'https://eventos.test/parques/events/congreso/speakers/s1',
+    alternates: [
+        { locale: 'es', url: 'https://eventos.test/parques/events/congreso/speakers/s1' },
+        { locale: 'en', url: 'https://eventos.test/parques/events/congreso/speakers/s1?lang=en' },
+    ],
+};
 const nav: ProgramNav = { programUrl: '/parques/events/congreso/program', speakersUrl: '/parques/events/congreso/speakers', eventUrl: '/parques/events/congreso' };
 
 const speaker: PublicSpeaker = {
@@ -86,10 +93,17 @@ const activity: PublicActivitySummary = {
 };
 
 function renderSpeaker(props: Partial<Parameters<typeof Speaker>[0]> = {}) {
-    return render(<Speaker event={event} organization={organization} speaker={speaker} activities={[activity]} nav={nav} {...props} />);
+    return render(<Speaker event={event} organization={organization} speaker={speaker} activities={[activity]} nav={nav} seo={seo} {...props} />);
 }
 
 describe('Events/Speaker', () => {
+    it('CA-029-18: puts the canonical and one hreflang per language in the head', () => {
+        renderSpeaker();
+
+        expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', seo.canonicalUrl);
+        expect([...document.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute('hreflang'))).toEqual(['es', 'en']);
+    });
+
     it('CA-029-9: shows the name as h1, the role, the tagline, the categories and the biography', () => {
         renderSpeaker();
 

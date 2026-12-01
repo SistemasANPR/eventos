@@ -16,7 +16,7 @@ import {
     LandingSpacerBlockDemo,
     LandingTracksBlockDemo,
 } from '@/catalog/demos-landing';
-import { ActivityCardDemo, CategoryFilterDemo, EventFactDemo, LocaleSwitcherDemo, PageNavDemo, ProgramDayNavDemo, SpeakerCardDemo } from '@/catalog/demos-molecules';
+import { ActivityCardDemo, CategoryFilterDemo, EventFactDemo, EventSectionNavDemo, LocaleSwitcherDemo, PageNavDemo, ProgramDayNavDemo, SpeakerCardDemo } from '@/catalog/demos-molecules';
 import { EventHeroDemo } from '@/catalog/demos-organisms';
 
 /** Demo ejecutable de cada entrada del catálogo con `preview: 'demo'`, por el nombre de la entrada. */
@@ -25,6 +25,7 @@ export const demos: Record<string, ComponentType> = {
     TextLink: TextLinkDemo,
     EventFact: EventFactDemo,
     LocaleSwitcher: LocaleSwitcherDemo,
+    EventSectionNav: EventSectionNavDemo,
     ProgramDayNav: ProgramDayNavDemo,
     ActivityCard: ActivityCardDemo,
     SpeakerCard: SpeakerCardDemo,

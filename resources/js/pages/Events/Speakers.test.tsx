@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Speakers from '@/pages/Events/Speakers';
 import { createTranslate } from '@/lib/translate';
 import type { PublicEvent } from '@/types/event';
-import type { Paginated, ProgramNav, PublicSpeakerSummary } from '@/types/program';
+import type { Paginated, ProgramNav, SeoMeta, PublicSpeakerSummary } from '@/types/program';
 
 const translations = {
     layout: { skip_to_content: 'Saltar al contenido', footer: 'Plataforma' },
@@ -52,6 +52,13 @@ const event: PublicEvent = {
     logoUrl: null,
 };
 const organization = { name: 'Parques de México', slug: 'parques' };
+const seo: SeoMeta = {
+    canonicalUrl: 'https://eventos.test/parques/events/congreso/speakers',
+    alternates: [
+        { locale: 'es', url: 'https://eventos.test/parques/events/congreso/speakers' },
+        { locale: 'en', url: 'https://eventos.test/parques/events/congreso/speakers?lang=en' },
+    ],
+};
 const nav: ProgramNav = { programUrl: '/parques/events/congreso/program', speakersUrl: '/parques/events/congreso/speakers', eventUrl: '/parques/events/congreso' };
 
 function speaker(id: string, name: string): PublicSpeakerSummary {
@@ -63,10 +70,17 @@ function page(data: PublicSpeakerSummary[], overrides: Partial<Paginated<PublicS
 }
 
 function renderSpeakers(props: Partial<Parameters<typeof Speakers>[0]> = {}) {
-    return render(<Speakers event={event} organization={organization} speakers={page([speaker('s1', 'Ana Torres'), speaker('s2', 'Luis Pérez')])} nav={nav} privacyUrl={null} {...props} />);
+    return render(<Speakers event={event} organization={organization} speakers={page([speaker('s1', 'Ana Torres'), speaker('s2', 'Luis Pérez')])} nav={nav} seo={seo} privacyUrl={null} {...props} />);
 }
 
 describe('Events/Speakers', () => {
+    it('CA-029-18: puts the canonical and one hreflang per language in the head', () => {
+        renderSpeakers();
+
+        expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', seo.canonicalUrl);
+        expect([...document.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute('hreflang'))).toEqual(['es', 'en']);
+    });
+
     it('CA-029-22: orders the headings h1 (page), h2 (section) and h3 (speakers)', () => {
         renderSpeakers();
 

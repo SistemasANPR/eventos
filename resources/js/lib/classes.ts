@@ -13,6 +13,11 @@ export const FACTS_PANEL = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
 /** Anillo de foco visible sobre fondo claro (design.md §3.1). */
 export const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
+/** Enlace en forma de píldora de una navegación (días del programa, secciones del evento): objetivo táctil de 44 px; activo en color pleno. */
+export const PILL_LINK = 'inline-flex min-h-11 items-center rounded-full border-2 border-primary px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+export const PILL_LINK_ACTIVE = 'bg-primary text-primary-contrast';
+export const PILL_LINK_IDLE = 'bg-surface text-primary hover:bg-bg';
+
 /** Campo de texto, número, fecha o lista de un formulario: borde de 3:1 y objetivo táctil de 44 px. */
 export const FORM_CONTROL =
     'block min-h-11 w-full rounded-xl border border-border-input bg-surface px-3 py-2 text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
