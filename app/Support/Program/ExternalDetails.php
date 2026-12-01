@@ -8,6 +8,7 @@ use App\Enums\RoomKind;
 use App\Models\ActivityContact;
 use App\Models\EventActivity;
 use App\Models\Room;
+use App\Support\Privacy\PersonIdentity;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -17,13 +18,17 @@ use Illuminate\Validation\ValidationException;
  * estar en un lugar externo, se borran. Comparten el alta y la edición (`CreateActivity`, `UpdateActivity`).
  *
  * Los responsables son datos personales: la auditoría que arman las Actions solo lleva cuántos eran y cuántos
- * son, nunca nombre, teléfono ni correo.
+ * son, nunca nombre, teléfono ni correo. Al marcar a uno como visible al público solo se anota su identificador (DT-56).
  */
 final class ExternalDetails
 {
     public const MAX_CONTACTS = 5;
 
     public const TEXT_LIMIT = 500;
+
+    public const PHONE_MIN_DIGITS = 7;
+
+    public const PHONE_MAX_DIGITS = 15;
 
     /**
      * Reglas de entrada de los tres datos; se mezclan con las de `StoreActivityRequest`.
@@ -38,10 +43,20 @@ final class ExternalDetails
             'contacts' => ['nullable', 'array', 'max:'.self::MAX_CONTACTS],
             'contacts.*' => ['array'],
             'contacts.*.name' => ['required', 'string', 'max:120'],
-            'contacts.*.phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9\s+\-().]+$/'],
+            'contacts.*.phone' => ['nullable', 'string', 'max:40', 'regex:/^\+?[0-9\s\-().]+$/', self::phoneDigitsRule(...)],
             'contacts.*.email' => ['nullable', 'string', 'max:254', 'email'],
             'contacts.*.is_public' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /** El teléfono, sin contar separadores ni el «+» inicial, tiene entre 7 y 15 dígitos (E.164) (DT-62). */
+    private static function phoneDigitsRule(string $attribute, mixed $value, \Closure $fail): void
+    {
+        $digits = strlen(PersonIdentity::normalizePhone((string) $value));
+
+        if ($digits < self::PHONE_MIN_DIGITS || $digits > self::PHONE_MAX_DIGITS) {
+            $fail('validation.regex')->translate();
+        }
     }
 
     /**
@@ -129,7 +144,7 @@ final class ExternalDetails
      * mismos no toca nada. Devuelve cuántos había y cuántos hay, para la auditoría; ninguno de sus datos.
      *
      * @param  list<array<string, mixed>>  $contacts  ya validados
-     * @return array{before: int, after: int, changed: bool}
+     * @return array{before: int, after: int, changed: bool, made_public: list<string>}
      */
     public static function syncContacts(EventActivity $activity, array $contacts): array
     {
@@ -147,21 +162,39 @@ final class ExternalDetails
             'email' => $contact->email,
             'is_public' => $contact->is_public,
         ])->all();
+        $wasPublic = array_map(self::contactKey(...), array_filter($existing, static fn (array $contact): bool => $contact['is_public']));
 
         if ($existing === $wanted) {
-            return ['before' => count($existing), 'after' => count($wanted), 'changed' => false];
+            return ['before' => count($existing), 'after' => count($wanted), 'changed' => false, 'made_public' => []];
         }
 
         // Se borra y se vuelve a crear: la posición es única por actividad y el orden manda.
         ActivityContact::query()->where('activity_id', $activity->id)->delete();
+
+        // Quién queda visible al público sin estarlo antes: la auditoría guarda solo estos identificadores (DT-56).
+        $madePublic = [];
 
         foreach ($wanted as $index => $contact) {
             $row = new ActivityContact;
             $row->event_id = $activity->event_id;
             $row->activity_id = $activity->id;
             $row->forceFill([...$contact, 'position' => $index + 1])->save();
+
+            if ($contact['is_public'] && ! in_array(self::contactKey($contact), $wasPublic, true)) {
+                $madePublic[] = $row->id;
+            }
         }
 
-        return ['before' => count($existing), 'after' => count($wanted), 'changed' => true];
+        return ['before' => count($existing), 'after' => count($wanted), 'changed' => true, 'made_public' => $madePublic];
+    }
+
+    /**
+     * Clave con que se reconoce al mismo responsable entre dos guardados (se borra y se vuelve a crear).
+     *
+     * @param  array<string, mixed>  $contact
+     */
+    private static function contactKey(array $contact): string
+    {
+        return json_encode([$contact['name'], $contact['phone'], $contact['email']], JSON_THROW_ON_ERROR);
     }
 }
