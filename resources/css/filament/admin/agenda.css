@@ -14,7 +14,7 @@
     --agenda-col: 11rem;
     --agenda-line: var(--gray-200);
     --agenda-surface: #fff;
-    --agenda-muted: var(--gray-500);
+    --agenda-muted: var(--gray-600);
     --agenda-text: var(--gray-950);
     --agenda-card: var(--primary-50);
     --agenda-card-border: var(--primary-600);
@@ -267,8 +267,8 @@
 .agenda-cell--clash {
     border-left-color: var(--danger-600);
     background: color-mix(in oklab, var(--danger-500) 14%, var(--agenda-surface));
-    /* Una tarjeta con choque nunca recorta su insignia: el texto dice con cuál choca (CA-031-20). */
-    z-index: 1;
+    /* Una tarjeta con choque nunca recorta su insignia: el texto dice con cuál choca (CA-031-20); va por encima de la tarjeta de abajo. */
+    z-index: 2;
     overflow: visible;
     height: auto;
     min-height: calc(var(--agenda-span) * var(--agenda-row));
@@ -276,7 +276,7 @@
 
 .agenda-cell:hover,
 .agenda-cell:focus-within {
-    z-index: 1;
+    z-index: 3;
     overflow: visible;
     height: auto;
     min-height: calc(var(--agenda-span) * var(--agenda-row));

@@ -517,7 +517,7 @@ class ManageEventActivities extends ManageRelatedRecords
             $result = $operation();
         } catch (ActivityRoomConflict $conflict) {
             // La sala ocupada se muestra junto al selector y no se guarda nada (plan 031, CA-031-10).
-            throw ActionErrors::forForm(ValidationException::withMessages(['room_id' => [$conflict->getMessage()]]), $schema->getStatePath());
+            throw ActionErrors::forForm(ValidationException::withMessages(['room_id' => [$conflict->userMessage()]]), $schema->getStatePath());
         } catch (ValidationException $exception) {
             // Un error por ponente elegido se muestra junto al selector, que es un solo campo.
             $errors = [];

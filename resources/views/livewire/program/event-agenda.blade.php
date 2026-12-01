@@ -105,7 +105,12 @@
                     @endunless
 
                     <div class="agenda-scroll" tabindex="0" role="region" aria-label="{{ __('program.agenda.grid_label') }}">
-                        <div class="agenda-grid" style="--agenda-cols: {{ count($columns) }}; --agenda-rows: {{ $rows }};"
+                        @php
+                            // Una columna con tarjetas que se cruzan crece en proporción a sus carriles, para que cada tarjeta conserve un ancho legible.
+                            $laneCounts = array_map(static fn ($column): int => max([1, ...array_map(static fn ($cell): int => $cell->lanes, $column->cells)]), $columns);
+                            $template = collect($laneCounts)->map(static fn (int $lanes): string => "minmax(calc(var(--agenda-col) * {$lanes}), {$lanes}fr)")->implode(' ');
+                        @endphp
+                        <div class="agenda-grid" style="--agenda-cols: {{ count($columns) }}; --agenda-rows: {{ $rows }}; grid-template-columns: var(--agenda-axis) {{ $template }}; min-width: calc(var(--agenda-axis) + var(--agenda-col) * {{ array_sum($laneCounts) }});"
                              data-agenda-grid data-date="{{ $agenda->date }}" data-start="{{ $agenda->startMinute }}" data-step="{{ $agenda->stepMinutes }}" data-rows="{{ $rows }}">
                             <div class="agenda-corner" aria-hidden="true">{{ __('program.agenda.hours') }}</div>
 

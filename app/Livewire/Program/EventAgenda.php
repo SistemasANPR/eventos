@@ -39,7 +39,7 @@ class EventAgenda extends Component
     #[Locked]
     public string $eventId = '';
 
-    #[Url(as: 'dia', except: '')]
+    #[Url(as: 'dia')]
     public ?string $date = null;
 
     /** Resultado del último movimiento: `success`, `warning` o `error`, con su texto y las líneas de detalle. */
@@ -76,6 +76,7 @@ class EventAgenda extends Component
     /** Cambia el día mostrado sin recargar la página; un valor que no sea una fecha se ignora al dibujar. */
     public function selectDay(string $day): void
     {
+        $this->clearNotice();
         $this->date = $day;
     }
 
@@ -201,7 +202,7 @@ class EventAgenda extends Component
         try {
             $moved = app(MoveActivity::class)->handle($user, $activity, $date, $time, $roomId);
         } catch (ActivityRoomConflict $exception) {
-            $this->notify('error', $exception->getMessage());
+            $this->notify('error', $exception->userMessage());
 
             return false;
         } catch (ValidationException $exception) {

@@ -247,3 +247,38 @@ it('CA-031-30: the page offers a Move… control with an accessible name and a d
         ->assertSeeHtml('role="dialog"')->assertSeeHtml('aria-modal="true"')
         ->assertSee(__('program.agenda.move_day'))->assertSee(__('program.agenda.move_time'))->assertSee(__('program.agenda.move_place'));
 });
+
+it('CA-031-21: the clash message shown to the user does not carry the internal error code', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $room = agendaRoom($organization, $event, 'Auditorio');
+    agendaActivity($organization, $event, ['room_id' => $room->id, 'title' => 'Apertura', 'starts_at' => '09:00:00', 'ends_at' => '10:00:00']);
+    $activity = agendaActivity($organization, $event, unscheduled());
+
+    $page = movePage($organization, $admin, $event)->call('drop', $activity->id, '2027-03-10', '09:30', $room->id);
+
+    expect($page->get('noticeMessage'))->toContain('Apertura')->and($page->get('noticeMessage'))->not()->toContain('ACTIVITY_ROOM_CONFLICT');
+});
+
+it('CA-031-21: changing the day clears the result of the last move', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $room = agendaRoom($organization, $event, 'Auditorio');
+    $activity = agendaActivity($organization, $event, unscheduled());
+
+    movePage($organization, $admin, $event)
+        ->call('drop', $activity->id, '2027-03-11', '09:30', $room->id)
+        ->assertSet('noticeType', 'success')
+        ->call('selectDay', '2027-03-11')
+        ->assertSet('noticeType', null)
+        ->assertSet('noticeMessage', null);
+});
+
+it('CA-031-30: a card has a single keyboard stop (its Move… button) and overlapping cards get a wider column', function (): void {
+    [$organization, $event, $admin] = formScenario();
+    $room = agendaRoom($organization, $event, 'Auditorio');
+    agendaActivity($organization, $event, ['room_id' => $room->id, 'title' => 'Uno', 'starts_at' => '10:00:00', 'ends_at' => '11:00:00']);
+    agendaActivity($organization, $event, ['room_id' => $room->id, 'title' => 'Dos', 'starts_at' => '10:30:00', 'ends_at' => '11:30:00']);
+
+    $page = movePage($organization, $admin, $event)->assertSeeHtml('minmax(calc(var(--agenda-col) * 2), 2fr)');
+
+    expect($page->html())->not()->toMatch('/<article[^>]*data-agenda-cell[^>]*tabindex/s');
+});
