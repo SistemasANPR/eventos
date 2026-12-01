@@ -155,6 +155,12 @@ it('CA-035-15: each contact needs a name, a valid phone and email, and at most f
     'name too long' => [['name' => str_repeat('a', 121)], false],
     'phone with letters' => [['name' => 'Ana', 'phone' => '55-ABCD'], false],
     'phone too long' => [['name' => 'Ana', 'phone' => str_repeat('1', 41)], false],
+    'phone with the minimum of 7 digits' => [['name' => 'Ana', 'phone' => '123-4567'], true],
+    'phone with 6 digits' => [['name' => 'Ana', 'phone' => '123456'], false],
+    'phone with the maximum of 15 digits' => [['name' => 'Ana', 'phone' => '+123456789012345'], true],
+    'phone with 16 digits' => [['name' => 'Ana', 'phone' => '+1234567890123456'], false],
+    'phone with a plus in the middle' => [['name' => 'Ana', 'phone' => '55+12345678'], false],
+    'phone with only symbols' => [['name' => 'Ana', 'phone' => '+ ( ) - -'], false],
     'invalid email' => [['name' => 'Ana', 'email' => 'no-es-correo'], false],
     'email too long' => [['name' => 'Ana', 'email' => str_repeat('a', 250).'@x.test'], false],
 ]);
@@ -351,4 +357,38 @@ it('CA-035-18: the existing calls without external details keep working', functi
     $updated = app(UpdateActivity::class)->handle($admin, $created, extData(['title' => 'Otro nombre']));
 
     expect($updated->fresh()->title)->toBe('Otro nombre')->and(extStored($updated))->toBe([]);
+});
+
+it('DT-56: marking a contact as public leaves in the audit who did it and which contact, with identifiers only', function (): void {
+    [$event, $admin] = extScenario();
+    $park = extPlace($event, true);
+    $activity = app(CreateActivity::class)->handle($admin, $event, extData(['room_id' => $park->id, 'contacts' => [['name' => 'Ana Torres Ruiz', 'phone' => '5512345678']]]));
+
+    app(UpdateActivity::class)->handle($admin, $activity, extData(['room_id' => $park->id, 'contacts' => [
+        ['name' => 'Ana Torres Ruiz', 'phone' => '5512345678', 'is_public' => true],
+        ['name' => 'Luis Mora', 'is_public' => true],
+    ]]));
+    $log = AuditLog::query()->where('event', 'activity_updated')->latest('id')->firstOrFail();
+    $ids = DB::table('activity_contacts')->where('activity_id', $activity->id)->where('is_public', true)->pluck('id')->sort()->values()->all();
+
+    expect($log->causer_id)->toBe($admin->id)
+        ->and(array_values(array_unique((array) $log->properties['made_public_contact_ids'])))->toHaveCount(2)
+        ->and(array_diff((array) $log->properties['made_public_contact_ids'], $ids))->toBe([]);
+    expect(strtolower((string) $log->toJson()))->not->toContain('ana torres');
+    expect(strtolower((string) $log->toJson()))->not->toContain('5512345678');
+    expect(strtolower((string) $log->toJson()))->not->toContain('luis mora');
+});
+
+it('DT-56: keeping a public contact as it was does not record a new permission', function (): void {
+    [$event, $admin] = extScenario();
+    $park = extPlace($event, true);
+    $contacts = [['name' => 'Ana', 'is_public' => true]];
+    $activity = app(CreateActivity::class)->handle($admin, $event, extData(['room_id' => $park->id, 'contacts' => $contacts]));
+    $created = AuditLog::query()->where('event', 'activity_created')->firstOrFail();
+
+    app(UpdateActivity::class)->handle($admin, $activity, extData(['room_id' => $park->id, 'title' => 'Otro titulo', 'contacts' => $contacts]));
+    $updated = AuditLog::query()->where('event', 'activity_updated')->latest('id')->firstOrFail();
+
+    expect($created->properties['made_public_contact_ids'])->toHaveCount(1)
+        ->and($updated->properties->has('made_public_contact_ids'))->toBeFalse();
 });

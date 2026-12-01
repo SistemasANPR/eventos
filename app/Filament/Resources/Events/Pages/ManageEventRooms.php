@@ -56,6 +56,12 @@ class ManageEventRooms extends ManageRelatedRecords
         return static::getNavigationLabel();
     }
 
+    /** La miga de pan usa el mismo nombre traducido, no el de la relación en inglés (DT-61). */
+    public function getBreadcrumb(): string
+    {
+        return static::getNavigationLabel();
+    }
+
     public function table(Table $table): Table
     {
         return $table

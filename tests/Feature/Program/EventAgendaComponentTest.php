@@ -343,6 +343,16 @@ it('CA-031-25: an event with no activities at all shows the general empty state'
         ->assertDontSee(__('program.agenda.empty_day'));
 });
 
+it('CA-031-25: a day with nothing scheduled and nothing pending still draws the room columns next to the empty notice', function (): void {
+    fakeAgenda(fn (?string $date): AgendaDay => agendaDay([]));
+    [$organization, $event, $admin] = formScenario();
+
+    agendaPage($organization, $admin, $event)
+        ->assertSee(__('program.agenda.empty_general_title'))
+        ->assertSeeHtml('data-agenda-column="room-a"')
+        ->assertSeeHtml('data-agenda-body="room-b"');
+});
+
 it('CA-031-25: the pending panel lists the unscheduled activities of the event with their speakers', function (): void {
     fakeAgenda(fn (?string $date): AgendaDay => agendaDay([new AgendaCell('act-1', 'Con horario', 9 * 60, 10 * 60)], [
         new AgendaPending('p-1', 'Sin horario uno', true, ['Grace Hopper']),

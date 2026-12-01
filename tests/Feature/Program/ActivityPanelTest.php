@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Actions\Program\CreateRoom;
 use App\Enums\OrganizationRole;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Resources\Events\Pages\ManageEventActivities;
+use App\Filament\Resources\Events\Pages\ManageEventRooms;
 use App\Models\ActivityCategory;
 use App\Models\Event;
 use App\Models\EventActivity;
@@ -17,10 +19,12 @@ use App\Support\Files\MediaDisk;
 use App\Support\Tenancy\CurrentOrganization;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -661,4 +665,58 @@ it('CA-035-33: the contact visibility help reminds that the person must have giv
 
     // El repetidor de responsables existe y, con un lugar externo, se ve.
     $component->assertSchemaComponentVisible('contacts');
+});
+
+it('DT-61: the page title and breadcrumb of Activities and Places are in Spanish', function (): void {
+    [$organization, $event, $admin] = formScenario();
+
+    $activities = activitiesPage($organization, $admin, $event)->instance();
+    $rooms = Livewire::test(ManageEventRooms::class, ['record' => $event->id])->instance();
+
+    expect($activities)->toBeInstanceOf(ManageEventActivities::class)
+        ->and($rooms)->toBeInstanceOf(ManageEventRooms::class);
+
+    if ($activities instanceof ManageEventActivities && $rooms instanceof ManageEventRooms) {
+        expect($activities->getBreadcrumb())->toBe('Actividades')
+            ->and($activities->getBreadcrumbs())->toContain('Actividades')
+            ->and($rooms->getBreadcrumb())->toBe('Lugares')
+            ->and($rooms->getBreadcrumbs())->toContain('Lugares');
+    }
+});
+
+it('DT-59: a place created from the activity form belongs to the event and the organization and is selected', function (): void {
+    [$organization, $event, $admin] = formScenario();
+
+    $component = activitiesPage($organization, $admin, $event)
+        ->mountAction('createActivity')
+        ->callAction(TestAction::make('createOption')->schemaComponent('room_id', schema: 'mountedActionSchema0'), ['name' => 'Patio central']);
+
+    $room = CurrentOrganization::run($organization, fn () => Room::query()->where('event_id', $event->id)->firstOrFail());
+
+    expect($room->name)->toBe('Patio central')
+        ->and($room->organization_id)->toBe($organization->id);
+
+    $component->assertActionDataSet(['room_id' => $room->id]);
+});
+
+it('DT-59: a user without permission over places cannot create one', function (): void {
+    [$organization, $event, $reviewer] = formScenario(OrganizationRole::Reviewer);
+    Auth::login($reviewer);
+    CurrentOrganization::set($organization);
+
+    expect(Gate::allows('create', [Room::class, $event]))->toBeFalse()
+        ->and(fn () => app(CreateRoom::class)->handle($reviewer, $event, ['name' => 'Intruso']))->toThrow(AuthorizationException::class);
+
+    expect(CurrentOrganization::run($organization, fn () => Room::query()->count()))->toBe(0);
+});
+
+it('DT-69: the view buttons navigate without a full page reload', function (): void {
+    [$organization, $event, $admin] = formScenario();
+
+    $this->actingAs($admin)
+        ->get(activityUrl($organization, $event))
+        ->assertOk()
+        ->assertSeeInOrder([__('program.activities.views.list'), 'wire:navigate'], false);
+
+    expect(preg_match_all('/wire:navigate/', $this->actingAs($admin)->get(activityUrl($organization, $event))->getContent()))->toBeGreaterThanOrEqual(2);
 });

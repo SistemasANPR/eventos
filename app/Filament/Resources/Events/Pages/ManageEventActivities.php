@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Events\Pages;
 
 use App\Actions\Program\CreateActivity;
+use App\Actions\Program\CreateRoom;
 use App\Actions\Program\DeleteActivity;
 use App\Actions\Program\SetActivityPublication;
 use App\Actions\Program\UpdateActivity;
@@ -49,6 +50,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
@@ -105,6 +107,12 @@ class ManageEventActivities extends ManageRelatedRecords
 
     /** La sección se llama como su entrada de menú, no «Administrar Actividades Evento». */
     public function getTitle(): string
+    {
+        return static::getNavigationLabel();
+    }
+
+    /** La miga de pan usa el mismo nombre traducido, no el de la relación en inglés (DT-61). */
+    public function getBreadcrumb(): string
     {
         return static::getNavigationLabel();
     }
@@ -221,6 +229,9 @@ class ManageEventActivities extends ManageRelatedRecords
                         blank: fn (Builder $query): Builder => $query,
                     ),
             ])
+            // El orden y la búsqueda se recuerdan al ir a la agenda y volver (DT-69). Los filtros no: el de categoría es de un evento y se arrastraría a otro.
+            ->persistSortInSession()
+            ->persistSearchInSession()
             ->paginationPageOptions([25, 50, 100])
             ->defaultPaginationPageOption(25)
             ->recordActions([$this->editAction(), $this->publicationAction(), $this->deleteAction()])
@@ -250,7 +261,8 @@ class ManageEventActivities extends ManageRelatedRecords
             ->icon($view === 'agenda' ? Heroicon::OutlinedCalendarDays : Heroicon::OutlinedListBullet)
             ->color($active ? 'primary' : 'gray')
             ->outlined(! $active)
-            ->extraAttributes($active ? ['aria-current' => 'page'] : [])
+            // `wire:navigate` cambia de vista sin recargar la página completa (DT-69).
+            ->extraAttributes($active ? ['aria-current' => 'page', 'wire:navigate' => true] : ['wire:navigate' => true])
             ->url(fn (): string => EventResource::getUrl('activities', ['record' => $this->event(), ...($view === 'agenda' ? ['vista' => 'agenda'] : [])]))
             ->visible(fn (): bool => $view !== 'agenda' || Gate::allows('create', [EventActivity::class, $this->event()]));
     }
@@ -364,6 +376,19 @@ class ManageEventActivities extends ManageRelatedRecords
                 ->label(__('program.activities.form.room'))
                 ->placeholder(__('program.activities.form.room_none'))
                 ->options(fn (): array => $this->placeOptions())
+                ->createOptionForm(fn (): ?array => Gate::allows('create', [Room::class, $this->event()])
+                    ? [
+                        TextInput::make('name')->label(__('program.rooms.name'))->required()->maxLength(100),
+                        Select::make('kind')
+                            ->label(__('program.rooms.kind'))
+                            ->options(collect(RoomKind::cases())->mapWithKeys(fn (RoomKind $kind): array => [$kind->value => __('program.rooms.kinds.'.$kind->value)])->all())
+                            ->default(RoomKind::Room->value)
+                            ->selectablePlaceholder(false)
+                            ->required(),
+                    ]
+                    : null)
+                ->createOptionModalHeading(__('program.rooms.create'))
+                ->createOptionUsing(fn (array $data): string => $this->createPlace($data))
                 ->live(),
             ...$this->externalFields(),
             Toggle::make('has_quota')
@@ -712,6 +737,25 @@ class ManageEventActivities extends ManageRelatedRecords
         }
 
         return $groups;
+    }
+
+    /**
+     * Alta de un lugar desde el selector de la actividad (DT-59): la Action de lugares autoriza, valida y lo deja en
+     * este evento y su organización. Un nombre repetido o inválido avisa y deja abierto el selector, sin crear nada.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function createPlace(array $data): string
+    {
+        try {
+            $room = app(CreateRoom::class)->handle(ActionErrors::actor(), $this->event(), $data);
+        } catch (ValidationException $exception) {
+            Notification::make()->title(__('program.rooms.failed'))->body(ActionErrors::summary($exception))->danger()->send();
+
+            throw new Halt;
+        }
+
+        return (string) $room->getKey();
     }
 
     /** @return array<string, string> ponentes DEL EVENTO (id => nombre), por apellido */

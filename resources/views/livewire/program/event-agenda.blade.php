@@ -97,12 +97,14 @@
                         <p class="agenda-state__title">{{ __('program.agenda.empty_general_title') }}</p>
                         <p class="agenda-state__body">{{ __('program.agenda.empty_general_body') }}</p>
                     </div>
-                @else
-                    @unless ($hasCells)
-                        <div class="agenda-state agenda-state--empty">
-                            <p class="agenda-state__body">{{ __('program.agenda.empty_day') }}</p>
-                        </div>
-                    @endunless
+                @endif
+
+                {{-- Las columnas de los lugares se dibujan también con el día vacío (DT-69). --}}
+                @if (! $hasCells && $hasPending)
+                    <div class="agenda-state agenda-state--empty">
+                        <p class="agenda-state__body">{{ __('program.agenda.empty_day') }}</p>
+                    </div>
+                @endif
 
                     <div class="agenda-scroll" tabindex="0" role="region" aria-label="{{ __('program.agenda.grid_label') }}">
                         @php
@@ -138,7 +140,6 @@
                             @endforeach
                         </div>
                     </div>
-                @endif
             </div>
 
             @include('livewire.program.agenda.pending', ['pending' => $agenda->pending])
