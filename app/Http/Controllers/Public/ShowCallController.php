@@ -50,6 +50,9 @@ final class ShowCallController
             'landing' => CallLandingData::from($call, $event, $organization, $locale),
             // La landing propia de la convocatoria, ya armada con el editor (plan 033), si tiene versión publicada.
             'callLanding' => $this->callLanding($call, $event, $organization, $locale, $resolve),
+            // El encabezado y el pie de la landing del evento (plan 033, DA-10): siempre hay, los de por defecto si nadie los editó.
+            'header' => $resolve->siteHeader($event, $organization, $locale),
+            'footer' => $resolve->siteFooter($event, $organization, $locale),
             'eventUrl' => route('events.show', $eventRoute, false)."?lang={$locale}",
             // Solo con la convocatoria abierta se ofrece el botón de envío (plan 006, H-006-7).
             'submitUrl' => $state === CallState::Open

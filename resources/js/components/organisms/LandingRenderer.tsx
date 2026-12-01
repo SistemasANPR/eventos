@@ -17,6 +17,8 @@ import { LandingFaqBlock } from '@/components/organisms/landing/LandingFaqBlock'
 import { LandingGalleryBlock } from '@/components/organisms/landing/LandingGalleryBlock';
 import { LandingHeroBlock } from '@/components/organisms/landing/LandingHeroBlock';
 import { LandingRichTextBlock } from '@/components/organisms/landing/LandingRichTextBlock';
+import { LandingSiteFooter } from '@/components/organisms/landing/LandingSiteFooter';
+import { LandingSiteHeader } from '@/components/organisms/landing/LandingSiteHeader';
 import { LandingSpacerBlock } from '@/components/organisms/landing/LandingSpacerBlock';
 import { LandingTracksBlock } from '@/components/organisms/landing/LandingTracksBlock';
 import type { Translate } from '@/lib/translate';
@@ -78,15 +80,15 @@ function renderCallBlock(block: PublicLandingBlock, context: CallRenderContext):
         case 'call_dates':
             return <CallDatesSection block={block} context={context} />;
         case 'call_axes':
-            return <CallAxesSection block={block} />;
+            return <CallAxesSection block={block} context={context} />;
         case 'call_requirements':
             return <CallRequirementsSection block={block} context={context} />;
         case 'call_steps':
-            return <CallStepsSection block={block} />;
+            return <CallStepsSection block={block} context={context} />;
         case 'call_promos':
-            return <CallPromosSection block={block} />;
+            return <CallPromosSection block={block} context={context} />;
         case 'faq':
-            return <CallFaqSection block={block} />;
+            return <CallFaqSection block={block} context={context} />;
         default:
             return undefined;
     }
@@ -108,6 +110,10 @@ function renderBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: 
 
 function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: string, t: Translate): ReactNode {
     switch (block.type) {
+        case 'site_header':
+            return <LandingSiteHeader block={block} t={t} />;
+        case 'site_footer':
+            return <LandingSiteFooter block={block} t={t} />;
         case 'hero':
             return <LandingHeroBlock block={block} isMainHeading={isMainHeading} />;
         case 'rich_text':

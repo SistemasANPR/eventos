@@ -8,7 +8,7 @@ import { PageBanner } from '@/components/molecules/PageBanner';
 import { CallLanding } from '@/components/organisms/CallLanding';
 import { CallLandingPage } from '@/components/organisms/CallLandingPage';
 import type { CallLandingData, CallRouteSlugs } from '@/types/call-landing';
-import type { PublicLanding } from '@/types/landing';
+import type { PublicLanding, SiteFooterData, SiteHeaderData } from '@/types/landing';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { BUTTON_PRIMARY, CALL_COLUMN, FACTS_PANEL, FOCUS_RING_ON_DARK } from '@/lib/classes';
@@ -35,6 +35,10 @@ interface ShowProps {
     landing?: CallLandingData;
     /** Landing propia de la convocatoria, armada en el editor y publicada (plan 033); `null` si no tiene. */
     callLanding?: PublicLanding | null;
+    /** Encabezado que publicó la landing del evento (nombre, subtítulo y enlace); `null` si no tiene. */
+    header?: SiteHeaderData | null;
+    /** Pie de la landing del evento (publicado o el de por defecto). */
+    footer?: SiteFooterData | null;
 }
 
 /**
@@ -54,17 +58,23 @@ export default function Show({
     slugs,
     landing,
     callLanding,
+    header,
+    footer,
 }: ShowProps) {
     const { t } = useTranslation();
 
     // La landing que armó el organizador manda sobre la automática (en español, como ella).
-    if (callLanding !== undefined && callLanding !== null && call.locale === 'es') {
+    if (callLanding !== undefined && callLanding !== null && landing !== undefined && slugs !== undefined && call.locale === 'es') {
         return (
             <CallLandingPage
                 call={call}
                 event={event}
                 organization={organization}
                 blocks={callLanding.blocks}
+                header={header}
+                footer={footer}
+                data={landing}
+                slugs={slugs}
                 eventUrl={eventUrl}
                 privacyUrl={privacyUrl}
                 submitUrl={submitUrl}
@@ -86,6 +96,8 @@ export default function Show({
                 privacyUrl={privacyUrl}
                 submitUrl={submitUrl}
                 authorRequestUrl={authorRequestUrl}
+                header={header}
+                footer={footer}
             />
         );
     }

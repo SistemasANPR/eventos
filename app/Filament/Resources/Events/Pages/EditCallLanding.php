@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Events\Pages;
 
 use App\Actions\Landings\CreateCallLanding;
 use App\Actions\Landings\ResolveLandingBlocks;
+use App\Filament\Resources\Events\EventResource;
 use App\Filament\Resources\Events\Tables\EventsTable;
 use App\Filament\Support\ActionErrors;
 use App\Models\CallForSubmissions;
@@ -57,7 +58,11 @@ class EditCallLanding extends EditEventLanding
     /** @return array<string, mixed> */
     protected function editorProps(): array
     {
-        return LandingEditorProps::from($this->event(), $this->organization(), $this->landing(), app(ResolveLandingBlocks::class), $this->callRecord());
+        return [
+            ...LandingEditorProps::from($this->event(), $this->organization(), $this->landing(), app(ResolveLandingBlocks::class), $this->callRecord()),
+            // El encabezado y el pie se editan en la landing del evento (plan 033, DA-10): el lienzo los muestra y enlaza allí.
+            'eventEditorUrl' => EventResource::getUrl('landing', ['record' => $this->event()]),
+        ];
     }
 
     protected function landing(): EventLanding
