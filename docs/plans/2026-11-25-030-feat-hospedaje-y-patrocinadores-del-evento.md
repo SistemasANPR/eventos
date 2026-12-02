@@ -1,7 +1,7 @@
 # feat: Hospedaje y patrocinadores del evento
 
 - **Fecha:** 2026-11-25
-- **Estado:** En curso
+- **Estado:** Terminado (2026-12-02)
 - **Esfuerzo:** M
 - **Deuda relacionada:** ninguna
 
@@ -112,7 +112,12 @@ Sin rutas JSON ni webhooks. Cambios de datos: tablas `lodgings` y `sponsors` (mi
 
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
-| F1 | — | 2026-11-25 | Pendiente de commit |
-| F2 | — | 2026-11-25 | Pendiente de commit |
-| F3 | — | 2026-11-25 | Galería del hospedaje (DA-5) y categorías de patrocinador (DA-6). Pendiente de commit |
-| F4 | — | 2026-11-27 | Preguntas del formulario por evento y módulo (DA-7, CA-030-18 a 20): migración `2026_12_01_100000_create_extra_field_definitions`, `ExtraFieldDefinition`, `SaveExtraFieldDefinitions`, `ExtraFieldDefinitionsAction`, `ExtraFieldsInput`, `ExtraFields`, textos `lang/*/form_questions.php` y pruebas `tests/Feature/Extras`. Reemplaza la primera versión (lista libre por registro, commit `2ac32e0`, columna `extra_fields` de `2026_11_30_100000`). Pendiente de commit |
+| F1 | 1828673 | 2026-11-25 | Tablas, modelos, permisos, Policies y Actions de hospedaje y patrocinadores, con los menus Hospedaje y Patrocinadores en el evento |
+| F2 | 1828673 | 2026-11-25 | Incluida en el mismo commit que F1 (menus y paginas de gestion) |
+| F3 | 822b644 | 2026-11-25 | Galería del hospedaje (DA-5) y categorías de patrocinador (DA-6) |
+| F4 | 2ac32e0 (primera version), 9e0bbc6 (final) | 2026-11-27 | Preguntas del formulario por evento y módulo (DA-7, CA-030-18 a 20): migración `2026_12_01_100000_create_extra_field_definitions`, `ExtraFieldDefinition`, `SaveExtraFieldDefinitions`, `ExtraFieldDefinitionsAction`, `ExtraFieldsInput`, `ExtraFields`, textos `lang/*/form_questions.php` y pruebas `tests/Feature/Extras`. Reemplaza la primera versión (lista libre por registro, commit `2ac32e0`, columna `extra_fields` de `2026_11_30_100000`); version final en `9e0bbc6` |
+
+### Validaciones de cierre (2026-12-02)
+
+- `composer check` completo en verde sobre staging con el plan 029 (EXIT 0, criterios: 0 errores).
+- Verificacion manual en navegador el 2026-12-02: Hospedaje, Patrocinadores, Categorias y Preguntas del formulario a 375 px, sin errores de consola; Patrocinadores tambien a 1280 px.
