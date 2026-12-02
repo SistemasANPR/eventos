@@ -81,9 +81,11 @@ vi.mock('@/hooks/useTranslation', () => ({
     useTranslation: () => ({ t: createTranslate(translations), locale: 'es' }),
 }));
 
+const pageUrl = vi.hoisted(() => ({ value: '/parques/events/congreso/my-submission/request-link' }));
+
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title?: string }): ReactNode => <title>{title}</title>,
-    usePage: () => ({ url: '/parques/events/congreso/my-submission/request-link', props: { errors: pageErrors } }),
+    usePage: () => ({ url: pageUrl.value, props: { errors: pageErrors } }),
     router: { post: (...args: unknown[]) => routerPost(...args) },
     useForm: (initial: Record<string, string>) => ({
         data: initial,
@@ -176,6 +178,14 @@ describe('Author/RequestLink page', () => {
 
         expect(screen.queryByRole('link', { name: 'Volver al evento' })).toBeNull();
         expect(screen.getByRole('link', { name: 'Regresar' })).toHaveAttribute('href', '/parques/events/congreso/call/ponencias?lang=es');
+    });
+
+    it('DT-78: the language links keep the ?call= that says where to go back to', () => {
+        pageUrl.value = '/parques/events/congreso/my-submission/request-link?call=ponencias&lang=es';
+        render(<RequestLink {...requestProps} />);
+
+        expect(screen.getByRole('link', { name: /English/ })).toHaveAttribute('href', '?call=ponencias&lang=en');
+        pageUrl.value = '/parques/events/congreso/my-submission/request-link';
     });
 
     it('CA-034-21: the language links show only when the event offers more than one language', () => {
