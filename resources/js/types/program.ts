@@ -89,3 +89,9 @@ export interface ProgramNav {
     speakersUrl: string;
     eventUrl: string;
 }
+
+/** Metadatos de buscadores de las páginas del programa (plan 029, CA-029-18): URLs absolutas. */
+export interface SeoMeta {
+    canonicalUrl: string;
+    alternates: { locale: string; url: string }[];
+}

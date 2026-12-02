@@ -15,6 +15,8 @@ return [
         'language' => 'Language',
         'language_option' => 'View in :language',
         'no_venue' => 'Venue to be confirmed',
+        'section_home' => 'Event home',
+        'sections_label' => 'Event sections',
         'privacy_link' => 'Privacy notice',
     ],
     'privacy' => [

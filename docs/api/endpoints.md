@@ -42,6 +42,19 @@ Códigos de error en `UPPER_SNAKE` en inglés. Base: `UNAUTHENTICATED`, `FORBIDD
 |---|---|---|---|---|---|
 | [RELLENAR] | | | | | |
 
+## Páginas públicas del programa (Inertia, no JSON)
+
+Páginas de **solo lectura** del sitio público (plan 029, E-19), sin sesión ni sobre de respuesta; su contrato son las props de Inertia, no un JSON. Se listan aquí solo para que las rutas y su 404 uniforme estén a la vista. Bajo `/{organization}/events/{event}/...`; todas pasan por `EnsureEventIsAvailable` (evento publicado; si no, 404/410). Un uuid de otro evento u organización o que no sea uuid responde 404.
+
+| Método y ruta | Página | Notas | Plan |
+|---|---|---|---|
+| `GET .../program` (`events.program`) | Programa del evento, un día por vista | Solo actividades programadas y visibles al público | 029 |
+| `GET .../speakers` (`events.speakers.index`) | Lista paginada de ponentes publicados | Paginada, máximo 100 | 029 |
+| `GET .../speakers/{speaker}` (`events.speakers.show`) | Ficha del ponente | Lista cerrada de campos (`docs/privacidad.md`) | 029 |
+| `GET .../activities/{activity}` (`events.activities.show`) | Detalle de la actividad | Con lugar, cupo y responsables marcados públicos | 029 |
+
+Las imágenes que usan estas páginas son las de la sección siguiente.
+
 ## Imágenes públicas del programa (no JSON)
 
 Rutas web del sitio público que sirven archivos del disco privado `media` (plan 021, DA-11, CA-021-18). Sin autenticación ni sobre de respuesta: devuelven la imagen o 404. Bajo `/{organization:slug}/events/{event:slug}/...` (organización y evento acotados por la ruta; uno de otra organización responde 404).

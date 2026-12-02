@@ -12,6 +12,7 @@ use App\Models\PrivacyNotice;
 use App\Support\Events\PublicEventData;
 use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingImageUrls;
+use App\Support\Program\PublicProgramLinks;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,6 +38,8 @@ final class ShowEventController
             // y la página muestra la plantilla fija de siempre (CA-022-22). Nunca viaja el borrador.
             'landing' => $this->landing($event, $organization, $locale, $resolve),
             'organization' => ['name' => $organization->name, 'slug' => $organization->slug],
+            // Enlaces al programa y a los ponentes: solo si hay contenido visible (plan 029, CA-029-19).
+            ...PublicProgramLinks::available($organization, $event, PublicProgramLinks::explicitLanguage($request, $event)),
             // Solo se enlaza si hay una versión PUBLICADA (CA-003-19); un borrador no cuenta.
             'privacyUrl' => PrivacyNotice::currentPublished($event) === null
                 ? null

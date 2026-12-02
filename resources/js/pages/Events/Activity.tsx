@@ -10,14 +10,17 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { CATEGORY_CHIP, HEADING_MD, PAGE_FOOTER, SECTION_HEADING } from '@/lib/classes';
 import { formatLocalDate, formatLocalTime } from '@/lib/date-format';
+import { seoLinks } from '@/lib/seo';
 import type { PublicEvent, PublicOrganization } from '@/types/event';
-import type { ProgramNav, PublicActivity } from '@/types/program';
+import type { ProgramNav, SeoMeta, PublicActivity } from '@/types/program';
 
 interface ActivityProps {
     event: PublicEvent;
     organization: PublicOrganization;
     activity: PublicActivity;
     nav: ProgramNav;
+    /** Canonical y alternativas por idioma, con URL absoluta (plan 029, CA-029-18). */
+    seo: SeoMeta;
 }
 
 /**
@@ -27,7 +30,7 @@ interface ActivityProps {
  * el cupo (un número de personas, sin inscripción), el lugar con su dirección y mapa, el punto de reunión, el
  * transporte y los responsables que el organizador hizo públicos; los textos van como texto plano (React los escapa).
  */
-export default function Activity({ event, organization, activity, nav }: ActivityProps) {
+export default function Activity({ event, organization, activity, nav, seo }: ActivityProps) {
     const { t } = useTranslation();
 
     const range = t('program.time_range', {
@@ -53,6 +56,7 @@ export default function Activity({ event, organization, activity, nav }: Activit
             <Head title={title}>
                 <meta name="description" content={description} />
                 <meta property="og:title" content={title} />
+                {seoLinks(seo)}
                 <meta property="og:description" content={description} />
             </Head>
             <div className="flex flex-col gap-8">

@@ -104,6 +104,15 @@ export const registry: CatalogEntry[] = [
         preview: 'demo',
     },
     {
+        name: 'EventSectionNav',
+        path: 'molecules/EventSectionNav',
+        level: 'molecule',
+        category: 'Navigation',
+        useWhen: 'Enlaces entre las secciones del evento (inicio, programa, ponentes), con aria-current en la actual; omite las secciones sin contenido',
+        avoidFor: 'Navegar entre los días del programa (usar ProgramDayNav) o pestañas con contenido en la misma página',
+        preview: 'demo',
+    },
+    {
         name: 'ActivityCard',
         path: 'molecules/ActivityCard',
         level: 'molecule',
