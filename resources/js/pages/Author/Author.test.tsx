@@ -313,7 +313,7 @@ describe('Author/Show page', () => {
         expect(screen.getByTestId('edit-notice')).toHaveTextContent('Ya está en proceso.');
     });
 
-    it('CA-034-14: a withdrawn proposal shows its own notice and no edit notice', () => {
+    it('CA-034-14: a withdrawn proposal shows its own notice and the in-process notice (DT-81)', () => {
         render(
             <Show
                 {...props}
@@ -323,8 +323,27 @@ describe('Author/Show page', () => {
             />,
         );
 
-        expect(screen.queryByTestId('edit-notice')).not.toBeInTheDocument();
+        expect(screen.getByTestId('edit-notice')).toHaveTextContent('Ya está en proceso.');
         expect(screen.getByText(/Retiraste esta propuesta/)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Editar mi propuesta' })).not.toBeInTheDocument();
+    });
+
+    it('DT-79: the submission and withdrawal dates use the event timezone, not UTC', () => {
+        render(
+            <Show
+                {...props}
+                submission={{ ...submission, status: 'withdrawn', withdrawnAt: '2027-01-25T12:00:00Z' }}
+                editUrl={null}
+                editPolicy={{ state: 'in_process', until: null }}
+            />,
+        );
+
+        // 12:00 UTC son las 06:00 en Ciudad de México (UTC-6).
+        const submitted = screen.getByText('Fecha de envío').nextElementSibling;
+
+        expect(submitted).toHaveTextContent(/6:00|06:00/);
+        expect(submitted).not.toHaveTextContent(/UTC/);
+        expect(screen.getByText(/Retiraste esta propuesta el .*(6:00|06:00)/)).toBeInTheDocument();
     });
 
     it('CA-034-16: the sign-out button posts to the logout route', () => {
