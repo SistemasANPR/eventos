@@ -27,6 +27,8 @@ export default function RequestLink({
 }: AccessLinkPageProps) {
     const { t } = useTranslation();
     const { url } = usePage();
+    // El regreso a la convocatoria viaja en `?call=`: cambiar de idioma no debe perderlo.
+    const call = new URLSearchParams(url.split('?')[1] ?? '').get('call');
     const form = useForm({ email: '', turnstile_token: '' });
     const [turnstileToken, setTurnstileToken] = useState('');
     const [hasTurnstileFailed, setHasTurnstileFailed] = useState(false);
@@ -154,7 +156,7 @@ export default function RequestLink({
                             {t('author.request.back')}
                         </TextLink>
                     )}
-                    <LocaleSwitcher locales={event.locales} currentLocale={event.locale} />
+                    <LocaleSwitcher locales={event.locales} currentLocale={event.locale} preserve={call === null ? {} : { call }} />
                 </div>
             </article>
         </PublicLayout>

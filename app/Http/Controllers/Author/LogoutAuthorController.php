@@ -24,17 +24,20 @@ final class LogoutAuthorController
     public function __invoke(Organization $organization, Event $event, AuthorSession $session, ResolveAuthorSubmission $resolve): RedirectResponse
     {
         $author = $session->current();
-        $call = $author === null ? null : $this->callOf($resolve->handle($author, $event)->call_for_submissions_id);
+        $submission = $author === null ? null : $resolve->handle($author, $event);
+        $call = $submission === null ? null : $this->callOf($submission->call_for_submissions_id);
+        // El idioma sale de la propuesta guardada, nunca de la petición: no hay parámetro que validar ni abrir.
+        $locale = $submission?->locale;
 
         $session->logout();
 
         $route = ['organization' => $organization->slug, 'event' => $event->slug];
 
         if ($call instanceof CallForSubmissions && PublicPageAvailability::isAvailable($event, $call)) {
-            return to_route('calls.show', $route + ['call' => $call->slug], 303);
+            return to_route('calls.show', $route + ['call' => $call->slug] + ($locale === null ? [] : ['lang' => $locale]), 303);
         }
 
-        $eventUrl = PublicPageAvailability::eventUrl($event, $organization);
+        $eventUrl = PublicPageAvailability::eventUrl($event, $organization, $locale);
 
         return $eventUrl === null ? to_route('author.request-link.show', $route, 303) : redirect($eventUrl, 303);
     }
