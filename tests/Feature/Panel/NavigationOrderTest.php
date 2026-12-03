@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\OrganizationRole;
+use App\Filament\Resources\Events\EventResource;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\User;
@@ -234,4 +235,14 @@ it('CA-020-19: the organizer, who cannot edit the organization, does not see its
     [$organization, , $organizer] = formScenario(OrganizationRole::Organizer);
 
     expect(sidebarFor($organizer, $organization)[1][1])->not->toContain(__('organizations.profile.title'));
+});
+
+it('el menu lateral carga el script que deja cerrados todos los grupos menos el activo', function (): void {
+    [$organization, $event, $admin] = formScenario();
+
+    $this->actingAs($admin)
+        ->get(EventResource::getUrl('view', ['record' => $event], panel: 'admin', tenant: $organization))
+        ->assertOk()
+        ->assertSee('filament:sidebar:collapsed_groups', false)
+        ->assertSee("classList.contains('fi-active')", false);
 });
