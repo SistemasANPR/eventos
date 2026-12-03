@@ -293,6 +293,16 @@ export const registry: CatalogEntry[] = [
         preview: 'none',
     },
     {
+        name: 'CategoryBlockForm',
+        path: 'organisms/landing-editor/CategoryBlockForm',
+        level: 'organism',
+        category: 'Landing',
+        useWhen:
+            'Los ajustes del bloque de categoría de propuesta (elegir la categoría por su id, título, texto, aspecto y qué mostrar) en el panel del editor',
+        avoidFor: 'Usarlo fuera de BlockSettingsPanel',
+        preview: 'none',
+    },
+    {
         name: 'CallBlockForm',
         path: 'organisms/landing-editor/CallBlockForm',
         level: 'organism',
@@ -363,6 +373,15 @@ export const registry: CatalogEntry[] = [
         useWhen: 'Las convocatorias del evento con su estado, fechas y botón de registro (bloqueado si no están abiertas)',
         avoidFor: 'Usarlo fuera de LandingRenderer; la página de una convocatoria (Calls/Show)',
         preview: 'demo',
+    },
+    {
+        name: 'LandingCategoryBlock',
+        path: 'organisms/landing/LandingCategoryBlock',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'Una categoría de propuesta del evento (por su id) con sus convocatorias, estado, fechas y botón de enviar',
+        avoidFor: 'Usarlo fuera de LandingRenderer; la lista de todas las convocatorias (LandingCallsBlock)',
+        preview: 'none',
     },
     {
         name: 'LandingTracksBlock',

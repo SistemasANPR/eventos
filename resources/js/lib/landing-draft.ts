@@ -50,6 +50,11 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
         case 'calls':
         case 'tracks':
             return [{ path: 'title', text: block.title, isRequired: false }];
+        case 'category':
+            return [
+                { path: 'title', text: block.title, isRequired: false },
+                { path: 'body', text: block.body, isRequired: false },
+            ];
         case 'faq':
             return [
                 { path: 'title', text: block.title, isRequired: false },
@@ -222,6 +227,25 @@ export function resolveDraftBlock(
                 title: optional(block.title),
                 tracks: preview.tracks,
             };
+        case 'category': {
+            const category = preview.categories?.find((item) => item.id === block.submissionTypeId);
+            const body = optional(block.body);
+
+            // Mismos datos que verá el público; sin categoría elegida o ya borrada, el lienzo avisa (el servidor omite el bloque).
+            return {
+                id: block.id,
+                type: 'category',
+                name: category?.name ?? '',
+                title: optional(block.title),
+                bodyHtml: body,
+                tone: block.tone,
+                align: block.align,
+                showCalls: block.showCalls === 'show',
+                showButton: block.showButton === 'show',
+                calls: category?.calls ?? [],
+                ...(category === undefined ? { missing: block.submissionTypeId === '' ? ('unset' as const) : ('gone' as const) } : {}),
+            };
+        }
         case 'faq':
             return {
                 id: block.id,

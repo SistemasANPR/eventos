@@ -17,6 +17,8 @@ return [
         'too_many_blocks' => 'The landing cannot have more than :max blocks.',
         'too_many_images' => 'The landing cannot use more than :max images.',
         'one_header' => 'The landing can only have one header and one footer.',
+        'category_not_found' => 'The category does not exist in this event.',
+        'too_many_categories' => 'The landing cannot have more than :max category blocks.',
         'too_large' => 'The landing content cannot exceed :max KB.',
         'block_type' => 'The block type is not valid.',
         'url_https' => 'The link must be an external https address.',

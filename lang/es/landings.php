@@ -17,6 +17,8 @@ return [
         'too_many_blocks' => 'La landing no puede tener más de :max bloques.',
         'too_many_images' => 'La landing no puede usar más de :max imágenes.',
         'one_header' => 'La landing solo puede tener un encabezado y un pie.',
+        'category_not_found' => 'La categoría no existe en este evento.',
+        'too_many_categories' => 'La landing no puede tener más de :max bloques de categoría.',
         'too_large' => 'El contenido de la landing no puede superar :max KB.',
         'block_type' => 'El tipo de bloque no es válido.',
         'url_https' => 'El enlace debe ser una dirección https externa.',

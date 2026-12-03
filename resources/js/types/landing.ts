@@ -21,6 +21,7 @@ export type LandingBlockType =
     | 'event_info'
     | 'calls'
     | 'tracks'
+    | 'category'
     | 'faq'
     | 'image_gallery'
     | 'spacer'
@@ -113,6 +114,29 @@ export interface PublicTracksBlock extends PublicBlockBase {
     type: 'tracks';
     title: string | null;
     tracks: PublicTrack[];
+}
+
+/**
+ * Categoría de propuesta (plan 033, DA-11): su nombre y sus convocatorias publicadas se leen de ella al mostrar la página.
+ * El servidor omite el bloque si la categoría ya no existe; `missing` solo lo pone el lienzo del editor, para avisar
+ * (`unset`: aún sin categoría elegida; `gone`: la categoría ya no existe).
+ */
+export interface PublicCategoryBlock extends PublicBlockBase {
+    type: 'category';
+    /** Nombre de la categoría, ya traducido. */
+    name: string;
+    /** Título propio; `null` usa el nombre de la categoría. */
+    title: string | null;
+    /** HTML ya saneado; `null` si no hay texto. */
+    bodyHtml: string | null;
+    tone: LandingTone;
+    align: LandingAlign;
+    /** Muestra el estado y las fechas de cada convocatoria. */
+    showCalls: boolean;
+    /** Muestra el botón de enviar propuesta de cada convocatoria. */
+    showButton: boolean;
+    calls: PublicLandingCall[];
+    missing?: 'unset' | 'gone';
 }
 
 export interface PublicFaqItem {
@@ -224,6 +248,7 @@ export type PublicLandingBlock =
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
+    | PublicCategoryBlock
     | PublicFaqBlock
     | PublicImageGalleryBlock
     | PublicSpacerBlock
@@ -329,6 +354,20 @@ export interface DraftCallsBlock extends DraftBlockBase {
 export interface DraftTracksBlock extends DraftBlockBase {
     type: 'tracks';
     title: LocalizedText;
+}
+
+/** Bloque de una categoría de propuesta, elegida por su id (plan 033, DA-11). Sin categoría elegida (`''`) no se puede guardar. */
+export interface DraftCategoryBlock extends DraftBlockBase {
+    type: 'category';
+    /** Id de la categoría de propuesta del evento. */
+    submissionTypeId: string;
+    /** Vacío = el nombre de la categoría. */
+    title: LocalizedText;
+    body: LocalizedText;
+    tone: LandingTone;
+    align: LandingAlign;
+    showCalls: 'show' | 'hide';
+    showButton: 'show' | 'hide';
 }
 
 export interface DraftFaqItem {
@@ -481,6 +520,7 @@ export type LandingBlockDraft =
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock
+    | DraftCategoryBlock
     | DraftFaqBlock
     | DraftImageGalleryBlock
     | DraftSpacerBlock
@@ -492,6 +532,14 @@ export type LandingBlockDraft =
 /* Editor: props y API que monta el panel                              */
 /* ------------------------------------------------------------------ */
 
+export interface PreviewCategory {
+    id: string;
+    name: string;
+    /** Una categoría archivada no se ofrece en bloques nuevos; un bloque que ya la usa sigue mostrándola. */
+    archived: boolean;
+    calls: PublicLandingCall[];
+}
+
 /**
  * Datos del evento con que el lienzo dibuja los bloques que no guardan copia
  * (`event_info`, `calls`, `tracks`). Los resuelve el servidor en el idioma base; el lienzo solo
@@ -501,6 +549,8 @@ export interface LandingPreviewData {
     event: Omit<PublicEventInfoBlock, 'id' | 'type'>;
     calls: PublicLandingCall[];
     tracks: PublicTrack[];
+    /** Categorías de propuesta del evento (las archivadas, marcadas) con sus convocatorias publicadas: el editor elige entre ellas. */
+    categories?: PreviewCategory[];
     /** Logotipo del evento (si lo tiene), para el encabezado del sitio. */
     logoUrl?: string | null;
     /** Convocatorias publicadas, para elegir las del menú del encabezado. */
