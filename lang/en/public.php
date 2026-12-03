@@ -589,6 +589,8 @@ return [
             'event_info_note' => 'This block takes its data from the event and has no settings of its own. To change them, edit the event.',
             'calls_note' => 'Shows the published calls of the event. They update by themselves.',
             'tracks_note' => 'Shows the active topics of the event. They update by themselves.',
+            'tracks_list' => 'Event topics (:count)',
+            'tracks_none' => 'This event has no active topics yet. Add them in the event topics section and they will show up here and on the landing.',
             'category_note' => 'The block takes the name and the published calls of the chosen category; changes to the category show up by themselves. You can add your own title and text.',
             'faq_note' => 'Add up to 20 questions with their answer.',
             'image_gallery_note' => 'Each image needs its alternative text.',

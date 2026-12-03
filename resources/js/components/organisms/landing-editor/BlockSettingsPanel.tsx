@@ -26,6 +26,7 @@ import type {
     LandingWidth,
     PreviewCategory,
 } from '@/types/landing';
+import type { PublicTrack } from '@/types/call';
 
 interface BlockSettingsPanelProps {
     /** Bloque seleccionado, o `null` si no hay ninguno. */
@@ -51,6 +52,8 @@ interface BlockSettingsPanelProps {
     menuCalls?: { slug: string; title: string }[];
     /** Categorías de propuesta del evento, para elegir la de un bloque de categoría. */
     categories?: PreviewCategory[];
+    /** Temas activos del evento, que el bloque «Temas» muestra por sí solo. */
+    tracks?: PublicTrack[];
     errors: LandingFieldErrors;
     t: Translate;
 }
@@ -75,6 +78,7 @@ export function BlockSettingsPanel({
     onUpload,
     menuCalls = [],
     categories = [],
+    tracks = [],
     errors,
     t,
 }: BlockSettingsPanelProps) {
@@ -163,6 +167,7 @@ export function BlockSettingsPanel({
                             {...common}
                         />
                         <p className="text-base text-text-muted">{t(`landing_editor.settings.${block.type}_note`)}</p>
+                        {block.type === 'tracks' ? renderTracksList() : null}
                     </>
                 );
             case 'category':
@@ -253,6 +258,26 @@ export function BlockSettingsPanel({
             default:
                 return null;
         }
+    }
+
+    /** Temas activos del evento tal como los ve la landing: solo lectura, se toman solos del evento. */
+    function renderTracksList() {
+        if (tracks.length === 0) {
+            return <p className="text-base text-text-muted">{t('landing_editor.settings.tracks_none')}</p>;
+        }
+
+        return (
+            <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium text-text">
+                    {t('landing_editor.settings.tracks_list', { count: String(tracks.length) })}
+                </p>
+                <ul className="flex list-disc flex-col gap-1 pl-5 text-base text-text">
+                    {tracks.map((track) => (
+                        <li key={track.name}>{track.name}</li>
+                    ))}
+                </ul>
+            </div>
+        );
     }
 
     function renderHero(hero: Extract<LandingBlockDraft, { type: 'hero' }>) {

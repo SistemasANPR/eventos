@@ -589,6 +589,8 @@ return [
             'event_info_note' => 'Este bloque toma los datos del evento y no tiene ajustes propios. Para cambiarlos, edita el evento.',
             'calls_note' => 'Muestra las convocatorias publicadas del evento. Se actualizan solas.',
             'tracks_note' => 'Muestra los temas activos del evento. Se actualizan solos.',
+            'tracks_list' => 'Temas del evento (:count)',
+            'tracks_none' => 'Este evento todavía no tiene temas activos. Agrégalos en la sección de temas del evento y aparecerán aquí y en la landing.',
             'category_note' => 'El bloque toma el nombre y las convocatorias publicadas de la categoría elegida; los cambios en la categoría se ven solos. Puedes poner un título y un texto propios.',
             'faq_note' => 'Añade hasta 20 preguntas con su respuesta.',
             'image_gallery_note' => 'Cada imagen necesita su texto alternativo.',
