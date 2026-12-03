@@ -17,6 +17,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'event_info',
     'calls',
     'tracks',
+    'category',
     'faq',
     'image_gallery',
     'columns',
@@ -68,6 +69,7 @@ export const LANDING_LIMITS = {
     headerLinks: 6,
     footerLinks: 8,
     menuCalls: 20,
+    categoryBlocks: 12,
 } as const;
 
 let counter = 0;
@@ -138,6 +140,18 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
         case 'calls':
         case 'tracks':
             return { id, type, title: emptyText(locales) };
+        case 'category':
+            return {
+                id,
+                type,
+                submissionTypeId: '',
+                title: emptyText(locales),
+                body: emptyText(locales),
+                tone: 'light',
+                align: 'start',
+                showCalls: 'show',
+                showButton: 'show',
+            };
         case 'faq':
             return {
                 id,
@@ -269,4 +283,9 @@ export function removeBlock(blocks: LandingBlockDraft[], index: number): Landing
 /** `true` si se puede añadir un bloque más (límite de la especificación). */
 export function canAddBlock(blocks: LandingBlockDraft[]): boolean {
     return blocks.length < LANDING_LIMITS.blocks;
+}
+
+/** Tipos que ya llegaron a su máximo por landing (hoy, los bloques de categoría): la biblioteca los muestra deshabilitados. */
+export function typesAtLimit(blocks: LandingBlockDraft[]): readonly LandingBlockType[] {
+    return blocks.filter((block) => block.type === 'category').length >= LANDING_LIMITS.categoryBlocks ? ['category'] : [];
 }

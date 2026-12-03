@@ -11,6 +11,7 @@ import {
     type CallRenderContext,
 } from '@/components/organisms/call-landing/CallBlocks';
 import { LandingCallsBlock } from '@/components/organisms/landing/LandingCallsBlock';
+import { LandingCategoryBlock } from '@/components/organisms/landing/LandingCategoryBlock';
 import { LandingColumnsBlock } from '@/components/organisms/landing/LandingColumnsBlock';
 import { LandingEventInfoBlock } from '@/components/organisms/landing/LandingEventInfoBlock';
 import { LandingFaqBlock } from '@/components/organisms/landing/LandingFaqBlock';
@@ -124,6 +125,8 @@ function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, loc
             return <LandingCallsBlock block={block} locale={locale} t={t} />;
         case 'tracks':
             return <LandingTracksBlock block={block} t={t} />;
+        case 'category':
+            return <LandingCategoryBlock block={block} locale={locale} t={t} />;
         case 'faq':
             return <LandingFaqBlock block={block} t={t} />;
         case 'image_gallery':

@@ -26,6 +26,8 @@ use Illuminate\Support\Str;
  * - `url`: enlace `https` externo (nunca `javascript:`, `data:` ni `http`); vacío es «sin enlace».
  * - `link`: como `url`, pero también admite un ancla de la misma página (`#fechas`); con `required`, no puede faltar.
  * - `slug`: identificador de una convocatoria del evento (minúsculas, números y guiones).
+ * - `uuid`: identificador de un registro del evento (se guarda en minúsculas); que exista y sea del evento lo comprueba
+ *   `LandingBlocks`.
  * - `image`: referencia a una imagen de la landing, `{id}`; el `url` que trae el editor se ignora. La
  *   existencia de la imagen la comprueba la Action.
  * - `ignored`: lo que el cliente usa solo como clave de lista; se acepta y no se guarda.
@@ -60,6 +62,12 @@ final class LandingBlockRules
 
     public const MAX_MENU_CALLS = 20;
 
+    /** Bloques de categoría de propuesta que puede tener una landing (plan 033, DA-11). */
+    public const MAX_CATEGORY_BLOCKS = 12;
+
+    /** Texto descriptivo de un bloque de categoría: corto, no es un artículo. */
+    public const MAX_CATEGORY_BODY_CHARACTERS = 2_000;
+
     /**
      * Esquema de los campos de un tipo de bloque (sin `id` ni `type`).
      *
@@ -87,6 +95,18 @@ final class LandingBlockRules
             ],
             LandingBlockType::EventInfo => [],
             LandingBlockType::Calls, LandingBlockType::Tracks => ['title' => $title],
+            LandingBlockType::Category => [
+                // La categoría de propuesta (`SubmissionType`) de la que el bloque toma su nombre y sus convocatorias.
+                'submissionTypeId' => ['kind' => 'uuid', 'required' => true],
+                // Vacío = el nombre de la categoría.
+                'title' => $title,
+                'body' => ['kind' => 'rich', 'max' => self::MAX_CATEGORY_BODY_CHARACTERS],
+                'tone' => ['kind' => 'enum', 'values' => ['light', 'accent'], 'default' => 'light'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center'], 'default' => 'start'],
+                // Qué mostrar de las convocatorias de la categoría: sus estados y fechas, y el botón de enviar propuesta.
+                'showCalls' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'showButton' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+            ],
             LandingBlockType::Faq => [
                 'title' => $title,
                 'items' => ['kind' => 'list', 'max' => self::MAX_FAQ_ITEMS, 'fields' => [
@@ -250,7 +270,7 @@ final class LandingBlockRules
             $out[$name] = match ($field['kind']) {
                 'text', 'rich' => self::presentText($value, $locales),
                 'enum' => (string) ($value ?? $field['default']),
-                'url', 'link', 'slug' => is_string($value) ? $value : '',
+                'url', 'link', 'slug', 'uuid' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
                 default => self::presentList($field, $value, $locales, $imageUrl, "{$keyPrefix}-{$name}"),
@@ -353,6 +373,7 @@ final class LandingBlockRules
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
                 'slug' => self::slug($value, $required, $fieldPath, $errors),
+                'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
                 default => self::items($value, $field, $fieldPath, $locales, $baseLocale, $errors),
             };
@@ -520,6 +541,26 @@ final class LandingBlockRules
         }
 
         return $value;
+    }
+
+    /** @param  array<string, string>  $errors */
+    private static function uuid(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (! is_string($value) || ! Str::isUuid($value)) {
+            $errors[$path] = self::message('landings.errors.invalid');
+
+            return null;
+        }
+
+        return strtolower($value);
     }
 
     /**

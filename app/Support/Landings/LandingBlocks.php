@@ -6,6 +6,7 @@ namespace App\Support\Landings;
 
 use App\Enums\LandingBlockType;
 use App\Models\Event;
+use App\Models\SubmissionType;
 use Closure;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +42,8 @@ final class LandingBlocks
         $errors = [];
         $clean = [];
         $used = [];
+        /** @var array<int, string> $categories posición del bloque => id de la categoría que pide */
+        $categories = [];
 
         foreach ($blocks as $index => $block) {
             $path = "blocks.{$index}";
@@ -65,7 +68,16 @@ final class LandingBlocks
                 $errors["{$path}.{$field}"] = $message;
             }
 
+            if ($type === LandingBlockType::Category && is_string($checked['content']['submissionTypeId'] ?? null) && ! isset($checked['errors']['submissionTypeId'])) {
+                $categories[$index] = $checked['content']['submissionTypeId'];
+            }
+
             $clean[] = ['id' => self::resolveId($block['id'] ?? null, $currentIds, $used), 'type' => $type->value, ...$checked['content']];
+        }
+
+        // Cada bloque de categoría apunta a una categoría de propuesta de ESTE evento (nunca de otro evento ni de otra organización).
+        foreach (self::missingCategories($event, $categories) as $index) {
+            $errors["blocks.{$index}.submissionTypeId"] = __('landings.errors.category_not_found');
         }
 
         if ($errors === []) {
@@ -159,12 +171,39 @@ final class LandingBlocks
     }
 
     /**
+     * Posiciones de los bloques cuya categoría no existe en el evento.
+     *
+     * @param  array<int, string>  $categories  posición del bloque => id de la categoría
+     * @return list<int>
+     */
+    private static function missingCategories(Event $event, array $categories): array
+    {
+        if ($categories === []) {
+            return [];
+        }
+
+        $found = SubmissionType::query()
+            ->where('organization_id', $event->organization_id)
+            ->where('event_id', $event->id)
+            ->whereIn('id', array_values(array_unique($categories)))
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => strtolower((string) $id))
+            ->all();
+
+        return array_keys(array_filter($categories, static fn (string $id): bool => ! in_array($id, $found, true)));
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $clean
      * @return array<string, string>
      */
     private static function limits(array $clean): array
     {
         $count = static fn (LandingBlockType $type): int => count(array_filter($clean, static fn (array $block): bool => $block['type'] === $type->value));
+
+        if ($count(LandingBlockType::Category) > LandingBlockRules::MAX_CATEGORY_BLOCKS) {
+            return ['blocks' => __('landings.errors.too_many_categories', ['max' => LandingBlockRules::MAX_CATEGORY_BLOCKS])];
+        }
 
         if ($count(LandingBlockType::SiteHeader) > 1 || $count(LandingBlockType::SiteFooter) > 1) {
             return ['blocks' => __('landings.errors.one_header')];

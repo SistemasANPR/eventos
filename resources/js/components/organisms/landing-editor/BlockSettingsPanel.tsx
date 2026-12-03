@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
+import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
 import { SiteFooterForm, SiteHeaderForm } from '@/components/organisms/landing-editor/SiteChromeForm';
 import { ImageField } from '@/components/molecules/ImageField';
 import { LocaleTabs } from '@/components/molecules/LocaleTabs';
@@ -23,6 +24,7 @@ import type {
     LandingTone,
     LandingUploadResult,
     LandingWidth,
+    PreviewCategory,
 } from '@/types/landing';
 
 interface BlockSettingsPanelProps {
@@ -39,6 +41,8 @@ interface BlockSettingsPanelProps {
     onUpload: (file: File) => Promise<LandingUploadResult>;
     /** Convocatorias publicadas del evento, para elegir las del menú del encabezado. */
     menuCalls?: { slug: string; title: string }[];
+    /** Categorías de propuesta del evento, para elegir la de un bloque de categoría. */
+    categories?: PreviewCategory[];
     errors: LandingFieldErrors;
     t: Translate;
 }
@@ -58,6 +62,7 @@ export function BlockSettingsPanel({
     onChange,
     onUpload,
     menuCalls = [],
+    categories = [],
     errors,
     t,
 }: BlockSettingsPanelProps) {
@@ -147,6 +152,19 @@ export function BlockSettingsPanel({
                         />
                         <p className="text-base text-text-muted">{t(`landing_editor.settings.${block.type}_note`)}</p>
                     </>
+                );
+            case 'category':
+                return (
+                    <CategoryBlockForm
+                        block={block}
+                        onChange={onChange}
+                        categories={categories}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
                 );
             case 'faq':
                 return renderFaq(block);

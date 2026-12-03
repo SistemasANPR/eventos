@@ -11,6 +11,7 @@ use App\Models\CallForSubmissions;
 use App\Models\Event;
 use App\Models\EventLanding;
 use App\Models\Organization;
+use App\Models\SubmissionType;
 use App\Models\Track;
 use App\Support\Calls\CallLandingData;
 use App\Support\Calls\PublicCallData;
@@ -38,6 +39,9 @@ use Illuminate\Support\Arr;
  *   registerUrl}]`. Solo las convocatorias PUBLICADAS del evento (nunca borradores), por fecha de apertura.
  *   `registerUrl` es la URL de la PÁGINA de la convocatoria; es nulo si no está abierta: el cliente muestra el botón bloqueado (DA-17).
  * - `tracks`: `title` y `tracks: [{name, description}]` (ejes activos).
+ * - `category` (plan 033, DA-11): `name` (la categoría de propuesta), `title`, `bodyHtml`, `tone`, `align`, `showCalls`,
+ *   `showButton` y `calls` (las convocatorias publicadas de esa categoría, con la forma de `calls`). Se omite si la categoría
+ *   ya no existe en el evento.
  * - `faq`: `title` e `items: [{question, answerHtml}]`.
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
@@ -80,6 +84,17 @@ final class ResolveLandingBlocks
                 continue;
             }
 
+            if ($type === LandingBlockType::Category) {
+                $category = $this->categoryBlock($event, $organization, $block, $locale);
+
+                // Una categoría que ya no existe (o que no es de este evento) no se muestra: el bloque se omite sin romper la página.
+                if ($category !== null) {
+                    $resolved[] = $base + $category;
+                }
+
+                continue;
+            }
+
             $resolved[] = $base + match ($type) {
                 LandingBlockType::Hero => $this->hero($event, $block, $locale, $imageUrl),
                 LandingBlockType::RichText => [
@@ -113,6 +128,69 @@ final class ResolveLandingBlocks
         }
 
         return $resolved;
+    }
+
+    /**
+     * Bloque de categoría de propuesta (plan 033, DA-11): el nombre de la categoría y sus convocatorias publicadas se leen de
+     * ella AL MOSTRAR; el bloque solo guarda su id y lo que el organizador personaliza. `null` si la categoría no existe en el
+     * evento (borrada o de otro evento u organización). Una categoría archivada se sigue mostrando.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function categoryBlock(Event $event, Organization $organization, array $block, string $locale): ?array
+    {
+        $id = $block['submissionTypeId'] ?? null;
+
+        $type = is_string($id)
+            ? SubmissionType::query()->where('organization_id', $event->organization_id)->where('event_id', $event->id)->find($id)
+            : null;
+
+        return $type === null ? null : $this->categoryData($event, $organization, $type, $block, $locale);
+    }
+
+    /**
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>
+     */
+    private function categoryData(Event $event, Organization $organization, SubmissionType $type, array $block, string $locale): array
+    {
+        $showCalls = ($block['showCalls'] ?? 'show') !== 'hide';
+        $showButton = ($block['showButton'] ?? 'show') !== 'hide';
+
+        return [
+            'name' => $this->translated($type, 'name', $locale, $event->default_locale),
+            'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
+            'bodyHtml' => $this->nullable(RichTextSanitizer::clean($this->text($event, $block['body'] ?? null, $locale))),
+            'tone' => (string) ($block['tone'] ?? 'light'),
+            'align' => (string) ($block['align'] ?? 'start'),
+            'showCalls' => $showCalls,
+            'showButton' => $showButton,
+            'calls' => $showCalls || $showButton ? $this->calls($event, $organization, $locale, $type->id) : [],
+        ];
+    }
+
+    /**
+     * Las categorías de propuesta del evento con sus convocatorias publicadas: el editor elige entre ellas y el lienzo dibuja
+     * cada bloque de categoría con los mismos datos que verá el público.
+     *
+     * @return list<array{id: string, name: string, archived: bool, calls: list<array<string, mixed>>}>
+     */
+    private function categoryChoices(Event $event, Organization $organization, string $locale): array
+    {
+        return SubmissionType::query()
+            ->where('event_id', $event->id)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (SubmissionType $type): array => [
+                'id' => $type->id,
+                'name' => $this->translated($type, 'name', $locale, $event->default_locale),
+                'archived' => $type->isArchived(),
+                'calls' => $this->calls($event, $organization, $locale, $type->id),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -306,7 +384,7 @@ final class ResolveLandingBlocks
     /**
      * Los datos vivos con que el lienzo del editor dibuja los bloques que no guardan copia (`LandingPreviewData`).
      *
-     * @return array{event: array<string, mixed>, calls: list<array<string, mixed>>, tracks: list<array{name: string, description: ?string}>, menuCalls: list<array{slug: string, title: string}>, logoUrl: ?string}
+     * @return array{event: array<string, mixed>, calls: list<array<string, mixed>>, tracks: list<array{name: string, description: ?string}>, categories: list<array{id: string, name: string, archived: bool, calls: list<array<string, mixed>>}>, menuCalls: list<array{slug: string, title: string}>, logoUrl: ?string}
      */
     public function preview(Event $event, Organization $organization, string $locale, ?CallForSubmissions $call = null, ?Closure $imageUrl = null): array
     {
@@ -314,6 +392,7 @@ final class ResolveLandingBlocks
             'event' => $this->eventInfo($event, $organization, $locale),
             'calls' => $this->calls($event, $organization, $locale),
             'tracks' => $this->tracks($event, $locale),
+            'categories' => $this->categoryChoices($event, $organization, $locale),
             'menuCalls' => $this->menuCallChoices($event, $locale),
             'logoUrl' => PublicEventData::logoUrl($event, $organization),
         ];
@@ -477,9 +556,11 @@ final class ResolveLandingBlocks
      * Convocatorias publicadas del evento, calculadas al mostrar (CA-022-24). Un borrador no tiene estado
      * público y no aparece; el filtro de organización y el de evento acotan la consulta.
      *
+     * Con `$submissionTypeId`, solo las de esa categoría de propuesta.
+     *
      * @return list<array<string, mixed>>
      */
-    private function calls(Event $event, Organization $organization, string $locale): array
+    private function calls(Event $event, Organization $organization, string $locale, ?string $submissionTypeId = null): array
     {
         $route = ['organization' => $organization->slug, 'event' => $event->slug];
         $calls = [];
@@ -487,6 +568,7 @@ final class ResolveLandingBlocks
         $query = CallForSubmissions::query()
             ->where('event_id', $event->id)
             ->where('status', '!=', CallStatus::Draft)
+            ->when($submissionTypeId !== null, static fn ($query) => $query->where('submission_type_id', $submissionTypeId))
             ->with('submissionType')
             ->orderBy('opens_at')
             ->orderBy('id');
@@ -526,7 +608,7 @@ final class ResolveLandingBlocks
     }
 
     /** Texto traducible de un eje en el idioma pedido; si falta, en el idioma base del evento. */
-    private function translated(Track $model, string $attribute, string $locale, string $fallback): string
+    private function translated(Track|SubmissionType $model, string $attribute, string $locale, string $fallback): string
     {
         $text = (string) $model->getTranslation($attribute, $locale, false);
 

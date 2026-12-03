@@ -14,6 +14,8 @@ interface BlockLibraryProps {
     onApplyTemplate?: () => void;
     /** `false` al llegar al máximo de bloques de la landing. */
     canAdd: boolean;
+    /** Tipos que ya llegaron a su máximo por landing: se muestran deshabilitados, con el motivo. */
+    disabledTypes?: readonly LandingBlockType[];
     onAdd: (type: LandingBlockType) => void;
     t: Translate;
 }
@@ -29,7 +31,7 @@ const LIBRARY_CARD =
  * Biblioteca de bloques: un botón por tipo de la lista blanca, con su descripción. El bloque nuevo
  * se añade tras el seleccionado (o al final). Usar en: `LandingEditor`.
  */
-export function BlockLibrary({ kind = 'event', onApplyTemplate, canAdd, onAdd, t }: BlockLibraryProps) {
+export function BlockLibrary({ kind = 'event', onApplyTemplate, canAdd, disabledTypes = [], onAdd, t }: BlockLibraryProps) {
     const headingId = useId();
 
     return (
@@ -53,14 +55,27 @@ export function BlockLibrary({ kind = 'event', onApplyTemplate, canAdd, onAdd, t
                 </div>
             )}
             <ul className="grid grid-cols-1 gap-3 @md:grid-cols-2">
-                {blockTypesFor(kind).map((type) => (
-                    <li key={type}>
-                        <button type="button" disabled={!canAdd} onClick={() => onAdd(type)} className={cn(LIBRARY_CARD, FOCUS_RING)}>
-                            <span className="text-base font-semibold text-primary">{t(blockLabelKey(type))}</span>
-                            <span className="text-sm leading-snug text-text-muted">{t(`landing_editor.library.description.${type}`)}</span>
-                        </button>
-                    </li>
-                ))}
+                {blockTypesFor(kind).map((type) => {
+                    const atLimit = disabledTypes.includes(type);
+
+                    return (
+                        <li key={type}>
+                            <button
+                                type="button"
+                                disabled={!canAdd || atLimit}
+                                onClick={() => onAdd(type)}
+                                className={cn(LIBRARY_CARD, FOCUS_RING)}
+                            >
+                                <span className="text-base font-semibold text-primary">{t(blockLabelKey(type))}</span>
+                                <span className="text-sm leading-snug text-text-muted">
+                                    {atLimit
+                                        ? t('landing_editor.library.type_full', { max: String(LANDING_LIMITS.categoryBlocks) })
+                                        : t(`landing_editor.library.description.${type}`)}
+                                </span>
+                            </button>
+                        </li>
+                    );
+                })}
             </ul>
         </section>
     );

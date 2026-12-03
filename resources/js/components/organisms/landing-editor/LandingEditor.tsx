@@ -16,6 +16,7 @@ import {
     moveBlock,
     newClientId,
     removeBlock,
+    typesAtLimit,
 } from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
 import { createTranslate } from '@/lib/translate';
@@ -151,7 +152,7 @@ export function LandingEditor({
         const index = blocks.findIndex((block) => block.id === blockId);
         const source = blocks[index];
 
-        if (source === undefined || !canAdd || isChromeBlock(source)) {
+        if (source === undefined || !canAdd || isChromeBlock(source) || typesAtLimit(blocks).includes(source.type)) {
             return;
         }
 
@@ -207,11 +208,17 @@ export function LandingEditor({
     };
 
     const handleAdd = (type: LandingBlockType): void => {
-        if (!canAdd) {
+        if (!canAdd || typesAtLimit(blocks).includes(type)) {
             return;
         }
 
         const created = createBlock(type, locales);
+
+        // Un bloque de categoría nuevo parte de la primera categoría activa del evento (el organizador la cambia en Ajustes).
+        if (created.type === 'category') {
+            created.submissionTypeId = preview.categories?.find((category) => !category.archived)?.id ?? '';
+        }
+
         // Tras el seleccionado o al final, pero siempre entre el encabezado (arriba) y el pie (abajo), que son fijos.
         const bounds = chromeBounds(blocks);
         const at = Math.min(
@@ -501,6 +508,7 @@ export function LandingEditor({
                         <BlockLibrary
                             kind={kind}
                             canAdd={canAdd}
+                            disabledTypes={typesAtLimit(blocks)}
                             onAdd={handleAdd}
                             onApplyTemplate={template === null ? undefined : () => setConfirmation({ kind: 'template' })}
                             t={t}
@@ -516,6 +524,7 @@ export function LandingEditor({
                             onChange={handleChangeBlock}
                             onUpload={(file) => api.uploadImage(file)}
                             menuCalls={preview.menuCalls}
+                            categories={preview.categories}
                             errors={errors}
                             t={t}
                         />
