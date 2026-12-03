@@ -12,8 +12,9 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { PAGE_FOOTER, SECTION_HEADING } from '@/lib/classes';
 import { formatLocalDate, formatTimeZoneOffset } from '@/lib/date-format';
+import { seoLinks } from '@/lib/seo';
 import type { PublicEvent, PublicOrganization } from '@/types/event';
-import type { Paginated, ProgramNav, PublicActivitySummary, PublicCategory } from '@/types/program';
+import type { Paginated, ProgramNav, SeoMeta, PublicActivitySummary, PublicCategory } from '@/types/program';
 
 interface ProgramProps {
     event: PublicEvent;
@@ -26,6 +27,8 @@ interface ProgramProps {
     /** Categorías usadas en el día mostrado. */
     categories: PublicCategory[];
     nav: ProgramNav;
+    /** Canonical y alternativas por idioma, con URL absoluta (plan 029, CA-029-18). */
+    seo: SeoMeta;
     /** URL del aviso de privacidad publicado, o `null` si no hay. */
     privacyUrl: string | null;
 }
@@ -34,9 +37,9 @@ interface ProgramProps {
  * Programa público del evento: `/{organización}/events/{evento}/program`. Un día por vista con
  * navegación entre días, actividades en la hora local del evento (sin convertir) y filtro por
  * categoría en el cliente. Sin actividades visibles: mensaje y `noindex`.
- * Metadatos mínimos aquí (título, descripción, `og:title`); canonical y `hreflang` llegan con F4.
+ * Metadatos mínimos aquí (título, descripción, `og:*`, canonical y `hreflang`).
  */
-export default function Program({ event, organization, days, day, activities, categories, nav, privacyUrl }: ProgramProps) {
+export default function Program({ event, organization, days, day, activities, categories, nav, privacyUrl, seo }: ProgramProps) {
     const { t } = useTranslation();
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
@@ -54,6 +57,7 @@ export default function Program({ event, organization, days, day, activities, ca
             <Head title={title}>
                 <meta name="description" content={description} />
                 <meta property="og:title" content={title} />
+                {seoLinks(seo)}
                 <meta property="og:description" content={description} />
                 {isEmpty && <meta name="robots" content="noindex" />}
             </Head>

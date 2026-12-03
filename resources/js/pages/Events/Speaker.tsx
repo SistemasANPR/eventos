@@ -8,9 +8,10 @@ import { PageBanner } from '@/components/molecules/PageBanner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { CATEGORY_CHIP, FOCUS_RING, PAGE_FOOTER, SECTION_HEADING } from '@/lib/classes';
+import { seoLinks } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import type { PublicEvent, PublicOrganization } from '@/types/event';
-import type { ProgramNav, PublicActivitySummary, PublicSpeaker } from '@/types/program';
+import type { ProgramNav, SeoMeta, PublicActivitySummary, PublicSpeaker } from '@/types/program';
 
 interface SpeakerProps {
     event: PublicEvent;
@@ -19,6 +20,8 @@ interface SpeakerProps {
     /** Solo las actividades visibles del ponente, en orden de día y hora; vacío si aún no tiene. */
     activities: PublicActivitySummary[];
     nav: ProgramNav;
+    /** Canonical y alternativas por idioma, con URL absoluta (plan 029, CA-029-18). */
+    seo: SeoMeta;
 }
 
 /**
@@ -27,7 +30,7 @@ interface SpeakerProps {
  * (o el aviso de que aún no tiene). La biografía va por `RichText`; los enlaces externos no pasan
  * referencia ni la dan a buscadores.
  */
-export default function Speaker({ event, organization, speaker, activities, nav }: SpeakerProps) {
+export default function Speaker({ event, organization, speaker, activities, nav, seo }: SpeakerProps) {
     const { t } = useTranslation();
 
     const role = [speaker.jobTitle, speaker.company].filter((part): part is string => part !== null).join(t('speakers.role_separator'));
@@ -39,6 +42,7 @@ export default function Speaker({ event, organization, speaker, activities, nav 
             <Head title={title}>
                 <meta name="description" content={description} />
                 <meta property="og:title" content={title} />
+                {seoLinks(seo)}
                 <meta property="og:description" content={description} />
             </Head>
             <div className="flex flex-col gap-8">

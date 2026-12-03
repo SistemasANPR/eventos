@@ -9,14 +9,18 @@ use App\Enums\CallStatus;
 use App\Enums\LandingBlockType;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
+use App\Models\EventLanding;
 use App\Models\Organization;
 use App\Models\Track;
+use App\Support\Calls\CallLandingData;
 use App\Support\Calls\PublicCallData;
 use App\Support\Calls\ResolveCallState;
 use App\Support\Events\PublicEventData;
 use App\Support\Html\RichTextSanitizer;
 use App\Support\Landings\CallBlocksResolver;
+use App\Support\Landings\LandingChrome;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 
 /**
@@ -37,6 +41,8 @@ use Illuminate\Support\Arr;
  * - `faq`: `title` e `items: [{question, answerHtml}]`.
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
+ * - `site_header` (plan 033, DA-10): `brand`, `tagline`, `url`, `logoUrl`, `style`, `links: [{label, url}]`, `cta: {label, url}|null`
+ *   y `calls: [{label, url}]` (las convocatorias del menú); `site_footer`: `title`, `text`, `links`, `cta` y `copyright`.
  * - `columns`: `columns: [PublicColumn, PublicColumn]`, cada una `{kind: 'text', html}` o `{kind: 'image', url, alt}`.
  * - `call_*` (plan 033, solo con la convocatoria): los resuelve `CallBlocksResolver`.
  *
@@ -98,6 +104,8 @@ final class ResolveLandingBlocks
                     'images' => $this->gallery($event, $block, $locale, $imageUrl),
                 ],
                 LandingBlockType::Spacer => ['size' => (string) ($block['size'] ?? 'md')],
+                LandingBlockType::SiteHeader => $this->siteHeaderBlock($event, $organization, $block, $locale),
+                LandingBlockType::SiteFooter => $this->siteFooterBlock($event, $organization, $block, $locale),
                 LandingBlockType::Columns => ['columns' => $this->columns($event, $block, $locale, $imageUrl)],
                 // Los `call_*` ya salieron arriba.
                 default => [],
@@ -108,9 +116,197 @@ final class ResolveLandingBlocks
     }
 
     /**
+     * El encabezado del sitio de la landing del evento, para las páginas de sus convocatorias: el publicado o, si la landing
+     * no se ha publicado o nadie lo editó, el de por defecto (el nombre de la organización). Siempre hay uno.
+     *
+     * @return array<string, mixed>
+     */
+    public function siteHeader(Event $event, Organization $organization, string $locale): array
+    {
+        return $this->siteHeaderBlock($event, $organization, $this->publishedChrome($event, $organization, LandingBlockType::SiteHeader), $locale);
+    }
+
+    /**
+     * El pie del sitio de la landing del evento (publicado o el de por defecto), para las páginas de sus convocatorias.
+     *
+     * @return array<string, mixed>
+     */
+    public function siteFooter(Event $event, Organization $organization, string $locale): array
+    {
+        return $this->siteFooterBlock($event, $organization, $this->publishedChrome($event, $organization, LandingBlockType::SiteFooter), $locale);
+    }
+
+    /**
+     * Bloque guardado del encabezado o del pie en la versión publicada de la landing del evento, o el de por defecto.
+     *
+     * @return array<string, mixed>
+     */
+    private function publishedChrome(Event $event, Organization $organization, LandingBlockType $type): array
+    {
+        $landing = EventLanding::currentPublished($event);
+
+        foreach (LandingChrome::ensure($landing->published_blocks ?? [], $event, $organization) as $block) {
+            if (($block['type'] ?? null) === $type->value) {
+                return $block;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>
+     */
+    private function siteHeaderBlock(Event $event, Organization $organization, array $block, string $locale): array
+    {
+        $brand = $this->text($event, $block['brand'] ?? null, $locale);
+
+        return [
+            'brand' => $brand !== '' ? $brand : $organization->name,
+            'tagline' => $this->nullable($this->text($event, $block['tagline'] ?? null, $locale)),
+            'url' => $this->link($block['url'] ?? null),
+            'logoUrl' => ($block['logo'] ?? 'show') === 'hide' ? null : PublicEventData::logoUrl($event, $organization),
+            'style' => (string) ($block['style'] ?? 'brand'),
+            'links' => $this->links($event, $block['links'] ?? null, $locale),
+            'cta' => $this->cta($event, $block, $locale),
+            'calls' => $this->menuCalls($event, $organization, $block, $locale),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>
+     */
+    private function siteFooterBlock(Event $event, Organization $organization, array $block, string $locale): array
+    {
+        $title = $this->text($event, $block['title'] ?? null, $locale);
+        $title = $title !== '' ? $title : $organization->name;
+        $copyright = $this->text($event, $block['copyright'] ?? null, $locale);
+
+        return [
+            'title' => $title,
+            'text' => $this->nullable($this->text($event, $block['text'] ?? null, $locale)),
+            'links' => $this->links($event, $block['links'] ?? null, $locale),
+            'cta' => $this->cta($event, $block, $locale),
+            // Sin texto propio: «© año Nombre».
+            'copyright' => $copyright !== '' ? $copyright : '© '.now()->year.' '.$title,
+        ];
+    }
+
+    private function link(mixed $url): ?string
+    {
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /** @return list<array{label: string, url: string}> */
+    private function links(Event $event, mixed $items, string $locale): array
+    {
+        $links = [];
+
+        foreach (is_array($items) ? $items : [] as $item) {
+            $item = (array) $item;
+            $label = $this->text($event, $item['label'] ?? null, $locale);
+            $url = $this->link($item['url'] ?? null);
+
+            if ($label !== '' && $url !== null) {
+                $links[] = ['label' => $label, 'url' => $url];
+            }
+        }
+
+        return $links;
+    }
+
+    /**
+     * @param  array<string, mixed>  $block
+     * @return array{label: string, url: string}|null
+     */
+    private function cta(Event $event, array $block, string $locale): ?array
+    {
+        $url = $this->link($block['ctaUrl'] ?? null);
+        $label = $this->text($event, $block['ctaLabel'] ?? null, $locale);
+
+        return $url !== null && $label !== '' ? ['label' => $label, 'url' => $url] : null;
+    }
+
+    /**
+     * Las convocatorias del menú del encabezado: las publicadas del evento (todas, por fecha de apertura) o las elegidas en
+     * el orden elegido. Cada una lleva a la PÁGINA de la convocatoria.
+     *
+     * @param  array<string, mixed>  $block
+     * @return list<array{label: string, url: string}>
+     */
+    private function menuCalls(Event $event, Organization $organization, array $block, string $locale): array
+    {
+        $route = ['organization' => $organization->slug, 'event' => $event->slug];
+        $bySlug = [];
+
+        foreach ($this->publishedCalls($event) as $call) {
+            $state = ResolveCallState::for($call);
+
+            if ($state === null) {
+                continue;
+            }
+
+            $bySlug[$call->slug] = [
+                'label' => (string) PublicCallData::from($call, $event, $state, $locale)['title'],
+                'url' => route('calls.show', $route + ['call' => $call->slug], false)."?lang={$locale}",
+            ];
+        }
+
+        if (($block['callsMode'] ?? 'all') !== 'custom') {
+            return array_values($bySlug);
+        }
+
+        $chosen = [];
+
+        foreach ((array) ($block['calls'] ?? []) as $item) {
+            $slug = is_array($item) ? ($item['slug'] ?? null) : null;
+
+            if (is_string($slug) && isset($bySlug[$slug])) {
+                $chosen[$slug] = $bySlug[$slug];
+            }
+        }
+
+        return array_values($chosen);
+    }
+
+    /** @return Collection<int, CallForSubmissions> */
+    private function publishedCalls(Event $event): Collection
+    {
+        return CallForSubmissions::query()
+            ->where('event_id', $event->id)
+            ->where('status', '!=', CallStatus::Draft)
+            ->with('submissionType')
+            ->orderBy('opens_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Convocatorias publicadas con su identificador de ruta: entre ellas elige el editor del evento las del menú del encabezado.
+     *
+     * @return list<array{slug: string, title: string}>
+     */
+    private function menuCallChoices(Event $event, string $locale): array
+    {
+        $choices = [];
+
+        foreach ($this->publishedCalls($event) as $call) {
+            $state = ResolveCallState::for($call);
+
+            if ($state !== null) {
+                $choices[] = ['slug' => $call->slug, 'title' => (string) PublicCallData::from($call, $event, $state, $locale)['title']];
+            }
+        }
+
+        return $choices;
+    }
+
+    /**
      * Los datos vivos con que el lienzo del editor dibuja los bloques que no guardan copia (`LandingPreviewData`).
      *
-     * @return array{event: array<string, mixed>, calls: list<array<string, mixed>>, tracks: list<array{name: string, description: ?string}>}
+     * @return array{event: array<string, mixed>, calls: list<array<string, mixed>>, tracks: list<array{name: string, description: ?string}>, menuCalls: list<array{slug: string, title: string}>, logoUrl: ?string}
      */
     public function preview(Event $event, Organization $organization, string $locale, ?CallForSubmissions $call = null, ?Closure $imageUrl = null): array
     {
@@ -118,6 +314,8 @@ final class ResolveLandingBlocks
             'event' => $this->eventInfo($event, $organization, $locale),
             'calls' => $this->calls($event, $organization, $locale),
             'tracks' => $this->tracks($event, $locale),
+            'menuCalls' => $this->menuCallChoices($event, $locale),
+            'logoUrl' => PublicEventData::logoUrl($event, $organization),
         ];
 
         if ($call !== null) {
@@ -138,12 +336,18 @@ final class ResolveLandingBlocks
     private function callPreview(Event $event, Organization $organization, CallForSubmissions $call, string $locale, Closure $imageUrl): array
     {
         $resolver = new CallBlocksResolver($event, $organization, $call, $locale, $imageUrl);
-        $live = $resolver->previewData();
 
         return [
             'call' => PublicCallData::from($call, $event, ResolveCallState::for($call) ?? CallState::Scheduled, $locale),
             'logoUrl' => PublicEventData::logoUrl($event, $organization),
-            ...$live,
+            // Con esto el lienzo arma la misma página automática que ve el público (textos propios de la convocatoria y datos reales).
+            'data' => CallLandingData::from($call, $event, $organization, $locale),
+            'slugs' => ['organization' => $organization->slug, 'event' => $event->slug, 'call' => $call->slug],
+            'promos' => $resolver->promoCovers(),
+            // El encabezado que publicó la landing del evento: la barra de arriba se ve igual que en la página pública.
+            'header' => $this->siteHeader($event, $organization, $locale),
+            'footer' => $this->siteFooter($event, $organization, $locale),
+            'organizationName' => $organization->name,
         ];
     }
 

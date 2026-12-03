@@ -81,9 +81,11 @@ vi.mock('@/hooks/useTranslation', () => ({
     useTranslation: () => ({ t: createTranslate(translations), locale: 'es' }),
 }));
 
+const pageUrl = vi.hoisted(() => ({ value: '/parques/events/congreso/my-submission/request-link' }));
+
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title?: string }): ReactNode => <title>{title}</title>,
-    usePage: () => ({ url: '/parques/events/congreso/my-submission/request-link', props: { errors: pageErrors } }),
+    usePage: () => ({ url: pageUrl.value, props: { errors: pageErrors } }),
     router: { post: (...args: unknown[]) => routerPost(...args) },
     useForm: (initial: Record<string, string>) => ({
         data: initial,
@@ -176,6 +178,14 @@ describe('Author/RequestLink page', () => {
 
         expect(screen.queryByRole('link', { name: 'Volver al evento' })).toBeNull();
         expect(screen.getByRole('link', { name: 'Regresar' })).toHaveAttribute('href', '/parques/events/congreso/call/ponencias?lang=es');
+    });
+
+    it('DT-78: the language links keep the ?call= that says where to go back to', () => {
+        pageUrl.value = '/parques/events/congreso/my-submission/request-link?call=ponencias&lang=es';
+        render(<RequestLink {...requestProps} />);
+
+        expect(screen.getByRole('link', { name: /English/ })).toHaveAttribute('href', '?call=ponencias&lang=en');
+        pageUrl.value = '/parques/events/congreso/my-submission/request-link';
     });
 
     it('CA-034-21: the language links show only when the event offers more than one language', () => {
@@ -303,7 +313,7 @@ describe('Author/Show page', () => {
         expect(screen.getByTestId('edit-notice')).toHaveTextContent('Ya está en proceso.');
     });
 
-    it('CA-034-14: a withdrawn proposal shows its own notice and no edit notice', () => {
+    it('CA-034-14: a withdrawn proposal shows its own notice and the in-process notice (DT-81)', () => {
         render(
             <Show
                 {...props}
@@ -313,8 +323,27 @@ describe('Author/Show page', () => {
             />,
         );
 
-        expect(screen.queryByTestId('edit-notice')).not.toBeInTheDocument();
+        expect(screen.getByTestId('edit-notice')).toHaveTextContent('Ya está en proceso.');
         expect(screen.getByText(/Retiraste esta propuesta/)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Editar mi propuesta' })).not.toBeInTheDocument();
+    });
+
+    it('DT-79: the submission and withdrawal dates use the event timezone, not UTC', () => {
+        render(
+            <Show
+                {...props}
+                submission={{ ...submission, status: 'withdrawn', withdrawnAt: '2027-01-25T12:00:00Z' }}
+                editUrl={null}
+                editPolicy={{ state: 'in_process', until: null }}
+            />,
+        );
+
+        // 12:00 UTC son las 06:00 en Ciudad de México (UTC-6).
+        const submitted = screen.getByText('Fecha de envío').nextElementSibling;
+
+        expect(submitted).toHaveTextContent(/6:00|06:00/);
+        expect(submitted).not.toHaveTextContent(/UTC/);
+        expect(screen.getByText(/Retiraste esta propuesta el .*(6:00|06:00)/)).toBeInTheDocument();
     });
 
     it('CA-034-16: the sign-out button posts to the logout route', () => {

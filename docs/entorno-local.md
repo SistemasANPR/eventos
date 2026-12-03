@@ -74,6 +74,8 @@ docker compose down                            # apaga (conserva los datos)
 
 El correo no sale a Internet: `MAIL_*` apunta a **Mailpit**, que guarda cada mensaje y lo muestra en http://localhost:8025. Es la forma de ver cómo quedan las plantillas del módulo de correos con los datos de ejemplo, sin enviar nada real. Probar los envíos reales (entregabilidad, SPF, DKIM) se hace en un entorno con dominio configurado, no aquí.
 
+Los correos salen por la cola y el entorno local no tiene un worker en marcha: no llegan a Mailpit hasta ejecutar `docker compose exec app php artisan queue:work` (ver DT-82).
+
 ## 7. VS Code
 
 - Abrir la carpeta raíz del repo (si es WSL2, desde la terminal de WSL con `code .`).

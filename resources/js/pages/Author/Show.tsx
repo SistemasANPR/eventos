@@ -6,7 +6,7 @@ import { EventFact } from '@/components/molecules/EventFact';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FACTS_PANEL, PAGE_TITLE } from '@/lib/classes';
-import { formatEventInstant, formatPublishedAt } from '@/lib/date-format';
+import { formatEventInstant } from '@/lib/date-format';
 import type { AuthorAnswer, AuthorEditPolicy, AuthorParticipant, AuthorSubmission, SubmissionStatus } from '@/types/author';
 import type { PublicOrganization, TimeFormat } from '@/types/event';
 
@@ -91,7 +91,7 @@ export default function Show({
                     </span>
                     {submission.withdrawnAt !== null && (
                         <p role="status" className="max-w-prose text-base text-text">
-                            {t('author.show.withdrawn_notice', { date: formatPublishedAt(submission.withdrawnAt, locale) })}
+                            {t('author.show.withdrawn_notice', { date: formatEventInstant(submission.withdrawnAt, timezone, locale, timeFormat) })}
                         </p>
                     )}
                 </header>
@@ -106,7 +106,7 @@ export default function Show({
                         {editError}
                     </p>
                 )}
-                <EditNotice policy={editPolicy} status={submission.status} timezone={timezone} timeFormat={timeFormat} />
+                <EditNotice policy={editPolicy} timezone={timezone} timeFormat={timeFormat} />
                 {editUrl !== null && (
                     <TextLink href={editUrl} className={`${BUTTON_SECONDARY} self-start no-underline`}>
                         {t('author.show.edit_action')}
@@ -115,7 +115,7 @@ export default function Show({
 
                 <dl className={FACTS_PANEL}>
                     <EventFact label={t('author.show.track')}>{submission.track}</EventFact>
-                    <EventFact label={t('author.show.submitted_on')}>{formatPublishedAt(submission.submittedAt, locale)}</EventFact>
+                    <EventFact label={t('author.show.submitted_on')}>{formatEventInstant(submission.submittedAt, timezone, locale, timeFormat)}</EventFact>
                 </dl>
 
                 <section aria-labelledby="answers-title" className="flex flex-col gap-3">
@@ -164,15 +164,11 @@ export default function Show({
 
 /**
  * Dice si la propuesta se puede editar, hasta cuándo y, si no, por qué (plan 034, DA-4, CA-034-14). La fecha va en la
- * zona y el formato de hora del evento. Una propuesta retirada ya lo dice su propio aviso: no se repite aquí.
+ * zona y el formato de hora del evento.
  */
-function EditNotice({ policy, status, timezone, timeFormat }: { policy: AuthorEditPolicy; status: SubmissionStatus; timezone: string; timeFormat: TimeFormat }) {
+function EditNotice({ policy, timezone, timeFormat }: { policy: AuthorEditPolicy; timezone: string; timeFormat: TimeFormat }) {
     const { t, locale } = useTranslation();
     const date = policy.until === null ? '' : formatEventInstant(policy.until, timezone, locale, timeFormat);
-
-    if (policy.state === 'in_process' && status === 'withdrawn') {
-        return null;
-    }
 
     const message = {
         editable: t('author.show.edit_until', { date }),

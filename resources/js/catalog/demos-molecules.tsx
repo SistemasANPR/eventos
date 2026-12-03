@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityCard } from '@/components/molecules/ActivityCard';
 import { CategoryFilter } from '@/components/molecules/CategoryFilter';
 import { EventFact } from '@/components/molecules/EventFact';
+import { EventSectionNav } from '@/components/molecules/EventSectionNav';
 import { LocaleSwitcher } from '@/components/molecules/LocaleSwitcher';
 import { PageNav } from '@/components/molecules/PageNav';
 import { ProgramDayNav } from '@/components/molecules/ProgramDayNav';
@@ -25,6 +26,11 @@ export function LocaleSwitcherDemo() {
     const { locale } = useTranslation();
 
     return <LocaleSwitcher locales={['es', 'en', 'pt']} currentLocale={locale} />;
+}
+
+/** Demo de `EventSectionNav`: inicio, programa y ponentes con el programa como sección actual. */
+export function EventSectionNavDemo() {
+    return <EventSectionNav current="program" eventUrl="/components" programUrl="/components#program" speakersUrl="/components#speakers" />;
 }
 
 /** Demo de `ProgramDayNav`: tres días con el segundo como día actual. */

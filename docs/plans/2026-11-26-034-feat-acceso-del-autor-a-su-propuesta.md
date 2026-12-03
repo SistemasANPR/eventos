@@ -4,7 +4,7 @@
 > `composer check:criteria` lee el **Estado** y los criterios de este archivo: no cambiar el formato de esas líneas.
 
 - **Fecha:** 2026-11-26
-- **Estado:** En curso (F0 a F2 construidas y verificadas con pruebas; pendiente la comprobación manual de CA-034-19 en navegador, ver §9)
+- **Estado:** Terminado (2026-12-02)
 - **Esfuerzo:** M
 - **Deuda relacionada:** ninguna abierta. El plan 006 §9 deja la comprobación manual de CA-006-58 pendiente; este plan toca las mismas pantallas y la repite para ellas.
 
@@ -179,5 +179,11 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-034-n: ...`) o decla
 | F0 | de13a2b | 2026-11-26 | Aprobado por Antonio el 2026-11-26 (DA-1 a DA-6 con la recomendación). Ajustes a lo medido en el código: `closes_at` es obligatorio (CA-034-9 sin caso «sin cierre»), `AccessLinkPageData` ya expone `expiresInMinutes` (CA-034-13) y el cierre de sesión audita con un método nuevo de `AuthorSession`. |
 | F1 | 282277f, d59c96b, aa2be1c | 2026-11-26 | Sesión de autor al enviar, `author.logout` con auditoría, acuse con `edit_deadline` y `request_link_url` (formateo compartido en `CallClosingDate`), `PrepareAuthorEdit::policy`, props de confirmación y convocatoria. Pruebas escritas primero (rojo visto en sesión, acuse y props); las del cierre de sesión se escribieron tras la ruta. Larastan: sin errores. Pint al día. |
 | F2 | e2da10f | 2026-11-26 | `Calls/Submitted`, `Calls/Show` (página y landing), `Author/Show`, `Author/RequestLink`, textos es/en. `npm run typecheck` y `npm run lint` sin errores; Vitest 50 archivos / 375 pruebas en verde; build con `npx vite build --configLoader runner` (con `npm run build` falla el EACCES conocido de `node_modules/.vite-temp` del contenedor). |
-| F2b | (ver commit) | 2026-11-26 | DA-7 pedida por Antonio al ver la pantalla: «Regresar» a la convocatoria con `AccessLinkBackUrl` y `?call=`, y prueba del selector de idiomas. Pest, Larastan, Pint, typecheck, lint y Vitest (377) en verde; build recompilado. |
-| F3 | pendiente | | Suite completa de PHP, `composer check:criteria` y la comprobación manual de CA-034-19 a ~375 px y ~1280 px con la consola abierta (el navegador de Playwright lo usaba otra sesión y la extensión de Chrome no conectó). |
+| F2b | 5a63b4c (fusion f357118) | 2026-11-26 | DA-7 pedida por Antonio al ver la pantalla: «Regresar» a la convocatoria con `AccessLinkBackUrl` y `?call=`, y prueba del selector de idiomas. Pest, Larastan, Pint, typecheck, lint y Vitest (377) en verde; build recompilado. |
+| F3 | — | 2026-12-02 | `composer check` completo en verde el 2026-12-02. CA-034-19 verificado a mano el 2026-12-02 en es a 375 y 1280 px: recorrido completo (envio, acuse en Mailpit, confirmacion, vista del autor, edicion, cerrar sesion, pedir acceso, enlace de un solo uso y su reuso, que responde 410 con mensaje claro). |
+
+### No probado en navegador (2026-12-02)
+
+- La variante en ingles: ninguna convocatoria tiene ingles y formulario listo.
+- Los estados `call_closed` e `in_process` de CA-034-14 (cubiertos por `tests/Feature/Submissions/EditSubmissionTest.php`).
+- GET 405 de CA-034-16 (cubierto por `tests/Feature/Submissions/AuthorSessionTest.php`). El CSRF de ese criterio no tiene prueba automatica propia (no hay comprobacion del 419): queda solo la proteccion del middleware del framework.

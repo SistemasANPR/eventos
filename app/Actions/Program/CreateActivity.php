@@ -108,6 +108,8 @@ final class CreateActivity
                             'is_published' => $activity->is_published,
                             // Solo cuántos responsables, nunca sus datos (plan 035, CA-035-14).
                             'contacts' => ['before' => $contacts['before'], 'after' => $contacts['after']],
+                            // Quién quedó visible al público, por identificador: el permiso de la persona lo da quien lo marca (DT-56).
+                            ...($contacts['made_public'] !== [] ? ['made_public_contact_ids' => $contacts['made_public']] : []),
                         ])
                         ->log('activity_created');
 

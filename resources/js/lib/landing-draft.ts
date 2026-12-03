@@ -35,7 +35,15 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                 { path: 'title', text: block.title, isRequired: true },
                 { path: 'subtitle', text: block.subtitle, isRequired: false },
                 ...(block.image === null ? [] : [{ path: 'imageAlt', text: block.imageAlt, isRequired: true }]),
-                ...(block.buttonUrl === '' ? [] : [{ path: 'buttonLabel', text: block.buttonLabel, isRequired: true }]),
+                ...(block.buttonUrl === ''
+                    ? []
+                    : [
+                          {
+                              path: 'buttonLabel',
+                              text: block.buttonLabel,
+                              isRequired: true,
+                          },
+                      ]),
             ];
         case 'rich_text':
             return [{ path: 'html', text: block.html, isRequired: true }];
@@ -46,22 +54,46 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             return [
                 { path: 'title', text: block.title, isRequired: false },
                 ...block.items.flatMap((item, index) => [
-                    { path: `items.${index}.question`, text: item.question, isRequired: true },
-                    { path: `items.${index}.answer`, text: item.answer, isRequired: true },
+                    {
+                        path: `items.${index}.question`,
+                        text: item.question,
+                        isRequired: true,
+                    },
+                    {
+                        path: `items.${index}.answer`,
+                        text: item.answer,
+                        isRequired: true,
+                    },
                 ]),
             ];
         case 'image_gallery':
             return [
                 { path: 'title', text: block.title, isRequired: false },
-                ...block.images.map((image, index) => ({ path: `images.${index}.alt`, text: image.alt, isRequired: true })),
+                ...block.images.map((image, index) => ({
+                    path: `images.${index}.alt`,
+                    text: image.alt,
+                    isRequired: true,
+                })),
             ];
         case 'columns':
             return block.columns.flatMap((column, index) =>
                 column.kind === 'text'
-                    ? [{ path: `columns.${index}.html`, text: column.html, isRequired: true }]
+                    ? [
+                          {
+                              path: `columns.${index}.html`,
+                              text: column.html,
+                              isRequired: true,
+                          },
+                      ]
                     : column.image === null
                       ? []
-                      : [{ path: `columns.${index}.alt`, text: column.alt, isRequired: true }],
+                      : [
+                            {
+                                path: `columns.${index}.alt`,
+                                text: column.alt,
+                                isRequired: true,
+                            },
+                        ],
             );
         case 'call_hero':
             return [
@@ -87,7 +119,11 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             return [
                 { path: 'title', text: block.title, isRequired: false },
                 { path: 'intro', text: block.intro, isRequired: false },
-                ...block.items.map((item, index) => ({ path: `items.${index}.text`, text: item.text, isRequired: true })),
+                ...block.items.map((item, index) => ({
+                    path: `items.${index}.text`,
+                    text: item.text,
+                    isRequired: true,
+                })),
                 { path: 'buttonLabel', text: block.buttonLabel, isRequired: false },
             ];
         case 'call_steps':
@@ -100,6 +136,29 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             ];
         case 'call_promos':
             return [{ path: 'buttonLabel', text: block.buttonLabel, isRequired: false }];
+        case 'site_header':
+            return [
+                { path: 'brand', text: block.brand, isRequired: true },
+                { path: 'tagline', text: block.tagline, isRequired: false },
+                ...block.links.map((link, index) => ({
+                    path: `links.${index}.label`,
+                    text: link.label,
+                    isRequired: true,
+                })),
+                ...(block.ctaUrl === '' ? [] : [{ path: 'ctaLabel', text: block.ctaLabel, isRequired: true }]),
+            ];
+        case 'site_footer':
+            return [
+                { path: 'title', text: block.title, isRequired: false },
+                { path: 'text', text: block.text, isRequired: false },
+                ...block.links.map((link, index) => ({
+                    path: `links.${index}.label`,
+                    text: link.label,
+                    isRequired: true,
+                })),
+                ...(block.ctaUrl === '' ? [] : [{ path: 'ctaLabel', text: block.ctaLabel, isRequired: true }]),
+                { path: 'copyright', text: block.copyright, isRequired: false },
+            ];
         case 'event_info':
         case 'spacer':
             return [];
@@ -120,13 +179,9 @@ export function resolveDraftBlock(
     locale: string,
     defaultLocale: string,
     preview: LandingPreviewData,
-    /** Texto de relleno de la plantilla de convocatoria por clave (`axes_title`...); sin él, vacío. */
-    template: (key: string) => string = () => '',
 ): PublicLandingBlock {
     const text = (value: LocalizedText): string => pickText(value, locale, defaultLocale);
     const optional = (value: LocalizedText): string | null => pickOptionalText(value, locale, defaultLocale);
-    const orDefault = (value: LocalizedText, key: string): string => optional(value) ?? template(key);
-    const call = preview.call;
 
     switch (block.type) {
         case 'hero': {
@@ -145,26 +200,47 @@ export function resolveDraftBlock(
             };
         }
         case 'rich_text':
-            return { id: block.id, type: 'rich_text', html: text(block.html), width: block.width };
+            return {
+                id: block.id,
+                type: 'rich_text',
+                html: text(block.html),
+                width: block.width,
+            };
         case 'event_info':
             return { id: block.id, type: 'event_info', ...preview.event };
         case 'calls':
-            return { id: block.id, type: 'calls', title: optional(block.title), calls: preview.calls };
+            return {
+                id: block.id,
+                type: 'calls',
+                title: optional(block.title),
+                calls: preview.calls,
+            };
         case 'tracks':
-            return { id: block.id, type: 'tracks', title: optional(block.title), tracks: preview.tracks };
+            return {
+                id: block.id,
+                type: 'tracks',
+                title: optional(block.title),
+                tracks: preview.tracks,
+            };
         case 'faq':
             return {
                 id: block.id,
                 type: 'faq',
                 title: optional(block.title),
-                items: block.items.map((item) => ({ question: text(item.question), answerHtml: text(item.answer) })),
+                items: block.items.map((item) => ({
+                    question: text(item.question),
+                    answerHtml: text(item.answer),
+                })),
             };
         case 'image_gallery':
             return {
                 id: block.id,
                 type: 'image_gallery',
                 title: optional(block.title),
-                images: block.images.map((image) => ({ url: image.image.url, alt: text(image.alt) })),
+                images: block.images.map((image) => ({
+                    url: image.image.url,
+                    alt: text(image.alt),
+                })),
             };
         case 'spacer':
             return { id: block.id, type: 'spacer', size: block.size };
@@ -174,13 +250,52 @@ export function resolveDraftBlock(
                 type: 'columns',
                 columns: [resolveColumn(block.columns[0], text), resolveColumn(block.columns[1], text)],
             };
+        case 'site_header': {
+            const cta = text(block.ctaLabel);
+            const chosen = preview.menuCalls ?? [];
+            const menu =
+                block.callsMode === 'custom' ? block.calls.flatMap((item) => chosen.filter((call) => call.slug === item.slug)) : chosen;
+
+            return {
+                id: block.id,
+                type: 'site_header',
+                brand: text(block.brand),
+                tagline: optional(block.tagline),
+                url: block.url === '' ? null : block.url,
+                logoUrl: block.logo === 'hide' ? null : (preview.logoUrl ?? null),
+                style: block.style,
+                links: block.links.flatMap((link) =>
+                    text(link.label) !== '' && link.url !== '' ? [{ label: text(link.label), url: link.url }] : [],
+                ),
+                cta: block.ctaUrl !== '' && cta !== '' ? { label: cta, url: block.ctaUrl } : null,
+                // En el lienzo el enlace de cada convocatoria no se usa (todo está inerte): basta su título.
+                calls: menu.map((call) => ({ label: call.title, url: '#' })),
+            };
+        }
+        case 'site_footer': {
+            const cta = text(block.ctaLabel);
+            const title = text(block.title);
+
+            return {
+                id: block.id,
+                type: 'site_footer',
+                title,
+                text: optional(block.text),
+                links: block.links.flatMap((link) =>
+                    text(link.label) !== '' && link.url !== '' ? [{ label: text(link.label), url: link.url }] : [],
+                ),
+                cta: block.ctaUrl !== '' && cta !== '' ? { label: cta, url: block.ctaUrl } : null,
+                copyright: text(block.copyright) !== '' ? text(block.copyright) : `© ${new Date().getFullYear()} ${title}`,
+            };
+        }
         case 'call_hero':
             return {
                 id: block.id,
                 type: 'call_hero',
-                title: optional(block.title) ?? call?.call.title ?? '',
-                eventLine: optional(block.eventLine) ?? preview.event.name,
-                lede: optional(block.lede) ?? call?.call.description ?? '',
+                // Vacío = lo de la página automática de la convocatoria: lo completa `CallBlocks`.
+                title: text(block.title),
+                eventLine: text(block.eventLine),
+                lede: text(block.lede),
                 notice: optional(block.notice),
                 imageUrl: block.image?.url ?? null,
                 imageAlt: block.image === null ? null : optional(block.imageAlt),
@@ -200,32 +315,35 @@ export function resolveDraftBlock(
             return {
                 id: block.id,
                 type: 'call_axes',
-                title: orDefault(block.title, 'axes_title'),
-                intro: orDefault(block.intro, 'axes_intro'),
-                axes: preview.tracks,
+                title: text(block.title),
+                intro: text(block.intro),
             };
         case 'call_requirements':
             return {
                 id: block.id,
                 type: 'call_requirements',
-                title: orDefault(block.title, 'requirements_title'),
-                intro: orDefault(block.intro, 'requirements_intro'),
-                items: [...(call?.liveItems ?? []), ...block.items.map((item) => text(item.text)).filter((item) => item !== '')],
-                buttonLabel: orDefault(block.buttonLabel, 'requirements_button'),
-                form: call?.form ?? null,
+                title: text(block.title),
+                intro: optional(block.intro),
+                items: block.items.map((item) => text(item.text)).filter((item) => item !== ''),
+                buttonLabel: text(block.buttonLabel),
             };
         case 'call_steps':
             return {
                 id: block.id,
                 type: 'call_steps',
-                title: orDefault(block.title, 'steps_title'),
-                steps: block.items.map((item) => ({ icon: item.icon, title: text(item.title), text: text(item.text) })),
+                title: text(block.title),
+                steps: block.items.map((item) => ({
+                    icon: item.icon,
+                    title: text(item.title),
+                    text: text(item.text),
+                })),
             };
         case 'call_promos':
             return {
                 id: block.id,
                 type: 'call_promos',
-                promos: (call?.promos ?? []).map((promo) => ({ ...promo, button: orDefault(block.buttonLabel, 'promo_button') })),
+                buttonLabel: text(block.buttonLabel),
+                promos: preview.call?.promos ?? [],
             };
     }
 }

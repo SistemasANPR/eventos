@@ -1,5 +1,5 @@
 import { useTranslation } from '@/hooks/useTranslation';
-import { FOCUS_RING } from '@/lib/classes';
+import { PILL_LINK, PILL_LINK_ACTIVE, PILL_LINK_IDLE } from '@/lib/classes';
 import { formatLocalDate } from '@/lib/date-format';
 import { cn } from '@/lib/utils';
 
@@ -37,11 +37,7 @@ export function ProgramDayNav({ days, currentDay, baseUrl, locale }: ProgramDayN
                             <a
                                 href={dayUrl(baseUrl, day)}
                                 aria-current={isCurrent ? 'page' : undefined}
-                                className={cn(
-                                    'inline-flex min-h-11 items-center rounded-full border-2 border-primary px-4 text-base font-semibold',
-                                    FOCUS_RING,
-                                    isCurrent ? 'bg-primary text-primary-contrast' : 'bg-surface text-primary hover:bg-bg',
-                                )}
+                                className={cn(PILL_LINK, isCurrent ? PILL_LINK_ACTIVE : PILL_LINK_IDLE)}
                             >
                                 {formatLocalDate(day, locale, 'short')}
                             </a>

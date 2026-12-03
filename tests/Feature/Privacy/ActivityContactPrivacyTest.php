@@ -236,3 +236,48 @@ it('CA-035-32: the reapplication ignores the responsibles of another person', fu
 
     expect(DB::table('activity_contacts')->pluck('id')->all())->toBe([$bystander->id]);
 });
+
+it('DT-55: a responsible with the phone of the person but no email is found, exported and anonymized', function (): void {
+    [$organization, $admin] = PersonFixtures::organizationWithAdmin();
+    PersonFixtures::person($organization);
+    [, $activity] = acpActivity($organization);
+    // El teléfono de la persona es 5512345678: aquí viene con otro formato y sin correo.
+    $byPhone = acpContact($activity, ['email' => null, 'phone' => '(55) 1234-5678', 'name' => 'Sin correo ni nada']);
+    $sameDigits = acpContact($activity, ['position' => 2, 'email' => 'otro.correo@example.test', 'phone' => '55 1234 5678', 'name' => 'Con otro correo']);
+    acpContact($activity, ['position' => 3, 'email' => null, 'phone' => '5500000000', 'name' => 'Otra persona']);
+
+    $records = CurrentOrganization::run($organization, fn (): PersonRecords => PersonRecords::find(PersonFixtures::EMAIL));
+    $data = acpExported(acpExport($admin, $organization), $organization);
+    $result = acpAnonymize($admin, $organization);
+
+    expect($records->activityContactIds)->toContain($sameDigits->id)->toContain($byPhone->id)
+        ->and(collect(array_column($data['activity_contacts'], 'name'))->sort()->values()->all())->toBe(['Con otro correo', 'Sin correo ni nada'])
+        ->and($result->counts['activity_contacts'])->toBe(2)
+        ->and(DB::table('activity_contacts')->pluck('name')->sort()->values()->all())->toBe(['Otra persona']);
+});
+
+it('DT-55: the phone of the person does not match the responsibles of another organization or the ones matched only by name', function (): void {
+    [$organization] = PersonFixtures::organizationWithAdmin();
+    [$other] = PersonFixtures::organizationWithAdmin();
+    PersonFixtures::person($organization);
+    [, $mine] = acpActivity($organization);
+    [, $theirs] = acpActivity($other);
+    acpContact($mine, ['email' => null, 'phone' => null, 'name' => PersonFixtures::NAME]);
+    $foreign = acpContact($theirs, ['email' => null, 'phone' => '5512345678']);
+
+    $records = CurrentOrganization::run($organization, fn (): PersonRecords => PersonRecords::find(PersonFixtures::EMAIL));
+
+    expect($records->activityContactIds)->toBe([]);
+});
+
+it('DT-55: a phone too short to identify somebody is never used to match responsibles', function (): void {
+    [$organization] = PersonFixtures::organizationWithAdmin();
+    $person = PersonFixtures::person($organization);
+    CurrentOrganization::run($organization, fn () => $person['participant']->forceFill(['phone' => '123'])->save());
+    [, $activity] = acpActivity($organization);
+    acpContact($activity, ['email' => null, 'phone' => '123']);
+
+    $records = CurrentOrganization::run($organization, fn (): PersonRecords => PersonRecords::find(PersonFixtures::EMAIL));
+
+    expect($records->activityContactIds)->toBe([]);
+});

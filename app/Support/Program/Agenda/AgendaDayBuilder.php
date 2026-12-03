@@ -55,6 +55,7 @@ final class AgendaDayBuilder implements BuildsAgenda
             columns: $this->columns($rooms, $cells),
             pending: $this->pending($activities),
             stepMinutes: self::STEP,
+            places: $rooms->map(static fn (Room $room): AgendaPlace => new AgendaPlace($room->id, $room->name, $room->kind === RoomKind::External))->values()->all(),
         );
     }
 

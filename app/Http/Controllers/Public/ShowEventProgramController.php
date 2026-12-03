@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\PrivacyNotice;
 use App\Support\Events\PublicEventData;
 use App\Support\Program\PublicActivityData;
+use App\Support\Program\PublicPageSeo;
 use App\Support\Program\PublicProgramLinks;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -60,11 +61,27 @@ final class ShowEventProgramController
                 ->values()
                 ->all(),
             'nav' => PublicProgramLinks::nav($organization, $event, $language),
+            'seo' => PublicPageSeo::for($request, $event, 'events.program', $parameters, $this->canonicalQuery($request, $program->day)),
             // Solo se enlaza si hay una versión PUBLICADA (CA-003-19); un borrador no cuenta.
             'privacyUrl' => PrivacyNotice::currentPublished($event) === null
                 ? null
                 : route('events.privacy', $parameters, false),
         ]);
+    }
+
+    /**
+     * Cada día es contenido distinto: el `canonical` conserva el día pedido y la página si no es la primera.
+     *
+     * @return array<string, string>
+     */
+    private function canonicalQuery(Request $request, ?string $shownDay): array
+    {
+        $page = PublicProgramLinks::page($request);
+
+        return [
+            ...($shownDay !== null && $this->day($request) === $shownDay ? ['day' => $shownDay] : []),
+            ...($page > 1 ? ['page' => (string) $page] : []),
+        ];
     }
 
     /** `?day=` solo cuenta si es texto: un arreglo u otro valor se ignora y cae al primer día. */

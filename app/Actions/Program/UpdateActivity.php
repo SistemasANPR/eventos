@@ -173,6 +173,8 @@ final class UpdateActivity
                             'changed' => $changed,
                             // Solo cuántos responsables, nunca sus datos (plan 035, CA-035-14).
                             ...($contacts !== null && $contacts['changed'] ? ['contacts' => ['before' => $contacts['before'], 'after' => $contacts['after']]] : []),
+                            // Quién quedó visible al público, por identificador: el permiso de la persona lo da quien lo marca (DT-56).
+                            ...($contacts !== null && $contacts['made_public'] !== [] ? ['made_public_contact_ids' => $contacts['made_public']] : []),
                         ])
                         ->log('activity_updated');
 

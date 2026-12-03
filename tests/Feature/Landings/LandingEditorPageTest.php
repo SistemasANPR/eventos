@@ -139,9 +139,10 @@ it('CA-022-36: the editor receives the draft with every language, the version an
         ->and($props['defaultLocale'])->toBe('es')
         ->and($props['version'])->toBe(1)
         ->and($props['hasUnpublishedChanges'])->toBeFalse()
-        ->and(array_column($props['blocks'], 'type'))->toBe(['hero', 'event_info', 'calls', 'tracks'])
-        ->and($props['blocks'][0]['title'])->toBe(['es' => 'Congreso', 'en' => 'Congress'])
-        ->and($props['blocks'][0]['subtitle'])->toBe(['es' => '', 'en' => ''])
+        // El encabezado y el pie son fijos (plan 033, DA-10): el editor siempre los recibe, el primero arriba y el segundo abajo.
+        ->and(array_column($props['blocks'], 'type'))->toBe(['site_header', 'hero', 'event_info', 'calls', 'tracks', 'site_footer'])
+        ->and($props['blocks'][1]['title'])->toBe(['es' => 'Congreso', 'en' => 'Congress'])
+        ->and($props['blocks'][1]['subtitle'])->toBe(['es' => '', 'en' => ''])
         ->and($props['preview']['event']['name'])->toBe('Congreso')
         ->and($props['preview'])->toHaveKeys(['event', 'calls', 'tracks'])
         ->and($props['publicUrl'])->toBe("/{$organization->slug}/events/{$event->slug}");
@@ -173,17 +174,20 @@ it('CA-022-6: save draft, update and discard from the editor return a flat resul
     $draft = $page->saveDraft([...$blocks, ['id' => 'new-1', 'type' => 'spacer', 'size' => 'lg']], 1);
     expect($draft['ok'])->toBeTrue()
         ->and($draft['version'])->toBe(2)
-        ->and($draft['blocks'])->toHaveCount(5)
-        ->and($draft['blocks'][4]['id'])->not->toBe('new-1')
+        // Lo guardado (4 + 1) y, en el editor, además el encabezado y el pie fijos: 7.
+        ->and($draft['blocks'])->toHaveCount(7)
+        ->and($draft['blocks'][5]['id'])->not->toBe('new-1')
+        ->and($landing()->draft_blocks)->toHaveCount(5)
         ->and($landing()->published_blocks)->toHaveCount(4);
 
     $published = $page->publish($draft['blocks'], 2);
+    // Lo que envía el editor ya incluye el encabezado y el pie: al publicar quedan guardados.
     expect($published['ok'])->toBeTrue()
-        ->and($landing()->published_blocks)->toHaveCount(5);
+        ->and($landing()->published_blocks)->toHaveCount(7);
 
     $page->saveDraft($published['blocks'], $published['version']);
     $discarded = $page->discard();
-    expect($discarded['ok'])->toBeTrue()->and($discarded['blocks'])->toHaveCount(5);
+    expect($discarded['ok'])->toBeTrue()->and($discarded['blocks'])->toHaveCount(7);
 });
 
 it('CA-022-9: an invalid block comes back as field errors and saves nothing', function (): void {
@@ -213,8 +217,8 @@ it('CA-022-15: a stale version comes back as a conflict with the current draft',
     expect($result['ok'])->toBeFalse()
         ->and($result['reason'])->toBe('conflict')
         ->and($result['version'])->toBe(2)
-        ->and($result['blocks'])->toHaveCount(5)
-        ->and($result['blocks'][4]['size'])->toBe('md');
+        ->and($result['blocks'])->toHaveCount(7)
+        ->and($result['blocks'][5]['size'])->toBe('md');
 });
 
 it('CA-022-31: the editor uploads an image and gets its id and an editor url; a bad file comes back as an error', function (): void {

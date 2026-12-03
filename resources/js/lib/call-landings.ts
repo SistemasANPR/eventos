@@ -5,8 +5,9 @@ import type { CallLandingOverride, CallRouteSlugs, LandingAxis } from '@/types/c
  *
  * La landing de TODA convocatoria se arma sola con los datos de la base (título, descripción, fechas, estado,
  * ejes, límite de personas, lo que pide el formulario y las demás convocatorias del evento): ver
- * `buildLandingContent`. Mientras no exista un editor de página, aquí se retoca a mano lo que haga falta:
- * cada entrada reemplaza el texto automático de esa convocatoria y solo de esa.
+ * `buildLandingContent`. Aquí se retoca a mano lo que haga falta: cada entrada reemplaza el texto automático de esa
+ * convocatoria y solo de esa. Es también lo que muestran el editor de su landing y su landing propia en las
+ * secciones que el organizador deja vacías (plan 033, DA-8), así que el editor y la página siempre coinciden.
  *
  * Para cambiar un texto:   busca la convocatoria (más abajo, en LANDINGS) y edita el campo que quieras
  *                          (title, lede, axes, requirements, steps, faqs, promos...). Lo que no escribas

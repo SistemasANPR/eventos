@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Activity from '@/pages/Events/Activity';
 import { createTranslate } from '@/lib/translate';
 import type { PublicEvent } from '@/types/event';
-import type { ProgramNav, PublicActivity } from '@/types/program';
+import type { ProgramNav, SeoMeta, PublicActivity } from '@/types/program';
 
 const translations = {
     layout: { skip_to_content: 'Saltar al contenido', footer: 'Plataforma' },
@@ -63,6 +63,13 @@ const event: PublicEvent = {
     logoUrl: null,
 };
 const organization = { name: 'Parques de México', slug: 'parques' };
+const seo: SeoMeta = {
+    canonicalUrl: 'https://eventos.test/parques/events/congreso/activities/a1',
+    alternates: [
+        { locale: 'es', url: 'https://eventos.test/parques/events/congreso/activities/a1' },
+        { locale: 'en', url: 'https://eventos.test/parques/events/congreso/activities/a1?lang=en' },
+    ],
+};
 const nav: ProgramNav = { programUrl: '/parques/events/congreso/program', speakersUrl: '/parques/events/congreso/speakers', eventUrl: '/parques/events/congreso' };
 
 const activity: PublicActivity = {
@@ -91,10 +98,17 @@ const activity: PublicActivity = {
 };
 
 function renderActivity(props: Partial<Parameters<typeof Activity>[0]> = {}) {
-    return render(<Activity event={event} organization={organization} activity={activity} nav={nav} {...props} />);
+    return render(<Activity event={event} organization={organization} activity={activity} nav={nav} seo={seo} {...props} />);
 }
 
 describe('Events/Activity', () => {
+    it('CA-029-18: puts the canonical and one hreflang per language in the head', () => {
+        renderActivity();
+
+        expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', seo.canonicalUrl);
+        expect([...document.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute('hreflang'))).toEqual(['es', 'en']);
+    });
+
     it('CA-029-22: orders the headings h1 (title), h2 (sections) and h3 (speakers)', () => {
         renderActivity();
 

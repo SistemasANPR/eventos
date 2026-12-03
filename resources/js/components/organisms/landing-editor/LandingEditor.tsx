@@ -7,7 +7,16 @@ import { BlockLibrary } from '@/components/organisms/landing-editor/BlockLibrary
 import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockSettingsPanel';
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
-import { canAddBlock, createBlock, duplicateBlock, moveBlock, newClientId, removeBlock } from '@/lib/landing-blocks';
+import {
+    canAddBlock,
+    chromeBounds,
+    createBlock,
+    duplicateBlock,
+    isChromeBlock,
+    moveBlock,
+    newClientId,
+    removeBlock,
+} from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
 import { createTranslate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -59,6 +68,7 @@ export function LandingEditor({
     hasUnpublishedChanges,
     kind = 'event',
     template = null,
+    eventEditorUrl = null,
     api,
 }: LandingEditorComponentProps) {
     const t = useMemo(() => createTranslate(translations), [translations]);
@@ -95,13 +105,22 @@ export function LandingEditor({
     }, [isDirty]);
 
     const focusBlock = useCallback((blockId: string): void => {
-        setFocusRequest((previous) => ({ blockId, nonce: (previous?.nonce ?? 0) + 1 }));
+        setFocusRequest((previous) => ({
+            blockId,
+            nonce: (previous?.nonce ?? 0) + 1,
+        }));
     }, []);
 
     const blockName = (block: LandingBlockDraft): string => t(blockLabelKey(block.type));
 
     const announcePosition = (key: string, block: LandingBlockDraft, position: number, total: number): void =>
-        setAnnouncement(t(key, { block: blockName(block), position: String(position + 1), total: String(total) }));
+        setAnnouncement(
+            t(key, {
+                block: blockName(block),
+                position: String(position + 1),
+                total: String(total),
+            }),
+        );
 
     /* ---- Edición de la lista ---- */
 
@@ -115,7 +134,10 @@ export function LandingEditor({
         const block = blocks[index];
         const target = index + direction;
 
-        if (block === undefined || target < 0 || target >= blocks.length) {
+        const neighbour = blocks[target];
+
+        // El encabezado y el pie son fijos: no se mueven ni se pasan por encima.
+        if (block === undefined || neighbour === undefined || isChromeBlock(block) || isChromeBlock(neighbour)) {
             return;
         }
 
@@ -129,7 +151,7 @@ export function LandingEditor({
         const index = blocks.findIndex((block) => block.id === blockId);
         const source = blocks[index];
 
-        if (source === undefined || !canAdd) {
+        if (source === undefined || !canAdd || isChromeBlock(source)) {
             return;
         }
 
@@ -148,6 +170,14 @@ export function LandingEditor({
     const handleConfirmRemove = (blockId: string): void => {
         const index = blocks.findIndex((block) => block.id === blockId);
         const removed = blocks[index];
+
+        // El encabezado y el pie son fijos: no se quitan.
+        if (removed === undefined || isChromeBlock(removed)) {
+            setConfirmation(null);
+
+            return;
+        }
+
         const next = removeBlock(blocks, index);
         const neighbour = next[Math.min(index, next.length - 1)];
 
@@ -159,9 +189,12 @@ export function LandingEditor({
             focusBlock(neighbour.id);
         }
 
-        if (removed !== undefined) {
-            setAnnouncement(t('landing_editor.announce.removed', { block: blockName(removed), total: String(next.length) }));
-        }
+        setAnnouncement(
+            t('landing_editor.announce.removed', {
+                block: blockName(removed),
+                total: String(next.length),
+            }),
+        );
     };
 
     const handleCancelConfirmation = (): void => {
@@ -179,7 +212,12 @@ export function LandingEditor({
         }
 
         const created = createBlock(type, locales);
-        const at = selectedIndex === -1 ? blocks.length : selectedIndex + 1;
+        // Tras el seleccionado o al final, pero siempre entre el encabezado (arriba) y el pie (abajo), que son fijos.
+        const bounds = chromeBounds(blocks);
+        const at = Math.min(
+            Math.max(selectedIndex === -1 ? blocks.length - bounds.bottom : selectedIndex + 1, bounds.top),
+            blocks.length - bounds.bottom,
+        );
 
         setBlocks([...blocks.slice(0, at), created, ...blocks.slice(at)]);
         setSelectedId(created.id);
@@ -200,7 +238,11 @@ export function LandingEditor({
         setConfirmation(null);
         setBlocks(fresh);
         setSelectedId(fresh[0]?.id ?? null);
-        setAnnouncement(t('landing_editor.announce.template_applied', { total: String(fresh.length) }));
+        setAnnouncement(
+            t('landing_editor.announce.template_applied', {
+                total: String(fresh.length),
+            }),
+        );
     };
 
     const handleChangeBlock = (changed: LandingBlockDraft): void =>
@@ -230,7 +272,11 @@ export function LandingEditor({
                 setHasUnpublished(operation === 'save');
                 setStatus({ kind: 'success', operation });
             } else if (result.reason === 'conflict') {
-                setStatus({ kind: 'conflict', blocks: result.blocks, version: result.version });
+                setStatus({
+                    kind: 'conflict',
+                    blocks: result.blocks,
+                    version: result.version,
+                });
             } else {
                 setErrors(result.errors);
                 setStatus({ kind: 'invalid' });
@@ -376,7 +422,10 @@ export function LandingEditor({
                                     id="landing-view-locale"
                                     label={t('landing_editor.canvas.language')}
                                     value={locale}
-                                    options={locales.map((code) => ({ value: code, label: t(`languages.${code}`) }))}
+                                    options={locales.map((code) => ({
+                                        value: code,
+                                        label: t(`languages.${code}`),
+                                    }))}
                                     onChange={setLocale}
                                 />
                             )}
@@ -400,6 +449,14 @@ export function LandingEditor({
                         </div>
                     </div>
                     <p className="text-sm text-text-muted">{t('landing_editor.canvas.help')}</p>
+                    {kind === 'call' && eventEditorUrl !== null && (
+                        <p className="rounded-md border border-border bg-surface p-3 text-sm text-text">
+                            {t('landing_editor.canvas.chrome_notice')}{' '}
+                            <a href={eventEditorUrl} className={cn('font-semibold text-primary underline underline-offset-4', FOCUS_RING)}>
+                                {t('landing_editor.canvas.chrome_link')}
+                            </a>
+                        </p>
+                    )}
                     <div className="min-w-0 rounded-lg border border-border bg-bg p-3 sm:p-6">
                         {blocks.length === 0 ? (
                             <p className="text-base text-text-muted">{t('landing_editor.canvas.empty')}</p>
@@ -458,6 +515,7 @@ export function LandingEditor({
                             onLocaleChange={setLocale}
                             onChange={handleChangeBlock}
                             onUpload={(file) => api.uploadImage(file)}
+                            menuCalls={preview.menuCalls}
                             errors={errors}
                             t={t}
                         />

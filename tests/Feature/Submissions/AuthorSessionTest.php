@@ -11,6 +11,7 @@ use App\Models\SubmissionParticipant;
 use App\Models\User;
 use App\Support\Auth\AuthorSession;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Testing\AssertableInertia;
@@ -173,6 +174,34 @@ it('CA-034-16: logout answers 405 to GET and sends a visitor without session to 
 
     app(AuthorSession::class)->open($submission);
     $this->get(AuthorFixtures::path($submission, 'my-submission/logout'))->assertMethodNotAllowed();
+    $this->get(AuthorFixtures::path($submission))->assertOk();
+});
+
+it('CA-034-16: logout keeps the language of the proposal in the redirect to the call page', function (): void {
+    $submission = AuthorFixtures::submission(submission: ['locale' => 'en']);
+    app(AuthorSession::class)->open($submission);
+
+    $response = $this->post(AuthorFixtures::path($submission, 'my-submission/logout'));
+
+    $response->assertStatus(303);
+    expect((string) $response->headers->get('Location'))->toEndWith('?lang=en');
+});
+
+it('CA-034-16: logout without the CSRF token answers 419 and keeps the session open', function (): void {
+    $submission = AuthorFixtures::submission();
+    app(AuthorSession::class)->open($submission);
+
+    // El middleware se salta la comprobación al correr pruebas (`runningUnitTests()`); aquí se reemplaza
+    // por una versión que sí la hace, para probar la protección real de la ruta.
+    $this->app->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+    $this->post(AuthorFixtures::path($submission, 'my-submission/logout'))->assertStatus(419);
+
     $this->get(AuthorFixtures::path($submission))->assertOk();
 });
 

@@ -22,6 +22,9 @@ use App\Support\Tenancy\CurrentOrganization;
  */
 final class PersonRecords
 {
+    /** Menos dígitos no identifican a nadie: no se usan para localizar responsables (coincide con la regla de `ExternalDetails`). */
+    private const MIN_PHONE_DIGITS = 7;
+
     /**
      * @param  list<string>  $emails  correos normalizados de las filas encontradas (incluye el buscado)
      * @param  list<string>  $contactIds
@@ -51,7 +54,7 @@ final class PersonRecords
 
         $participants = SubmissionParticipant::query()
             ->where(fn ($query) => $query->whereRaw('lower(email) = ?', [$email])->orWhereIn('contact_id', $contactIds))
-            ->get(['id', 'contact_id', 'submission_id', 'is_primary', 'email']);
+            ->get(['id', 'contact_id', 'submission_id', 'is_primary', 'email', 'phone']);
 
         $speakers = Speaker::withTrashed()
             ->where(fn ($query) => $query->whereRaw('lower(email) = ?', [$email])->orWhereIn('contact_id', $contactIds))
@@ -72,9 +75,23 @@ final class PersonRecords
             ->values()
             ->all();
 
-        // Los responsables de una actividad se localizan solo por correo: no tienen vínculo con un `Contact` (plan 035, DA-11).
+        // Los responsables de una actividad no tienen vínculo con un `Contact` (plan 035, DA-11): se localizan por alguno
+        // de los correos de la persona o por el teléfono que ella registró, comparado solo en dígitos y exacto (DT-55).
+        $phones = $participants->pluck('phone')->filter()
+            ->map(fn (string $phone): string => PersonIdentity::normalizePhone($phone))
+            ->filter(fn (string $digits): bool => strlen($digits) >= self::MIN_PHONE_DIGITS)
+            ->unique()
+            ->values()
+            ->all();
+
         $activityContactIds = ActivityContact::query()
-            ->whereRaw('lower(email) in ('.implode(',', array_fill(0, count($emails), '?')).')', $emails)
+            ->where(function ($query) use ($emails, $phones): void {
+                $query->whereRaw('lower(email) in ('.implode(',', array_fill(0, count($emails), '?')).')', $emails);
+
+                if ($phones !== []) {
+                    $query->orWhereRaw("regexp_replace(phone, '[^0-9]', '', 'g') in (".implode(',', array_fill(0, count($phones), '?')).')', $phones);
+                }
+            })
             ->pluck('id')
             ->all();
 

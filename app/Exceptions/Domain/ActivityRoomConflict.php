@@ -16,6 +16,17 @@ final class ActivityRoomConflict extends DomainException
 
     public function __construct(public readonly string $conflictingTitle)
     {
-        parent::__construct(__('program.activities.room_conflict', ['title' => $conflictingTitle]).' ('.self::CODE.')');
+        parent::__construct(self::translatedMessage($conflictingTitle).' ('.self::CODE.')');
+    }
+
+    /** El texto para quien programa: sin el código interno, que queda en `getMessage()` para registros y pruebas. */
+    public function userMessage(): string
+    {
+        return self::translatedMessage($this->conflictingTitle);
+    }
+
+    private static function translatedMessage(string $title): string
+    {
+        return __('program.activities.room_conflict', ['title' => $title]);
     }
 }

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Support\Program;
 
 use App\Models\Event;
+use App\Models\EventActivity;
 use App\Models\Organization;
+use App\Models\Speaker;
 use Illuminate\Http\Request;
 
 /**
@@ -36,6 +38,31 @@ final class PublicProgramLinks
             'programUrl' => route('events.program', $parameters, false),
             'speakersUrl' => route('events.speakers.index', $parameters, false),
             'eventUrl' => route('events.show', $parameters, false),
+        ];
+    }
+
+    /**
+     * Enlaces del programa y de los ponentes para la página del evento: la dirección solo si hay algo
+     * visible que mostrar (CA-029-19), `null` si no. Una consulta `exists` por sección.
+     *
+     * @return array{programUrl: ?string, speakersUrl: ?string}
+     */
+    public static function available(Organization $organization, Event $event, ?string $language): array
+    {
+        $parameters = [...self::parameters($organization, $event), ...self::languageQuery($language)];
+
+        $hasActivities = EventActivity::query()->visibleToPublic()
+            ->where('event_activities.organization_id', $organization->id)
+            ->where('event_activities.event_id', $event->id)
+            ->exists();
+        $hasSpeakers = Speaker::query()->visibleToPublic()
+            ->where('speakers.organization_id', $organization->id)
+            ->where('speakers.event_id', $event->id)
+            ->exists();
+
+        return [
+            'programUrl' => $hasActivities ? route('events.program', $parameters, false) : null,
+            'speakersUrl' => $hasSpeakers ? route('events.speakers.index', $parameters, false) : null,
         ];
     }
 

@@ -16,7 +16,11 @@ const translations = {
         language_option: 'Ver en :language',
         no_venue: 'Sede por confirmar',
         privacy_link: 'Aviso de privacidad',
+        sections_label: 'Secciones del evento',
+        section_home: 'Inicio del evento',
     },
+    program: { title: 'Programa' },
+    speakers: { title: 'Ponentes' },
     languages: { es: 'Español', en: 'English' },
 };
 
@@ -25,6 +29,7 @@ vi.mock('@/hooks/useTranslation', () => ({
 }));
 
 vi.mock('@inertiajs/react', () => ({
+    usePage: () => ({ url: '/parques/events/congreso' }),
     Head: ({ title, children }: { title?: string; children?: ReactNode }): ReactNode => (
         <>
             <title>{title}</title>
@@ -110,5 +115,32 @@ describe('Events/Show page: logo (plan 027)', () => {
         render(<Show event={{ ...event, logoUrl: null }} organization={organization} privacyUrl={null} />);
 
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+});
+
+describe('Events/Show page: sections (plan 029)', () => {
+    const programUrl = '/parques/events/congreso/program';
+    const speakersUrl = '/parques/events/congreso/speakers';
+
+    it('CA-029-19: links the program and the speakers when their urls arrive, with and without landing', () => {
+        const { unmount } = render(<Show event={event} organization={organization} privacyUrl={null} programUrl={programUrl} speakersUrl={speakersUrl} />);
+
+        expect(screen.getByRole('link', { name: 'Programa' })).toHaveAttribute('href', programUrl);
+        expect(screen.getByRole('link', { name: 'Ponentes' })).toHaveAttribute('href', speakersUrl);
+        expect(screen.getByRole('link', { name: 'Inicio del evento' })).toHaveAttribute('aria-current', 'page');
+        unmount();
+
+        render(<Show event={event} organization={organization} privacyUrl={null} landing={landing} programUrl={programUrl} speakersUrl={speakersUrl} />);
+
+        expect(screen.getByRole('link', { name: 'Programa' })).toHaveAttribute('href', programUrl);
+        expect(screen.getByRole('link', { name: 'Ponentes' })).toHaveAttribute('href', speakersUrl);
+    });
+
+    it('CA-029-19: shows no link when the urls are null', () => {
+        render(<Show event={event} organization={organization} privacyUrl={null} programUrl={null} speakersUrl={null} />);
+
+        expect(screen.queryByRole('link', { name: 'Programa' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Ponentes' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('navigation', { name: 'Secciones del evento' })).not.toBeInTheDocument();
     });
 });

@@ -9,7 +9,10 @@ namespace App\Enums;
  * lista no se guarda ni se renderiza. Los bloques `event_info`, `calls` y `tracks` no guardan copia de datos:
  * se leen del evento al mostrar la página. Los bloques `call_*` (plan 033) son las secciones de la landing de
  * una CONVOCATORIA: solo se admiten en la landing de una convocatoria y leen sus fechas, ejes, formulario y
- * demás convocatorias al mostrar la página; guardan solo los textos que el organizador personaliza.
+ * demás convocatorias al mostrar la página; guardan solo los textos que el organizador personaliza. El bloque
+ * `site_header` y `site_footer` son el encabezado y el pie del sitio (plan 033, DA-10): fijos, no se eligen de la
+ * biblioteca; la landing del evento siempre los tiene (con valores por defecto si nadie los editó), van arriba y abajo,
+ * una vez cada uno, y las páginas de sus convocatorias los leen de ahí.
  */
 enum LandingBlockType: string
 {
@@ -22,6 +25,8 @@ enum LandingBlockType: string
     case ImageGallery = 'image_gallery';
     case Spacer = 'spacer';
     case Columns = 'columns';
+    case SiteHeader = 'site_header';
+    case SiteFooter = 'site_footer';
     case CallHero = 'call_hero';
     case CallDates = 'call_dates';
     case CallAxes = 'call_axes';
@@ -33,6 +38,12 @@ enum LandingBlockType: string
     public function readsFromEvent(): bool
     {
         return in_array($this, [self::EventInfo, self::Calls, self::Tracks, self::CallDates, self::CallAxes, self::CallRequirements, self::CallPromos], true);
+    }
+
+    /** ¿Es el encabezado o el pie del sitio? Son fijos: siempre arriba y abajo, solo en la landing del evento, una vez cada uno. */
+    public function isChrome(): bool
+    {
+        return $this === self::SiteHeader || $this === self::SiteFooter;
     }
 
     /** ¿Es una sección propia de la landing de una convocatoria? */

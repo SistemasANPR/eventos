@@ -23,6 +23,12 @@ final class PersonIdentity
         return mb_strtolower(trim($email));
     }
 
+    /** El teléfono como solo dígitos: la forma con que se comparan dos teléfonos escritos distinto. */
+    public static function normalizePhone(string $phone): string
+    {
+        return (string) preg_replace('/\D+/', '', $phone);
+    }
+
     /** @throws AnonymizationSaltMissing sin `ANONYMIZATION_SALT` configurada */
     public static function organizationHash(string $email, string $organizationId): string
     {

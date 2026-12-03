@@ -8,8 +8,9 @@ import { SpeakerCard } from '@/components/molecules/SpeakerCard';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { PAGE_FOOTER, SECTION_HEADING } from '@/lib/classes';
+import { seoLinks } from '@/lib/seo';
 import type { PublicEvent, PublicOrganization } from '@/types/event';
-import type { Paginated, ProgramNav, PublicSpeakerSummary } from '@/types/program';
+import type { Paginated, ProgramNav, SeoMeta, PublicSpeakerSummary } from '@/types/program';
 
 interface SpeakersProps {
     event: PublicEvent;
@@ -17,6 +18,8 @@ interface SpeakersProps {
     /** Una página de ponentes publicados; vacía si el evento aún no anuncia ninguno. */
     speakers: Paginated<PublicSpeakerSummary>;
     nav: ProgramNav;
+    /** Canonical y alternativas por idioma, con URL absoluta (plan 029, CA-029-18). */
+    seo: SeoMeta;
     /** URL del aviso de privacidad publicado, o `null` si no hay. */
     privacyUrl: string | null;
 }
@@ -24,9 +27,9 @@ interface SpeakersProps {
 /**
  * Lista pública de ponentes del evento: `/{organización}/events/{evento}/speakers`. Tarjetas en una
  * columna en móvil y en rejilla desde `lg`, paginadas en el servidor. Sin ponentes visibles: mensaje y `noindex`.
- * Metadatos mínimos aquí (título, descripción, `og:*`); canonical y `hreflang` llegan con F4.
+ * Metadatos mínimos aquí (título, descripción, `og:*`, canonical y `hreflang`).
  */
-export default function Speakers({ event, organization, speakers, nav, privacyUrl }: SpeakersProps) {
+export default function Speakers({ event, organization, speakers, nav, privacyUrl, seo }: SpeakersProps) {
     const { t } = useTranslation();
 
     const isEmpty = speakers.data.length === 0;
@@ -38,6 +41,7 @@ export default function Speakers({ event, organization, speakers, nav, privacyUr
             <Head title={title}>
                 <meta name="description" content={description} />
                 <meta property="og:title" content={title} />
+                {seoLinks(seo)}
                 <meta property="og:description" content={description} />
                 {isEmpty && <meta name="robots" content="noindex" />}
             </Head>

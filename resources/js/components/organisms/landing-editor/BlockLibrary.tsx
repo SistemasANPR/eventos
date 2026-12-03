@@ -19,6 +19,13 @@ interface BlockLibraryProps {
 }
 
 /**
+ * Tarjeta de un tipo de bloque: rectángulo de radio moderado con el título y su descripción apilados a la izquierda. No usa
+ * `BUTTON_SECONDARY`: su radio completo y su centrado la deformaban en píldora.
+ */
+const LIBRARY_CARD =
+    'flex h-full min-h-20 w-full flex-col items-start gap-1 rounded-lg border-2 border-border bg-surface p-3 text-left transition hover:border-primary hover:bg-bg disabled:cursor-not-allowed disabled:opacity-60';
+
+/**
  * Biblioteca de bloques: un botón por tipo de la lista blanca, con su descripción. El bloque nuevo
  * se añade tras el seleccionado (o al final). Usar en: `LandingEditor`.
  */
@@ -26,12 +33,16 @@ export function BlockLibrary({ kind = 'event', onApplyTemplate, canAdd, onAdd, t
     const headingId = useId();
 
     return (
-        <section aria-labelledby={headingId} className="flex flex-col gap-3">
+        <section aria-labelledby={headingId} className="@container flex flex-col gap-3">
             <h2 id={headingId} className={HEADING_LG}>
                 {t('landing_editor.library.title')}
             </h2>
             <p className="text-sm text-text-muted">
-                {canAdd ? t('landing_editor.library.hint') : t('landing_editor.library.full', { max: String(LANDING_LIMITS.blocks) })}
+                {canAdd
+                    ? t('landing_editor.library.hint')
+                    : t('landing_editor.library.full', {
+                          max: String(LANDING_LIMITS.blocks),
+                      })}
             </p>
             {onApplyTemplate !== undefined && (
                 <div className="flex flex-col gap-1">
@@ -41,17 +52,12 @@ export function BlockLibrary({ kind = 'event', onApplyTemplate, canAdd, onAdd, t
                     <p className="text-sm text-text-muted">{t('landing_editor.library.template_hint')}</p>
                 </div>
             )}
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 @md:grid-cols-2">
                 {blockTypesFor(kind).map((type) => (
                     <li key={type}>
-                        <button
-                            type="button"
-                            disabled={!canAdd}
-                            onClick={() => onAdd(type)}
-                            className={cn(BUTTON_SECONDARY, FOCUS_RING, 'h-full w-full flex-col items-start gap-1 py-2 text-left')}
-                        >
-                            <span>{t(blockLabelKey(type))}</span>
-                            <span className="text-sm font-normal text-text-muted">{t(`landing_editor.library.description.${type}`)}</span>
+                        <button type="button" disabled={!canAdd} onClick={() => onAdd(type)} className={cn(LIBRARY_CARD, FOCUS_RING)}>
+                            <span className="text-base font-semibold text-primary">{t(blockLabelKey(type))}</span>
+                            <span className="text-sm leading-snug text-text-muted">{t(`landing_editor.library.description.${type}`)}</span>
                         </button>
                     </li>
                 ))}

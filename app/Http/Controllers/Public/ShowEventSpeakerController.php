@@ -10,6 +10,7 @@ use App\Models\EventActivity;
 use App\Models\Organization;
 use App\Support\Events\PublicEventData;
 use App\Support\Program\PublicActivityData;
+use App\Support\Program\PublicPageSeo;
 use App\Support\Program\PublicProgramLinks;
 use App\Support\Program\PublicSpeakerData;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ final class ShowEventSpeakerController
                 ->map(static fn (EventActivity $activity): array => PublicActivityData::summary($activity, $event))
                 ->values()
                 ->all(),
+            'seo' => PublicPageSeo::for($request, $event, 'events.speakers.show', [...PublicProgramLinks::parameters($organization, $event), 'speaker' => $found->id]),
             'nav' => PublicProgramLinks::nav($organization, $event, PublicProgramLinks::explicitLanguage($request, $event)),
         ]);
     }
