@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
 import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
+import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
 import { SiteFooterForm, SiteHeaderForm } from '@/components/organisms/landing-editor/SiteChromeForm';
 import { ImageField } from '@/components/molecules/ImageField';
 import { LocaleTabs } from '@/components/molecules/LocaleTabs';
@@ -10,12 +11,11 @@ import { LocalizedField } from '@/components/molecules/LocalizedField';
 import { RichTextField } from '@/components/molecules/RichTextField';
 import { BUTTON_SECONDARY, EDITOR_ITEM_FIELDSET, FORM_CONTROL, HEADING_LG } from '@/lib/classes';
 import { isHttpsUrl } from '@/lib/html-edit';
-import { emptyFaqItem, emptyText, emptyTextColumn, LANDING_LIMITS, newClientId } from '@/lib/landing-blocks';
+import { emptyFaqItem, emptyText, LANDING_LIMITS, newClientId } from '@/lib/landing-blocks';
 import { blockLabelKey, localizedFields, missingLocales } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type {
-    DraftColumn,
     DraftImageRef,
     LandingAlign,
     LandingBlockDraft,
@@ -32,6 +32,14 @@ interface BlockSettingsPanelProps {
     block: LandingBlockDraft | null;
     /** Posición (desde 0) del bloque en la lista, para ubicar los errores del servidor. */
     index: number;
+    /** Ruta del bloque en los errores del servidor cuando no es de nivel superior (`blocks.2.columns.0.blocks.1`); sin ella, `blocks.{index}`. */
+    errorPath?: string;
+    /** Selecciona un bloque de una columna de «Dos columnas». */
+    onSelectBlock?: (blockId: string) => void;
+    /** Abre la biblioteca para agregar un bloque a la columna 0 o 1 del bloque «Dos columnas» seleccionado. */
+    onAddToColumn?: (column: number) => void;
+    /** `false` si la landing llegó a su máximo de bloques. */
+    canAddMore?: boolean;
     locales: string[];
     defaultLocale: string;
     /** Idioma de la pestaña activa. */
@@ -55,6 +63,10 @@ interface BlockSettingsPanelProps {
 export function BlockSettingsPanel({
     block,
     index,
+    errorPath,
+    onSelectBlock = () => undefined,
+    onAddToColumn = () => undefined,
+    canAddMore = true,
     locales,
     defaultLocale,
     activeLocale,
@@ -83,7 +95,7 @@ export function BlockSettingsPanel({
         localizedFields(block).some(({ text, isRequired }) => isRequired && missingLocales(text, [locale]).length > 0),
     );
     const fieldErrors = (path: string, localized: boolean): string[] =>
-        errors[`blocks.${index}.${path}${localized ? `.${activeLocale}` : ''}`] ?? [];
+        errors[`${errorPath ?? `blocks.${index}`}.${path}${localized ? `.${activeLocale}` : ''}`] ?? [];
     const common = { locale: activeLocale, defaultLocale, t };
     const fieldId = (name: string): string => `${panelId}-${name}`;
 
@@ -181,7 +193,17 @@ export function BlockSettingsPanel({
                     />
                 );
             case 'columns':
-                return block.columns.map((column, position) => renderColumn(block, column, position));
+                return (
+                    <ColumnsBlockForm
+                        block={block}
+                        onChange={onChange}
+                        onSelectBlock={onSelectBlock}
+                        onAddToColumn={onAddToColumn}
+                        canAddMore={canAddMore}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
             case 'site_header':
                 return (
                     <SiteHeaderForm
@@ -480,69 +502,6 @@ export function BlockSettingsPanel({
                     </p>
                 )}
             </>
-        );
-    }
-
-    function renderColumn(columns: Extract<LandingBlockDraft, { type: 'columns' }>, column: DraftColumn, position: 0 | 1 | number) {
-        const replace = (next: DraftColumn): void => {
-            const [first, second] = columns.columns;
-            onChange({
-                ...columns,
-                columns: position === 0 ? [next, second] : [first, next],
-            });
-        };
-
-        return (
-            <fieldset key={position} className={EDITOR_ITEM_FIELDSET}>
-                <legend className="px-1 text-sm font-semibold text-text">
-                    {t('landing_editor.field.column', { number: String(position + 1) })}
-                </legend>
-                <ChoiceField
-                    id={fieldId(`kind-${position}`)}
-                    label={t('landing_editor.field.column_content')}
-                    value={column.kind}
-                    options={[
-                        { value: 'text', label: t('landing_editor.field.column_text') },
-                        { value: 'image', label: t('landing_editor.field.column_image') },
-                    ]}
-                    onChange={(kind) =>
-                        replace(kind === 'text' ? emptyTextColumn(locales) : { kind: 'image', image: null, alt: emptyText(locales) })
-                    }
-                />
-                {column.kind === 'text' ? (
-                    <RichTextField
-                        id={fieldId(`html-${position}`)}
-                        label={t('landing_editor.field.text')}
-                        value={column.html}
-                        onChange={(html) => replace({ kind: 'text', html })}
-                        isRequired
-                        errors={fieldErrors(`columns.${position}.html`, true)}
-                        {...common}
-                    />
-                ) : (
-                    <>
-                        <ImageField
-                            label={t('landing_editor.field.image')}
-                            image={column.image}
-                            onChange={(image) => replace({ ...column, image })}
-                            onUpload={onUpload}
-                            t={t}
-                        />
-                        {column.image !== null && (
-                            <LocalizedField
-                                id={fieldId(`alt-${position}`)}
-                                label={t('landing_editor.field.image_alt')}
-                                hint={t('landing_editor.field.image_alt_hint')}
-                                value={column.alt}
-                                onChange={(alt) => replace({ ...column, alt })}
-                                isRequired
-                                errors={fieldErrors(`columns.${position}.alt`, true)}
-                                {...common}
-                            />
-                        )}
-                    </>
-                )}
-            </fieldset>
         );
     }
 }

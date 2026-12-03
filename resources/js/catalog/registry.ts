@@ -108,7 +108,8 @@ export const registry: CatalogEntry[] = [
         path: 'molecules/EventSectionNav',
         level: 'molecule',
         category: 'Navigation',
-        useWhen: 'Enlaces entre las secciones del evento (inicio, programa, ponentes), con aria-current en la actual; omite las secciones sin contenido',
+        useWhen:
+            'Enlaces entre las secciones del evento (inicio, programa, ponentes), con aria-current en la actual; omite las secciones sin contenido',
         avoidFor: 'Navegar entre los días del programa (usar ProgramDayNav) o pestañas con contenido en la misma página',
         preview: 'demo',
     },
@@ -299,6 +300,16 @@ export const registry: CatalogEntry[] = [
         category: 'Landing',
         useWhen:
             'Los ajustes del bloque de categoría de propuesta (elegir la categoría por su id, título, texto, aspecto y qué mostrar) en el panel del editor',
+        avoidFor: 'Usarlo fuera de BlockSettingsPanel',
+        preview: 'none',
+    },
+    {
+        name: 'ColumnsBlockForm',
+        path: 'organisms/landing-editor/ColumnsBlockForm',
+        level: 'organism',
+        category: 'Landing',
+        useWhen:
+            'Los ajustes del contenedor «Columnas» (número de columnas de 1 a 4, anchos, alineación, espacio y la lista de bloques de cada columna) en el panel del editor',
         avoidFor: 'Usarlo fuera de BlockSettingsPanel',
         preview: 'none',
     },

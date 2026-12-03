@@ -81,25 +81,8 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                 })),
             ];
         case 'columns':
-            return block.columns.flatMap((column, index) =>
-                column.kind === 'text'
-                    ? [
-                          {
-                              path: `columns.${index}.html`,
-                              text: column.html,
-                              isRequired: true,
-                          },
-                      ]
-                    : column.image === null
-                      ? []
-                      : [
-                            {
-                                path: `columns.${index}.alt`,
-                                text: column.alt,
-                                isRequired: true,
-                            },
-                        ],
-            );
+            // «Dos columnas» no tiene textos propios: los de sus bloques se editan seleccionando cada bloque.
+            return [];
         case 'call_hero':
             return [
                 { path: 'title', text: block.title, isRequired: false },
@@ -268,12 +251,20 @@ export function resolveDraftBlock(
             };
         case 'spacer':
             return { id: block.id, type: 'spacer', size: block.size };
-        case 'columns':
+        case 'columns': {
+            const resolveColumn = (column: DraftColumn): PublicColumn => ({
+                blocks: column.blocks.map((child) => resolveDraftBlock(child, locale, defaultLocale, preview)),
+            });
+
             return {
                 id: block.id,
                 type: 'columns',
-                columns: [resolveColumn(block.columns[0], text), resolveColumn(block.columns[1], text)],
+                ratio: block.ratio,
+                valign: block.valign,
+                gap: block.gap,
+                columns: block.columns.map(resolveColumn),
             };
+        }
         case 'site_header': {
             const cta = text(block.ctaLabel);
             const chosen = preview.menuCalls ?? [];
@@ -370,14 +361,6 @@ export function resolveDraftBlock(
                 promos: preview.call?.promos ?? [],
             };
     }
-}
-
-function resolveColumn(column: DraftColumn, text: (value: LocalizedText) => string): PublicColumn {
-    if (column.kind === 'text') {
-        return { kind: 'text', html: text(column.html) };
-    }
-
-    return column.image === null ? { kind: 'text', html: '' } : { kind: 'image', url: column.image.url, alt: text(column.alt) };
 }
 
 /** Tipo del bloque como clave de i18n del editor: `landing_editor.block.hero`. */

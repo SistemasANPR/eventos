@@ -20,6 +20,7 @@ use App\Support\Events\PublicEventData;
 use App\Support\Html\RichTextSanitizer;
 use App\Support\Landings\CallBlocksResolver;
 use App\Support\Landings\LandingChrome;
+use App\Support\Landings\LandingColumns;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
@@ -47,7 +48,7 @@ use Illuminate\Support\Arr;
  * - `spacer`: `size`.
  * - `site_header` (plan 033, DA-10): `brand`, `tagline`, `url`, `logoUrl`, `style`, `links: [{label, url}]`, `cta: {label, url}|null`
  *   y `calls: [{label, url}]` (las convocatorias del menú); `site_footer`: `title`, `text`, `links`, `cta` y `copyright`.
- * - `columns`: `columns: [PublicColumn, PublicColumn]`, cada una `{kind: 'text', html}` o `{kind: 'image', url, alt}`.
+ * - `columns` (plan 033, DA-12, «Columnas / Contenedor»): `ratio` (solo con dos columnas), `valign`, `gap` y `columns: [{blocks}, ...]` (de 1 a 4), cada bloque ya resuelto como uno de nivel superior.
  * - `call_*` (plan 033, solo con la convocatoria): los resuelve `CallBlocksResolver`.
  *
  * Las imágenes que ya no existen (borradas) se omiten en la galería y como fondo, sin romper la página.
@@ -63,71 +64,86 @@ final class ResolveLandingBlocks
     public function handle(Event $event, Organization $organization, array $blocks, string $locale, Closure $imageUrl, ?CallForSubmissions $call = null): array
     {
         $resolved = [];
-        $live = null;
-        $callResolver = null;
+        // Lo que se reparte entre bloques (las convocatorias y los ejes se leen una sola vez, y el resolvedor de la convocatoria).
+        $shared = ['calls' => null, 'tracks' => null, 'callResolver' => null];
 
         foreach ($blocks as $block) {
-            $type = LandingBlockType::tryFrom((string) ($block['type'] ?? ''));
+            $one = $this->resolveOne((array) $block, $event, $organization, $locale, $imageUrl, $call, $shared, false);
 
-            if ($type === null) {
-                continue;
+            if ($one !== null) {
+                $resolved[] = $one;
             }
-
-            $base = ['id' => (string) $block['id'], 'type' => $type->value];
-
-            if ($type->isForCall()) {
-                if ($call !== null) {
-                    $callResolver ??= new CallBlocksResolver($event, $organization, $call, $locale, $imageUrl);
-                    $resolved[] = $base + $callResolver->resolve($type, $block);
-                }
-
-                continue;
-            }
-
-            if ($type === LandingBlockType::Category) {
-                $category = $this->categoryBlock($event, $organization, $block, $locale);
-
-                // Una categoría que ya no existe (o que no es de este evento) no se muestra: el bloque se omite sin romper la página.
-                if ($category !== null) {
-                    $resolved[] = $base + $category;
-                }
-
-                continue;
-            }
-
-            $resolved[] = $base + match ($type) {
-                LandingBlockType::Hero => $this->hero($event, $block, $locale, $imageUrl),
-                LandingBlockType::RichText => [
-                    'html' => RichTextSanitizer::clean($this->text($event, $block['html'] ?? null, $locale)),
-                    'width' => (string) ($block['width'] ?? 'narrow'),
-                ],
-                LandingBlockType::EventInfo => $this->eventInfo($event, $organization, $locale),
-                LandingBlockType::Calls => [
-                    'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
-                    'calls' => $live['calls'] ??= $this->calls($event, $organization, $locale),
-                ],
-                LandingBlockType::Tracks => [
-                    'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
-                    'tracks' => $live['tracks'] ??= $this->tracks($event, $locale),
-                ],
-                LandingBlockType::Faq => [
-                    'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
-                    'items' => $this->faqItems($event, $block, $locale),
-                ],
-                LandingBlockType::ImageGallery => [
-                    'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
-                    'images' => $this->gallery($event, $block, $locale, $imageUrl),
-                ],
-                LandingBlockType::Spacer => ['size' => (string) ($block['size'] ?? 'md')],
-                LandingBlockType::SiteHeader => $this->siteHeaderBlock($event, $organization, $block, $locale),
-                LandingBlockType::SiteFooter => $this->siteFooterBlock($event, $organization, $block, $locale),
-                LandingBlockType::Columns => ['columns' => $this->columns($event, $block, $locale, $imageUrl)],
-                // Los `call_*` ya salieron arriba.
-                default => [],
-            };
         }
 
         return $resolved;
+    }
+
+    /**
+     * Un bloque, de nivel superior o dentro de una columna (`$nested`). `null` si no se muestra: tipo desconocido, sección
+     * de convocatoria sin convocatoria, categoría que ya no existe o, dentro de una columna, un tipo que ahí no cabe.
+     *
+     * @param  array<string, mixed>  $block
+     * @param  Closure(string): ?string  $imageUrl
+     * @param  array{calls: ?list<array<string, mixed>>, tracks: ?list<array{name: string, description: ?string}>, callResolver: ?CallBlocksResolver}  $shared
+     * @return array<string, mixed>|null
+     */
+    private function resolveOne(array $block, Event $event, Organization $organization, string $locale, Closure $imageUrl, ?CallForSubmissions $call, array &$shared, bool $nested): ?array
+    {
+        $type = LandingBlockType::tryFrom((string) ($block['type'] ?? ''));
+
+        if ($type === null || ($nested && ! $type->isNestable())) {
+            return null;
+        }
+
+        $base = ['id' => (string) $block['id'], 'type' => $type->value];
+
+        if ($type->isForCall()) {
+            if ($call === null) {
+                return null;
+            }
+
+            $shared['callResolver'] ??= new CallBlocksResolver($event, $organization, $call, $locale, $imageUrl);
+
+            return $base + $shared['callResolver']->resolve($type, $block);
+        }
+
+        if ($type === LandingBlockType::Category) {
+            $category = $this->categoryBlock($event, $organization, $block, $locale);
+
+            // Una categoría que ya no existe (o que no es de este evento) no se muestra: el bloque se omite sin romper la página.
+            return $category === null ? null : $base + $category;
+        }
+
+        return $base + match ($type) {
+            LandingBlockType::Hero => $this->hero($event, $block, $locale, $imageUrl),
+            LandingBlockType::RichText => [
+                'html' => RichTextSanitizer::clean($this->text($event, $block['html'] ?? null, $locale)),
+                'width' => (string) ($block['width'] ?? 'narrow'),
+            ],
+            LandingBlockType::EventInfo => $this->eventInfo($event, $organization, $locale),
+            LandingBlockType::Calls => [
+                'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
+                'calls' => $shared['calls'] ??= $this->calls($event, $organization, $locale),
+            ],
+            LandingBlockType::Tracks => [
+                'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
+                'tracks' => $shared['tracks'] ??= $this->tracks($event, $locale),
+            ],
+            LandingBlockType::Faq => [
+                'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
+                'items' => $this->faqItems($event, $block, $locale),
+            ],
+            LandingBlockType::ImageGallery => [
+                'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
+                'images' => $this->gallery($event, $block, $locale, $imageUrl),
+            ],
+            LandingBlockType::Spacer => ['size' => (string) ($block['size'] ?? 'md')],
+            LandingBlockType::SiteHeader => $this->siteHeaderBlock($event, $organization, $block, $locale),
+            LandingBlockType::SiteFooter => $this->siteFooterBlock($event, $organization, $block, $locale),
+            LandingBlockType::Columns => $this->columnsBlock($event, $organization, $block, $locale, $imageUrl, $call, $shared),
+            // Los `call_*` y la categoría ya salieron arriba.
+            default => [],
+        };
     }
 
     /**
@@ -526,24 +542,42 @@ final class ResolveLandingBlocks
     }
 
     /**
+     * «Dos columnas» (plan 033, DA-12): su aspecto y los bloques de cada columna ya resueltos, cada uno como uno de nivel
+     * superior. Una landing guardada con el contenido simple de antes (texto o imagen) se lee como sus bloques equivalentes.
+     *
      * @param  array<string, mixed>  $block
      * @param  Closure(string): ?string  $imageUrl
-     * @return list<array<string, mixed>>
+     * @param  array{calls: ?list<array<string, mixed>>, tracks: ?list<array{name: string, description: ?string}>, callResolver: ?CallBlocksResolver}  $shared
+     * @return array<string, mixed>
      */
-    private function columns(Event $event, array $block, string $locale, Closure $imageUrl): array
+    private function columnsBlock(Event $event, Organization $organization, array $block, string $locale, Closure $imageUrl, ?CallForSubmissions $call, array &$shared): array
     {
+        $block = LandingColumns::normalize($block);
+        $stored = array_values((array) ($block['columns'] ?? []));
         $columns = [];
 
-        foreach ((array) ($block['columns'] ?? []) as $column) {
-            $url = ($column['kind'] ?? 'text') === 'image' ? $this->imageUrlOf($column['image'] ?? null, $imageUrl) : null;
+        // De 1 a 4 columnas; sin ninguna guardada, las dos de por defecto (vacías).
+        foreach (range(0, ($stored === [] ? LandingColumns::DEFAULT_COLUMNS : min(count($stored), LandingColumns::MAX_COLUMNS)) - 1) as $position) {
+            $column = $stored[$position] ?? null;
+            $children = [];
 
-            // Una imagen que ya no existe deja la columna vacía, sin romper la página.
-            $columns[] = ($column['kind'] ?? 'text') === 'image' && $url !== null
-                ? ['kind' => 'image', 'url' => $url, 'alt' => $this->text($event, $column['alt'] ?? null, $locale)]
-                : ['kind' => 'text', 'html' => RichTextSanitizer::clean($this->text($event, $column['html'] ?? null, $locale))];
+            foreach (is_array($column) && is_array($column['blocks'] ?? null) ? $column['blocks'] : [] as $child) {
+                $one = $this->resolveOne((array) $child, $event, $organization, $locale, $imageUrl, $call, $shared, true);
+
+                if ($one !== null) {
+                    $children[] = $one;
+                }
+            }
+
+            $columns[] = ['blocks' => $children];
         }
 
-        return $columns;
+        return [
+            'ratio' => (string) ($block['ratio'] ?? '50-50'),
+            'valign' => (string) ($block['valign'] ?? 'start'),
+            'gap' => (string) ($block['gap'] ?? 'md'),
+            'columns' => $columns,
+        ];
     }
 
     /** @param  Closure(string): ?string  $imageUrl */

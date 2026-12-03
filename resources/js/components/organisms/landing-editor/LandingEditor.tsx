@@ -8,14 +8,25 @@ import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockS
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
 import {
+    addToColumn,
     canAddBlock,
+    canAddToColumn,
     chromeBounds,
     createBlock,
     duplicateBlock,
+    duplicateInColumn,
+    errorPathOf,
+    idAtPath,
     isChromeBlock,
+    isNestableBlock,
+    locateBlock,
     moveBlock,
+    moveInColumn,
     newClientId,
+    pathOf,
     removeBlock,
+    removeFromColumn,
+    replaceBlock,
     typesAtLimit,
 } from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
@@ -87,12 +98,19 @@ export function LandingEditor({
     const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
     const [announcement, setAnnouncement] = useState('');
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+    /** Hueco de «Dos columnas» al que se agregará el próximo bloque de la biblioteca (plan 033, DA-12). */
+    const [addTarget, setAddTarget] = useState<{ columnsId: string; column: number } | null>(null);
 
     const isDirty = useMemo(() => JSON.stringify(blocks) !== savedSnapshot, [blocks, savedSnapshot]);
     const isBusy = status.kind === 'busy';
     const canAdd = canAddBlock(blocks);
-    const selectedIndex = blocks.findIndex((block) => block.id === selectedId);
-    const selectedBlock = blocks[selectedIndex] ?? null;
+    // El seleccionado puede ser de nivel superior o ir dentro de una columna: `selectedIndex` es la posición de nivel superior
+    // (la del bloque o la de su «Dos columnas») y `selectedPath` la ruta de los errores del servidor.
+    const selectedLocation = locateBlock(blocks, selectedId);
+    const selectedBlock = selectedLocation?.block ?? null;
+    const selectedIndex = pathOf(blocks, selectedId)?.top ?? -1;
+    const selectedErrorPath = errorPathOf(blocks, selectedId) ?? undefined;
+    const addTargetFull = addTarget !== null && !canAddToColumn(blocks, addTarget.columnsId, addTarget.column);
 
     useEffect(() => {
         if (!isDirty) {
@@ -128,9 +146,28 @@ export function LandingEditor({
     const handleSelect = (blockId: string): void => {
         setSelectedId(blockId);
         setSidePanel('settings');
+        setAddTarget(null);
     };
 
     const handleMove = (blockId: string, direction: -1 | 1): void => {
+        const location = locateBlock(blocks, blockId);
+
+        // Dentro de una columna el bloque sube o baja solo dentro de ella.
+        if (location !== null && location.parent !== null) {
+            const target = location.index + direction;
+
+            if (target < 0 || target >= location.siblings) {
+                return;
+            }
+
+            setBlocks(moveInColumn(blocks, blockId, direction));
+            setSelectedId(blockId);
+            focusBlock(blockId);
+            announcePosition('landing_editor.announce.moved', location.block, target, location.siblings);
+
+            return;
+        }
+
         const index = blocks.findIndex((block) => block.id === blockId);
         const block = blocks[index];
         const target = index + direction;
@@ -149,6 +186,29 @@ export function LandingEditor({
     };
 
     const handleDuplicate = (blockId: string): void => {
+        const location = locateBlock(blocks, blockId);
+
+        if (location !== null && location.parent !== null) {
+            if (!canAddToColumn(blocks, location.parent.id, location.column) || typesAtLimit(blocks).includes(location.block.type)) {
+                return;
+            }
+
+            const next = duplicateInColumn(blocks, blockId);
+            // La copia queda justo debajo del original, en su misma columna.
+            const parent = next.find((block) => block.id === location.parent?.id);
+            const copy = parent?.type === 'columns' ? parent.columns[location.column]?.blocks[location.index + 1] : undefined;
+
+            setBlocks(next);
+
+            if (copy !== undefined) {
+                setSelectedId(copy.id);
+                focusBlock(copy.id);
+                announcePosition('landing_editor.announce.duplicated', copy, location.index + 1, location.siblings + 1);
+            }
+
+            return;
+        }
+
         const index = blocks.findIndex((block) => block.id === blockId);
         const source = blocks[index];
 
@@ -169,6 +229,31 @@ export function LandingEditor({
     };
 
     const handleConfirmRemove = (blockId: string): void => {
+        const location = locateBlock(blocks, blockId);
+
+        if (location !== null && location.parent !== null) {
+            const parentId = location.parent.id;
+            const next = removeFromColumn(blocks, blockId);
+            const parent = next.find((block) => block.id === parentId);
+            const siblings = parent?.type === 'columns' ? (parent.columns[location.column]?.blocks ?? []) : [];
+            // Tras quitarlo, el foco va al bloque vecino de su columna o, si no queda ninguno, al propio «Dos columnas».
+            const neighbourId = siblings[Math.min(location.index, siblings.length - 1)]?.id ?? parentId;
+
+            setConfirmation(null);
+            setBlocks(next);
+            setSelectedId(neighbourId);
+            focusBlock(neighbourId);
+            setAnnouncement(
+                t('landing_editor.announce.removed_from_column', {
+                    block: blockName(location.block),
+                    column: String(location.column + 1),
+                    total: String(siblings.length),
+                }),
+            );
+
+            return;
+        }
+
         const index = blocks.findIndex((block) => block.id === blockId);
         const removed = blocks[index];
 
@@ -219,6 +304,32 @@ export function LandingEditor({
             created.submissionTypeId = preview.categories?.find((category) => !category.archived)?.id ?? '';
         }
 
+        // Con un hueco elegido, el bloque entra al final de esa columna (solo lo que cabe en una columna).
+        if (addTarget !== null) {
+            if (addTargetFull || !isNestableBlock(created)) {
+                return;
+            }
+
+            const parent = blocks.find((block) => block.id === addTarget.columnsId);
+            const position = parent?.type === 'columns' ? (parent.columns[addTarget.column]?.blocks.length ?? 0) : 0;
+
+            setBlocks(addToColumn(blocks, addTarget.columnsId, addTarget.column, created));
+            setAddTarget(null);
+            setSelectedId(created.id);
+            setSidePanel('settings');
+            focusBlock(created.id);
+            setAnnouncement(
+                t('landing_editor.announce.added_to_column', {
+                    block: blockName(created),
+                    column: String(addTarget.column + 1),
+                    position: String(position + 1),
+                    total: String(position + 1),
+                }),
+            );
+
+            return;
+        }
+
         // Tras el seleccionado o al final, pero siempre entre el encabezado (arriba) y el pie (abajo), que son fijos.
         const bounds = chromeBounds(blocks);
         const at = Math.min(
@@ -243,6 +354,7 @@ export function LandingEditor({
         const fresh = template.map((block) => ({ ...block, id: newClientId() }));
 
         setConfirmation(null);
+        setAddTarget(null);
         setBlocks(fresh);
         setSelectedId(fresh[0]?.id ?? null);
         setAnnouncement(
@@ -252,14 +364,26 @@ export function LandingEditor({
         );
     };
 
-    const handleChangeBlock = (changed: LandingBlockDraft): void =>
-        setBlocks((current) => current.map((block) => (block.id === changed.id ? changed : block)));
+    const handleChangeBlock = (changed: LandingBlockDraft): void => setBlocks((current) => replaceBlock(current, changed));
+
+    /** «Agregar bloque aquí» de una columna: abre la biblioteca para agregar a ese hueco. */
+    const handleAddToColumn = (columnsId: string, column: number): void => {
+        if (!canAddToColumn(blocks, columnsId, column)) {
+            return;
+        }
+
+        setSelectedId(columnsId);
+        setAddTarget({ columnsId, column });
+        setSidePanel('library');
+    };
 
     /* ---- Persistencia ---- */
 
     /** Adopta lo que devuelve el servidor (ids definitivos y versión) conservando la selección por posición. */
     const adoptServerState = (serverBlocks: LandingBlockDraft[], serverVersion: number): void => {
-        setSelectedId(serverBlocks[selectedIndex]?.id ?? null);
+        // La selección sigue al LUGAR del bloque (también dentro de una columna): los ids los fija el servidor.
+        setSelectedId(idAtPath(serverBlocks, pathOf(blocks, selectedId)));
+        setAddTarget(null);
         setBlocks(serverBlocks);
         setVersion(serverVersion);
         setSavedSnapshot(JSON.stringify(serverBlocks));
@@ -481,6 +605,7 @@ export function LandingEditor({
                                 onMove={handleMove}
                                 onDuplicate={handleDuplicate}
                                 onRemove={(blockId) => setConfirmation({ kind: 'remove', blockId })}
+                                onAddToColumn={handleAddToColumn}
                                 t={t}
                             />
                         )}
@@ -507,9 +632,11 @@ export function LandingEditor({
                     {sidePanel === 'library' ? (
                         <BlockLibrary
                             kind={kind}
-                            canAdd={canAdd}
+                            canAdd={canAdd && !addTargetFull}
                             disabledTypes={typesAtLimit(blocks)}
                             onAdd={handleAdd}
+                            target={addTarget === null ? null : { column: addTarget.column + 1 }}
+                            onCancelTarget={() => setAddTarget(null)}
                             onApplyTemplate={template === null ? undefined : () => setConfirmation({ kind: 'template' })}
                             t={t}
                         />
@@ -517,6 +644,10 @@ export function LandingEditor({
                         <BlockSettingsPanel
                             block={selectedBlock}
                             index={selectedIndex}
+                            errorPath={selectedErrorPath}
+                            onSelectBlock={handleSelect}
+                            onAddToColumn={(column) => selectedBlock !== null && handleAddToColumn(selectedBlock.id, column)}
+                            canAddMore={canAdd}
                             locales={locales}
                             defaultLocale={defaultLocale}
                             activeLocale={locale}

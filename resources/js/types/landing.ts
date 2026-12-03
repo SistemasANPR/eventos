@@ -167,11 +167,24 @@ export interface PublicSpacerBlock extends PublicBlockBase {
     size: LandingSpacerSize;
 }
 
-export type PublicColumn = { kind: 'text'; html: string } | { kind: 'image'; url: string; alt: string };
+/** Relación de anchos de las dos columnas, de la primera a la segunda. */
+export type LandingColumnRatio = '50-50' | '33-67' | '67-33';
+export type LandingGap = 'sm' | 'md' | 'lg';
 
+/** Una columna: sus bloques ya resueltos, cada uno como uno de nivel superior. Puede estar vacía. */
+export interface PublicColumn {
+    blocks: PublicLandingBlock[];
+}
+
+/** «Columnas / Contenedor» (plan 033, DA-12): de 1 a 4 columnas, cada una un hueco con los bloques que se le agregaron. */
 export interface PublicColumnsBlock extends PublicBlockBase {
     type: 'columns';
-    columns: [PublicColumn, PublicColumn];
+    ratio: LandingColumnRatio;
+    /** Alineación vertical de las columnas. */
+    valign: LandingAlign;
+    gap: LandingGap;
+    /** De 1 a 4 columnas; en móvil se apilan. */
+    columns: PublicColumn[];
 }
 
 /* Secciones de la landing de una convocatoria (plan 033): ya resueltas; las fechas, el estado y el botón al formulario salen de la propia convocatoria. */
@@ -441,11 +454,23 @@ export interface DraftSiteFooterBlock extends DraftBlockBase {
     copyright: LocalizedText;
 }
 
-export type DraftColumn = { kind: 'text'; html: LocalizedText } | { kind: 'image'; image: DraftImageRef | null; alt: LocalizedText };
+/**
+ * Una columna del bloque «Dos columnas»: un hueco con los bloques que se le agregaron. `id` es una clave de cliente (el
+ * servidor no la guarda).
+ */
+export interface DraftColumn {
+    id: string;
+    blocks: NestableBlockDraft[];
+}
 
+/** «Columnas / Contenedor» (plan 033, DA-12): columnas vacías donde se agregan bloques; profundidad máxima 1. `ratio` solo cuenta con dos columnas. */
 export interface DraftColumnsBlock extends DraftBlockBase {
     type: 'columns';
-    columns: [DraftColumn, DraftColumn];
+    ratio: LandingColumnRatio;
+    valign: LandingAlign;
+    gap: LandingGap;
+    /** De 1 a 4 columnas (dos por defecto). */
+    columns: DraftColumn[];
 }
 
 /* Secciones de la landing de una convocatoria (plan 033): borrador con textos por idioma. */
@@ -527,6 +552,15 @@ export type LandingBlockDraft =
     | DraftColumnsBlock
     | DraftSiteHeaderBlock
     | DraftSiteFooterBlock;
+
+/**
+ * Lo que cabe dentro de una columna: cualquier bloque menos la portada (`hero`, `call_hero`), el encabezado, el pie y otro
+ * `columns`. Coincide con `LandingBlockType::isNestable()` (y con `NESTABLE_BLOCK_TYPES`).
+ */
+export type NestableBlockDraft = Exclude<
+    LandingBlockDraft,
+    DraftHeroBlock | DraftCallHeroBlock | DraftColumnsBlock | DraftSiteHeaderBlock | DraftSiteFooterBlock
+>;
 
 /* ------------------------------------------------------------------ */
 /* Editor: props y API que monta el panel                              */

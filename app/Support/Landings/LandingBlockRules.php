@@ -32,6 +32,8 @@ use Illuminate\Support\Str;
  *   existencia de la imagen la comprueba la Action.
  * - `ignored`: lo que el cliente usa solo como clave de lista; se acepta y no se guarda.
  * - `list`: lista acotada de objetos.
+ * - `nested`: las columnas de un bloque `columns` (cada una con su lista `blocks` de bloques normales); aquí solo se acepta la
+ *   clave y `LandingBlocks` valida cada bloque anidado como uno de nivel superior.
  *
  * Esta clase es pura: no toca la base ni el disco.
  */
@@ -200,12 +202,13 @@ final class LandingBlockRules
                 'buttonLabel' => ['kind' => 'text', 'max' => 60],
             ],
             LandingBlockType::Columns => [
-                'columns' => ['kind' => 'list', 'exactly' => 2, 'fields' => [
-                    'kind' => ['kind' => 'enum', 'values' => ['text', 'image'], 'default' => 'text'],
-                    'html' => ['kind' => 'rich', 'max' => self::MAX_RICH_CHARACTERS],
-                    'image' => ['kind' => 'image'],
-                    'alt' => ['kind' => 'text', 'max' => 160, 'requiredWhen' => 'image'],
-                ]],
+                // Contenedor de 1 a 4 columnas, cada una un hueco donde se agregan bloques (plan 033, DA-12): relación de anchos (solo con
+                // dos columnas), alineación vertical y espacio entre ellas.
+                'ratio' => ['kind' => 'enum', 'values' => LandingColumns::RATIOS, 'default' => '50-50'],
+                'valign' => ['kind' => 'enum', 'values' => LandingColumns::ALIGNS, 'default' => 'start'],
+                'gap' => ['kind' => 'enum', 'values' => LandingColumns::GAPS, 'default' => 'md'],
+                // Las columnas (1 a 4), cada una con su lista de bloques: las valida `LandingBlocks` (necesita el evento y el tipo de landing).
+                'columns' => ['kind' => 'nested'],
             ],
         };
     }
@@ -273,6 +276,7 @@ final class LandingBlockRules
                 'url', 'link', 'slug', 'uuid' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
+                'nested' => self::presentColumns($value, $locales, $imageUrl, $keyPrefix),
                 default => self::presentList($field, $value, $locales, $imageUrl, "{$keyPrefix}-{$name}"),
             };
         }
@@ -312,6 +316,40 @@ final class LandingBlockRules
     }
 
     /**
+     * Las columnas de un bloque `columns` para el editor (`DraftColumn[]`, de 1 a 4): cada una con una clave de cliente y sus
+     * bloques, cada bloque presentado como uno de nivel superior. Sin columnas guardadas salen las dos de por defecto.
+     *
+     * @param  list<string>  $locales
+     * @param  Closure(string): ?string  $imageUrl
+     * @return list<array{id: string, blocks: list<array<string, mixed>>}>
+     */
+    private static function presentColumns(mixed $value, array $locales, Closure $imageUrl, string $keyPrefix): array
+    {
+        $columns = is_array($value) ? array_values($value) : [];
+        $count = $columns === [] ? LandingColumns::DEFAULT_COLUMNS : min(count($columns), LandingColumns::MAX_COLUMNS);
+        $out = [];
+
+        foreach (range(0, $count - 1) as $position) {
+            $blocks = [];
+            $column = $columns[$position] ?? null;
+
+            foreach (is_array($column) && is_array($column['blocks'] ?? null) ? $column['blocks'] : [] as $child) {
+                $child = (array) $child;
+                $type = LandingBlockType::tryFrom((string) ($child['type'] ?? ''));
+
+                if ($type !== null && $type->isNestable()) {
+                    $id = (string) ($child['id'] ?? "{$keyPrefix}-{$position}-".count($blocks));
+                    $blocks[] = ['id' => $id, 'type' => $type->value, ...self::present($type, $child, $locales, $imageUrl, $id)];
+                }
+            }
+
+            $out[] = ['id' => "{$keyPrefix}-column-{$position}", 'blocks' => $blocks];
+        }
+
+        return $out;
+    }
+
+    /**
      * @param  array<string, mixed>  $field
      * @param  list<string>  $locales
      * @param  Closure(string): ?string  $imageUrl
@@ -324,16 +362,7 @@ final class LandingBlockRules
         $items = [];
 
         foreach (is_array($value) ? array_values($value) : [] as $index => $item) {
-            $presented = self::presentFields($fields, (array) $item, $locales, $imageUrl, "{$keyPrefix}-{$index}");
-
-            // Una columna de texto o de imagen solo lleva sus propios campos (`DraftColumn`).
-            if (isset($fields['kind'], $fields['html'])) {
-                $presented = ($presented['kind'] ?? 'text') === 'image'
-                    ? ['kind' => 'image', 'image' => $presented['image'], 'alt' => $presented['alt']]
-                    : ['kind' => 'text', 'html' => $presented['html']];
-            }
-
-            $items[] = $presented;
+            $items[] = self::presentFields($fields, (array) $item, $locales, $imageUrl, "{$keyPrefix}-{$index}");
         }
 
         return $items;
@@ -375,6 +404,8 @@ final class LandingBlockRules
                 'slug' => self::slug($value, $required, $fieldPath, $errors),
                 'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
+                // Las columnas las completa `LandingBlocks` (necesita el evento y el tipo de landing).
+                'nested' => null,
                 default => self::items($value, $field, $fieldPath, $locales, $baseLocale, $errors),
             };
         }
@@ -604,12 +635,6 @@ final class LandingBlockRules
             return [];
         }
 
-        if (isset($field['exactly']) && count($value) !== $field['exactly']) {
-            $errors[$path] = self::message('landings.errors.invalid');
-
-            return [];
-        }
-
         $max = isset($field['max']) ? (int) $field['max'] : count($value);
 
         if (count($value) > $max) {
@@ -631,39 +656,10 @@ final class LandingBlockRules
                 continue;
             }
 
-            $clean = self::walk($fields, $item, $itemPath, $locales, $baseLocale, $errors);
-
-            // Una columna de texto necesita texto y una de imagen, imagen; de la otra clase no se guarda nada.
-            if (isset($fields['kind'], $fields['html'])) {
-                $clean = self::column($clean, $itemPath, $errors);
-            }
-
-            $items[] = $clean;
+            $items[] = self::walk($fields, $item, $itemPath, $locales, $baseLocale, $errors);
         }
 
         return $items;
-    }
-
-    /**
-     * @param  array<string, mixed>  $column
-     * @param  array<string, string>  $errors
-     * @return array<string, mixed>
-     */
-    private static function column(array $column, string $path, array &$errors): array
-    {
-        if ($column['kind'] === 'image') {
-            if ($column['image'] === null && ! isset($errors[self::join($path, 'image')])) {
-                $errors[self::join($path, 'image')] = self::message('landings.errors.required');
-            }
-
-            return ['kind' => 'image', 'image' => $column['image'], 'alt' => $column['alt']];
-        }
-
-        if ($column['html'] === null && ! isset($errors[self::join($path, 'html')])) {
-            $errors[self::join($path, 'html')] = self::message('landings.errors.required');
-        }
-
-        return ['kind' => 'text', 'html' => $column['html']];
     }
 
     /**
@@ -680,6 +676,14 @@ final class LandingBlockRules
 
             if ($field['kind'] === 'image' && is_array($value) && is_string($value['id'] ?? null)) {
                 $found[] = $value['id'];
+            } elseif ($field['kind'] === 'nested' && is_array($value)) {
+                foreach (LandingColumns::childrenOf(['type' => LandingBlockType::Columns->value, 'columns' => $value]) as $child) {
+                    $childType = LandingBlockType::tryFrom((string) ($child['type'] ?? ''));
+
+                    if ($childType !== null) {
+                        $found = [...$found, ...self::collectImages(self::schema($childType), $child)];
+                    }
+                }
             } elseif ($field['kind'] === 'list' && is_array($value)) {
                 /** @var array<string, array<string, mixed>> $fields */
                 $fields = $field['fields'];

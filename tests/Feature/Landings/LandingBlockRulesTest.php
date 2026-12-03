@@ -82,22 +82,29 @@ it('CA-022-9: the editor draft is accepted as it comes: empty languages, client 
     $blocks = LandingBlocks::validate($event, [
         [...heroBlock(['subtitle' => ['es' => '', 'en' => ''], 'image' => ['id' => $image, 'url' => '/admin/x'], 'buttonUrl' => '', 'buttonLabel' => ['es' => '', 'en' => '']]), 'id' => 'new-1'],
         ['type' => 'faq', 'items' => [['key' => 'k1', 'question' => ['es' => 'P', 'en' => ''], 'answer' => ['es' => '<p>R</p>', 'en' => '']]]],
-        ['type' => 'columns', 'columns' => [['kind' => 'text', 'html' => ['es' => '<p>A</p>']], ['kind' => 'image', 'image' => ['id' => $image], 'alt' => ['es' => 'Foto']]]],
+        ['type' => 'columns', 'columns' => [
+            ['id' => 'client-col-1', 'blocks' => [['id' => 'new-2', 'type' => 'rich_text', 'html' => ['es' => '<p>A</p>']]]],
+            ['id' => 'client-col-2', 'blocks' => [['id' => 'new-3', 'type' => 'image_gallery', 'images' => [['key' => 'k', 'image' => ['id' => $image, 'url' => '/x'], 'alt' => ['es' => 'Foto']]]]]],
+        ]],
     ]);
 
     expect($blocks[0]['image'])->toBe(['id' => $image])
         ->and($blocks[0]['subtitle'])->toBeNull()
         ->and($blocks[0]['buttonUrl'])->toBeNull()
         ->and($blocks[1]['items'][0])->toBe(['question' => ['es' => 'P'], 'answer' => ['es' => '<p>R</p>']])
-        ->and($blocks[2]['columns'][1])->toBe(['kind' => 'image', 'image' => ['id' => $image], 'alt' => ['es' => 'Foto']]);
+        ->and($blocks[2]['columns'][0]['blocks'][0]['type'])->toBe('rich_text')
+        ->and($blocks[2]['columns'][1]['blocks'][0]['images'])->toBe([['image' => ['id' => $image], 'alt' => ['es' => 'Foto']]]);
 });
 
-it('CA-022-9: a columns block needs exactly two columns, each with what its kind needs', function (): void {
+it('CA-022-9: a columns block takes 1 to 4 columns, each one a list of blocks (plan 033, DA-12)', function (): void {
     $event = landingEvent();
 
-    expect(landingErrors($event, [['type' => 'columns', 'columns' => [['kind' => 'text', 'html' => ['es' => 'A']]]]]))->toHaveKey('blocks.0.columns')
-        ->and(landingErrors($event, [['type' => 'columns', 'columns' => [['kind' => 'text'], ['kind' => 'image']]]]))
-        ->toHaveKeys(['blocks.0.columns.0.html', 'blocks.0.columns.1.image']);
+    expect(landingErrors($event, [['type' => 'columns', 'columns' => []]]))->toHaveKey('blocks.0.columns')
+        ->and(landingErrors($event, [['type' => 'columns', 'columns' => array_fill(0, 5, ['blocks' => []])]]))->toHaveKey('blocks.0.columns')
+        ->and(landingErrors($event, [['type' => 'columns', 'columns' => [['blocks' => []]]]]))->toBe([])
+        ->and(landingErrors($event, [['type' => 'columns', 'columns' => [['blocks' => []], ['blocks' => []]]]]))->toBe([])
+        ->and(landingErrors($event, [['type' => 'columns', 'columns' => [['blocks' => [['type' => 'rich_text']]], ['blocks' => []]]]]))
+        ->toHaveKey('blocks.0.columns.0.blocks.0.html.es');
 });
 
 it('CA-022-10: more than 30 blocks are rejected naming the limit', function (): void {
@@ -169,13 +176,17 @@ it('CA-022-13: an image without alternative text in the base language is rejecte
     $image = ['id' => (string) Str::uuid()];
 
     $gallery = fn (array $alt): array => ['type' => 'image_gallery', 'images' => [['image' => $image, 'alt' => $alt]]];
-    $columns = fn (array $alt): array => ['type' => 'columns', 'columns' => [['kind' => 'image', 'image' => $image, 'alt' => $alt], ['kind' => 'text', 'html' => ['es' => 'Texto']]]];
+    // Una imagen dentro de una columna (también con la forma anterior de columna) pide el mismo texto alternativo.
+    $columns = fn (array $alt): array => ['type' => 'columns', 'columns' => [['blocks' => [$gallery($alt)]], ['blocks' => []]]];
+    $legacy = fn (array $alt): array => ['type' => 'columns', 'columns' => [['kind' => 'image', 'image' => $image, 'alt' => $alt], ['kind' => 'text', 'html' => ['es' => 'Texto']]]];
 
     expect(landingErrors($event, [$gallery([])]))->toHaveKey('blocks.0.images.0.alt.es')
         ->and(landingErrors($event, [$gallery(['en' => 'Photo'])]))->toHaveKey('blocks.0.images.0.alt.es')
-        ->and(landingErrors($event, [$columns([])]))->toHaveKey('blocks.0.columns.0.alt.es')
+        ->and(landingErrors($event, [$columns([])]))->toHaveKey('blocks.0.columns.0.blocks.0.images.0.alt.es')
+        ->and(landingErrors($event, [$legacy([])]))->toHaveKey('blocks.0.columns.0.blocks.0.images.0.alt.es')
         ->and(landingErrors($event, [$gallery(['es' => 'Foto'])]))->toBe([])
-        ->and(landingErrors($event, [$columns(['es' => 'Foto'])]))->toBe([]);
+        ->and(landingErrors($event, [$columns(['es' => 'Foto'])]))->toBe([])
+        ->and(landingErrors($event, [$legacy(['es' => 'Foto'])]))->toBe([]);
 });
 
 it('CA-022-14: a block id sent by the client is ignored; one already in the draft keeps its identity', function (): void {

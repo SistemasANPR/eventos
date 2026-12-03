@@ -38,46 +38,24 @@ final class LandingBlocks
             throw ValidationException::withMessages(['blocks' => __('landings.errors.too_many_blocks', ['max' => LandingBlockRules::MAX_BLOCKS])]);
         }
 
-        $locales = $event->offeredLocales();
         $errors = [];
         $clean = [];
         $used = [];
-        /** @var array<int, string> $categories posición del bloque => id de la categoría que pide */
+        /** @var array<string, string> $categories ruta del bloque => id de la categoría que pide */
         $categories = [];
 
         foreach ($blocks as $index => $block) {
-            $path = "blocks.{$index}";
+            $cleaned = self::cleanBlock($event, $block, "blocks.{$index}", $currentIds, $used, $errors, $categories, $forCall, false);
 
-            if (! is_array($block) || array_is_list($block)) {
-                $errors[$path] = __('landings.errors.invalid');
-
-                continue;
+            if ($cleaned !== null) {
+                $clean[] = $cleaned;
             }
-
-            $type = is_string($block['type'] ?? null) ? LandingBlockType::tryFrom($block['type']) : null;
-
-            if ($type === null || (! $forCall && $type->isForCall()) || ($forCall && $type->isChrome())) {
-                $errors["{$path}.type"] = __('landings.errors.block_type');
-
-                continue;
-            }
-
-            $checked = LandingBlockRules::check($type, array_diff_key($block, ['id' => 1, 'type' => 1]), $locales, $event->default_locale);
-
-            foreach ($checked['errors'] as $field => $message) {
-                $errors["{$path}.{$field}"] = $message;
-            }
-
-            if ($type === LandingBlockType::Category && is_string($checked['content']['submissionTypeId'] ?? null) && ! isset($checked['errors']['submissionTypeId'])) {
-                $categories[$index] = $checked['content']['submissionTypeId'];
-            }
-
-            $clean[] = ['id' => self::resolveId($block['id'] ?? null, $currentIds, $used), 'type' => $type->value, ...$checked['content']];
         }
 
-        // Cada bloque de categoría apunta a una categoría de propuesta de ESTE evento (nunca de otro evento ni de otra organización).
-        foreach (self::missingCategories($event, $categories) as $index) {
-            $errors["blocks.{$index}.submissionTypeId"] = __('landings.errors.category_not_found');
+        // Cada bloque de categoría (también el que va dentro de una columna) apunta a una categoría de propuesta de ESTE evento
+        // (nunca de otro evento ni de otra organización).
+        foreach (self::missingCategories($event, $categories) as $path) {
+            $errors["{$path}.submissionTypeId"] = __('landings.errors.category_not_found');
         }
 
         if ($errors === []) {
@@ -89,6 +67,133 @@ final class LandingBlocks
         }
 
         return LandingChrome::pin($clean);
+    }
+
+    /**
+     * Identificadores de todos los bloques de la lista, también los que van dentro de las columnas: un bloque conserva su
+     * identidad entre guardados aunque esté dentro de una columna.
+     *
+     * @param  array<array-key, mixed>  $blocks
+     * @return list<string>
+     */
+    public static function ids(array $blocks): array
+    {
+        $ids = [];
+
+        foreach (LandingColumns::flatten($blocks) as $block) {
+            if (is_string($block['id'] ?? null)) {
+                $ids[] = $block['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Valida y normaliza un bloque, de nivel superior o dentro de una columna (`$nested`); un `columns` valida además cada
+     * uno de los bloques de sus dos columnas con estas mismas reglas. `null` si lo que llega no es un bloque ni de un tipo válido
+     * (el error ya quedó en `$errors`).
+     *
+     * @param  list<string>  $currentIds
+     * @param  array<string, true>  $used
+     * @param  array<string, string>  $errors
+     * @param  array<string, string>  $categories
+     * @return array<string, mixed>|null
+     */
+    private static function cleanBlock(Event $event, mixed $block, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall, bool $nested): ?array
+    {
+        if (! is_array($block) || array_is_list($block)) {
+            $errors[$path] = self::message('landings.errors.invalid');
+
+            return null;
+        }
+
+        $type = is_string($block['type'] ?? null) ? LandingBlockType::tryFrom($block['type']) : null;
+
+        if ($type === null || (! $forCall && $type->isForCall()) || ($forCall && $type->isChrome()) || ($nested && ! LandingColumns::accepts($type, $forCall))) {
+            $errors["{$path}.type"] = self::message('landings.errors.block_type');
+
+            return null;
+        }
+
+        // Las columnas que llegan en la forma anterior (texto o imagen) se convierten en bloques antes de validar.
+        $block = LandingColumns::normalize($block);
+
+        $checked = LandingBlockRules::check($type, array_diff_key($block, ['id' => 1, 'type' => 1]), $event->offeredLocales(), $event->default_locale);
+
+        foreach ($checked['errors'] as $field => $message) {
+            $errors["{$path}.{$field}"] = $message;
+        }
+
+        $content = $checked['content'];
+
+        if ($type === LandingBlockType::Category && is_string($content['submissionTypeId'] ?? null) && ! isset($checked['errors']['submissionTypeId'])) {
+            $categories[$path] = $content['submissionTypeId'];
+        }
+
+        if ($type === LandingBlockType::Columns) {
+            $content['columns'] = self::cleanColumns($event, $block['columns'] ?? null, "{$path}.columns", $currentIds, $used, $errors, $categories, $forCall);
+        }
+
+        return ['id' => self::resolveId($block['id'] ?? null, $currentIds, $used), 'type' => $type->value, ...$content];
+    }
+
+    /**
+     * Las columnas (1 a 4) de un bloque `columns`, cada una `{blocks: [...]}` con hasta `MAX_BLOCKS_PER_COLUMN` bloques validados.
+     *
+     * @param  list<string>  $currentIds
+     * @param  array<string, true>  $used
+     * @param  array<string, string>  $errors
+     * @param  array<string, string>  $categories
+     * @return list<array{blocks: list<array<string, mixed>>}>
+     */
+    private static function cleanColumns(Event $event, mixed $columns, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall): array
+    {
+        if (! is_array($columns) || ! array_is_list($columns) || count($columns) < LandingColumns::MIN_COLUMNS || count($columns) > LandingColumns::MAX_COLUMNS) {
+            $errors[$path] = self::message('landings.errors.invalid');
+
+            return [['blocks' => []], ['blocks' => []]];
+        }
+
+        $out = [];
+
+        foreach ($columns as $position => $column) {
+            $columnPath = "{$path}.{$position}";
+            $blocks = [];
+
+            if (! is_array($column) || array_is_list($column)) {
+                $errors[$columnPath] = self::message('landings.errors.invalid');
+                $out[] = ['blocks' => []];
+
+                continue;
+            }
+
+            foreach (array_keys($column) as $key) {
+                if (! in_array($key, ['id', 'blocks'], true)) {
+                    $errors["{$columnPath}.{$key}"] = self::message('landings.errors.unknown_field');
+                }
+            }
+
+            $inner = $column['blocks'] ?? [];
+
+            if (! is_array($inner) || ! array_is_list($inner)) {
+                $errors["{$columnPath}.blocks"] = self::message('landings.errors.invalid');
+            } elseif (count($inner) > LandingColumns::MAX_BLOCKS_PER_COLUMN) {
+                $errors["{$columnPath}.blocks"] = self::message('landings.errors.too_many', ['max' => LandingColumns::MAX_BLOCKS_PER_COLUMN]);
+            } else {
+                foreach ($inner as $index => $child) {
+                    $cleaned = self::cleanBlock($event, $child, "{$columnPath}.blocks.{$index}", $currentIds, $used, $errors, $categories, $forCall, true);
+
+                    if ($cleaned !== null) {
+                        $blocks[] = $cleaned;
+                    }
+                }
+            }
+
+            $out[] = ['blocks' => $blocks];
+        }
+
+        return $out;
     }
 
     /**
@@ -104,8 +209,7 @@ final class LandingBlocks
     {
         $out = [];
 
-        foreach ($blocks as $block) {
-            $block = (array) $block;
+        foreach (LandingColumns::normalizeAll($blocks) as $block) {
             $type = LandingBlockType::tryFrom((string) ($block['type'] ?? ''));
 
             if ($type !== null) {
@@ -139,8 +243,7 @@ final class LandingBlocks
     {
         $ids = [];
 
-        foreach ($blocks as $block) {
-            $block = (array) $block;
+        foreach (LandingColumns::normalizeAll($blocks) as $block) {
             $type = LandingBlockType::tryFrom((string) ($block['type'] ?? ''));
 
             if ($type !== null) {
@@ -171,10 +274,10 @@ final class LandingBlocks
     }
 
     /**
-     * Posiciones de los bloques cuya categoría no existe en el evento.
+     * Rutas de los bloques cuya categoría no existe en el evento.
      *
-     * @param  array<int, string>  $categories  posición del bloque => id de la categoría
-     * @return list<int>
+     * @param  array<string, string>  $categories  ruta del bloque => id de la categoría
+     * @return list<string>
      */
     private static function missingCategories(Event $event, array $categories): array
     {
@@ -199,7 +302,14 @@ final class LandingBlocks
      */
     private static function limits(array $clean): array
     {
-        $count = static fn (LandingBlockType $type): int => count(array_filter($clean, static fn (array $block): bool => $block['type'] === $type->value));
+        // Los bloques que van dentro de una columna cuentan contra el mismo máximo de la landing.
+        $all = LandingColumns::flatten($clean);
+
+        if (count($all) > LandingBlockRules::MAX_BLOCKS) {
+            return ['blocks' => __('landings.errors.too_many_blocks', ['max' => LandingBlockRules::MAX_BLOCKS])];
+        }
+
+        $count = static fn (LandingBlockType $type): int => count(array_filter($all, static fn (array $block): bool => $block['type'] === $type->value));
 
         if ($count(LandingBlockType::Category) > LandingBlockRules::MAX_CATEGORY_BLOCKS) {
             return ['blocks' => __('landings.errors.too_many_categories', ['max' => LandingBlockRules::MAX_CATEGORY_BLOCKS])];
@@ -218,6 +328,18 @@ final class LandingBlocks
         }
 
         return [];
+    }
+
+    /**
+     * Mensaje traducido. `__()` puede devolver un arreglo si la clave apunta a un grupo; aquí siempre es una cadena.
+     *
+     * @param  array<string, int|string>  $replace
+     */
+    private static function message(string $key, array $replace = []): string
+    {
+        $message = __($key, $replace);
+
+        return is_string($message) ? $message : $key;
     }
 
     /**

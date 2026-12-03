@@ -228,12 +228,20 @@ export function LandingColumnsBlockDemo() {
             build={(t) => ({
                 id: 'd9',
                 type: 'columns',
+                ratio: '50-50',
+                valign: 'start',
+                gap: 'md',
                 columns: [
-                    { kind: 'text', html: t('catalog.demo_data.rich_text') },
+                    { blocks: [{ id: 'd9-a', type: 'rich_text', html: t('catalog.demo_data.rich_text'), width: 'wide' }] },
                     {
-                        kind: 'image',
-                        url: PLACEHOLDER_IMAGE,
-                        alt: t('catalog.demo_data.image_alt'),
+                        blocks: [
+                            {
+                                id: 'd9-b',
+                                type: 'image_gallery',
+                                title: null,
+                                images: [{ url: PLACEHOLDER_IMAGE, alt: t('catalog.demo_data.image_alt') }],
+                            },
+                        ],
                     },
                 ],
             })}

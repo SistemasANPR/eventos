@@ -95,6 +95,15 @@ function renderCallBlock(block: PublicLandingBlock, context: CallRenderContext):
     }
 }
 
+/**
+ * Un bloque que va dentro de una columna de «Dos columnas»: el mismo dibujo que uno de nivel superior, sin el envoltorio centrado
+ * de la landing de una convocatoria (la columna ya está dentro de uno) y sin el h1 de la página.
+ * Usar en: el renderizador de «Dos columnas» y el lienzo del editor.
+ */
+export function renderNestedBlock(block: PublicLandingBlock, locale: string, t: Translate, call?: CallRenderContext): ReactNode {
+    return (call === undefined ? undefined : renderCallBlock(block, call)) ?? renderEventBlock(block, false, locale, t, call);
+}
+
 function renderBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: string, t: Translate, call?: CallRenderContext): ReactNode {
     if (call !== undefined) {
         const section = renderCallBlock(block, call);
@@ -106,10 +115,16 @@ function renderBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: 
 
     return call === undefined
         ? renderEventBlock(block, isMainHeading, locale, t)
-        : inCall(renderEventBlock(block, isMainHeading, locale, t));
+        : inCall(renderEventBlock(block, isMainHeading, locale, t, call));
 }
 
-function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: string, t: Translate): ReactNode {
+function renderEventBlock(
+    block: PublicLandingBlock,
+    isMainHeading: boolean,
+    locale: string,
+    t: Translate,
+    call?: CallRenderContext,
+): ReactNode {
     switch (block.type) {
         case 'site_header':
             return <LandingSiteHeader block={block} t={t} />;
@@ -134,7 +149,7 @@ function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, loc
         case 'spacer':
             return <LandingSpacerBlock block={block} />;
         case 'columns':
-            return <LandingColumnsBlock block={block} />;
+            return <LandingColumnsBlock block={block} renderChild={(child) => renderNestedBlock(child, locale, t, call)} />;
         default:
             // Las secciones `call_*` solo se dibujan con la convocatoria (`renderCallBlock`); sin ella no hay nada que mostrar.
             return null;

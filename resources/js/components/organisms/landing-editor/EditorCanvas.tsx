@@ -3,14 +3,15 @@ import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from '
 import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFrame';
 import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
 import { Footer, TopBar } from '@/components/organisms/call-landing/LandingParts';
-import { LandingRenderer } from '@/components/organisms/LandingRenderer';
+import { LandingRenderer, renderNestedBlock } from '@/components/organisms/LandingRenderer';
+import { columnsGridClass, COLUMN_STACK_CLASS } from '@/components/organisms/landing/LandingColumnsBlock';
 import { buildLandingContent } from '@/lib/call-landing-content';
 import { BUTTON_SECONDARY, FOCUS_RING } from '@/lib/classes';
-import { isChromeBlock } from '@/lib/landing-blocks';
+import { canAddToColumn, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
-import type { LandingBlockDraft, LandingPreviewData, PublicLandingBlock } from '@/types/landing';
+import type { DraftColumnsBlock, LandingBlockDraft, LandingPreviewData, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
 
 /** Pide llevar el foco a un bloque; `nonce` distingue dos peticiones seguidas al mismo bloque. */
 export interface FocusRequest {
@@ -32,6 +33,8 @@ interface EditorCanvasProps {
     onMove: (blockId: string, direction: -1 | 1) => void;
     onDuplicate: (blockId: string) => void;
     onRemove: (blockId: string) => void;
+    /** «Agregar bloque aquí» de una columna de «Dos columnas»: abre la biblioteca para agregar a ese hueco. */
+    onAddToColumn: (columnsId: string, column: number) => void;
     t: Translate;
 }
 
@@ -57,6 +60,7 @@ export function EditorCanvas({
     onMove,
     onDuplicate,
     onRemove,
+    onAddToColumn,
     t,
 }: EditorCanvasProps) {
     const elements = useRef(new Map<string, HTMLElement>());
@@ -146,11 +150,183 @@ export function EditorCanvas({
         }
     };
 
+    const register = (blockId: string) => (element: HTMLElement | null) => {
+        if (element === null) {
+            elements.current.delete(blockId);
+        } else {
+            elements.current.set(blockId, element);
+        }
+    };
+
+    /** Barra de acciones del bloque seleccionado (subir, bajar, duplicar, quitar); las mismas arriba y dentro de una columna. */
+    const renderToolbar = (blockId: string, name: string, isFirst: boolean, isLast: boolean, isDuplicable: boolean): ReactNode => (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-primary p-2 text-primary-contrast">
+            <span className="px-2 text-sm font-semibold">{name}</span>
+            <div role="toolbar" aria-label={t('landing_editor.canvas.actions', { block: name })} className="flex flex-wrap gap-2">
+                <ActionButton label={t('landing_editor.action.move_up')} isDisabled={isFirst} onClick={() => onMove(blockId, -1)} />
+                <ActionButton label={t('landing_editor.action.move_down')} isDisabled={isLast} onClick={() => onMove(blockId, 1)} />
+                <ActionButton
+                    label={t('landing_editor.action.duplicate')}
+                    isDisabled={!isDuplicable}
+                    onClick={() => onDuplicate(blockId)}
+                />
+                <ActionButton label={t('landing_editor.action.remove')} onClick={() => onRemove(blockId)} />
+            </div>
+        </div>
+    );
+
+    /** Un bloque de columna: seleccionable con clic o Enter, con su barra de acciones cuando está seleccionado. */
+    const renderNested = (
+        child: PublicLandingBlock,
+        draft: LandingBlockDraft,
+        columnsIndex: number,
+        column: number,
+        position: number,
+        total: number,
+        columnsId: string,
+    ): ReactNode => {
+        const isSelected = child.id === selectedId;
+        const name = t(blockLabelKey(draft.type));
+
+        return (
+            <div key={child.id} className="flex flex-col gap-2">
+                {isSelected &&
+                    renderToolbar(
+                        child.id,
+                        name,
+                        position === 0,
+                        position === total - 1,
+                        canDuplicate && canAddToColumn(blocks, columnsId, column),
+                    )}
+                <div
+                    ref={register(child.id)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={t('landing_editor.canvas.nested_label', {
+                        block: name,
+                        position: String(position + 1),
+                        total: String(total),
+                        column: String(column + 1),
+                    })}
+                    aria-current={isSelected ? 'true' : undefined}
+                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
+                    data-testid={`canvas-block-${columnsIndex}-${column}-${position}`}
+                    onClick={() => onSelect(child.id)}
+                    onKeyDown={(event) => handleKeyDown(event, child.id)}
+                    className={cn(
+                        'cursor-pointer rounded-lg outline-2 outline-offset-4',
+                        FOCUS_RING,
+                        isSelected ? 'outline-primary' : 'outline-transparent hover:outline-border-input',
+                    )}
+                >
+                    <div inert>{renderNestedBlock(child, locale, t, call)}</div>
+                </div>
+            </div>
+        );
+    };
+
+    /**
+     * «Dos columnas» en el lienzo: la misma rejilla que la página pública, pero cada columna es un hueco con sus bloques
+     * seleccionables y un «Agregar bloque aquí» (área punteada) que abre la biblioteca. El contenido NO va dentro de un `inert`
+     * global: hay botones en las columnas. Con el bloque enfocado valen las mismas teclas que en los demás.
+     */
+    const renderColumns = (block: PublicColumnsBlock, draft: DraftColumnsBlock, index: number): ReactNode => {
+        const isSelected = block.id === selectedId;
+        const name = t(blockLabelKey('columns'));
+
+        return (
+            <div className="flex flex-col gap-2">
+                {isSelected && renderToolbar(block.id, name, index === 0, index === blocks.length - 1, canDuplicate)}
+                <div
+                    role="group"
+                    aria-label={t('landing_editor.canvas.block_label', {
+                        block: name,
+                        position: String(index + 1),
+                        total: String(blocks.length),
+                    })}
+                    className={cn(
+                        'flex flex-col gap-2 rounded-lg outline-2 outline-offset-4',
+                        isSelected ? 'outline-primary' : 'outline-transparent',
+                    )}
+                >
+                    <button
+                        ref={register(block.id)}
+                        type="button"
+                        aria-current={isSelected ? 'true' : undefined}
+                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
+                        data-testid={`canvas-block-${index}`}
+                        onClick={() => onSelect(block.id)}
+                        onKeyDown={(event) => handleKeyDown(event, block.id)}
+                        className={cn(
+                            'self-start rounded-md border border-border-input bg-surface px-3 py-1 text-sm font-semibold text-text hover:border-primary',
+                            FOCUS_RING,
+                        )}
+                    >
+                        {name}
+                    </button>
+                    <div className={columnsGridClass(block)}>
+                        {block.columns.map((column, position) => {
+                            const side = position;
+                            const draftColumn = draft.columns[side];
+                            const children = draftColumn?.blocks ?? [];
+                            const isFull = children.length >= LANDING_LIMITS.columnBlocks;
+                            const canAddHere = canAddToColumn(blocks, draft.id, side);
+
+                            return (
+                                <div
+                                    key={draftColumn?.id ?? position}
+                                    role="group"
+                                    aria-label={t('landing_editor.canvas.column_label', { number: String(position + 1) })}
+                                    data-testid={`canvas-column-${index}-${side}`}
+                                    className={cn(COLUMN_STACK_CLASS, 'rounded-md border border-dashed border-border-input p-2')}
+                                >
+                                    {column.blocks.map((child, k) => {
+                                        const childDraft = children[k];
+
+                                        return childDraft === undefined
+                                            ? null
+                                            : renderNested(child, childDraft, index, side, k, children.length, draft.id);
+                                    })}
+                                    <button
+                                        type="button"
+                                        disabled={!canAddHere}
+                                        data-testid={`column-add-${index}-${side}`}
+                                        onClick={() => onAddToColumn(draft.id, side)}
+                                        className={cn(
+                                            'flex w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border-input bg-surface/50 p-3 text-sm font-medium text-text-muted transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
+                                            children.length === 0 && 'min-h-28',
+                                            FOCUS_RING,
+                                        )}
+                                    >
+                                        <span>
+                                            {isFull ? t('landing_editor.canvas.column_full') : t('landing_editor.canvas.column_add')}
+                                        </span>
+                                        {children.length === 0 && (
+                                            <span className="text-xs">{t('landing_editor.canvas.column_empty')}</span>
+                                        )}
+                                        <span className="sr-only">
+                                            {' '}
+                                            {t('landing_editor.field.column', { number: String(position + 1) })}
+                                        </span>
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
     const wrapBlock = (block: PublicLandingBlock, index: number, content: ReactNode): ReactNode => {
         const draft = blocks[index];
 
         if (draft === undefined) {
             return content;
+        }
+
+        if (draft.type === 'columns' && block.type === 'columns') {
+            return renderColumns(block, draft, index);
         }
 
         const isSelected = block.id === selectedId;
@@ -171,42 +347,10 @@ export function EditorCanvas({
                         {t('landing_editor.canvas.fixed_note', { block: name })}
                     </div>
                 )}
-                {isSelected && !isFixed && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-md bg-primary p-2 text-primary-contrast">
-                        <span className="px-2 text-sm font-semibold">{name}</span>
-                        <div
-                            role="toolbar"
-                            aria-label={t('landing_editor.canvas.actions', { block: name })}
-                            className="flex flex-wrap gap-2"
-                        >
-                            <ActionButton
-                                label={t('landing_editor.action.move_up')}
-                                isDisabled={index === 0}
-                                onClick={() => onMove(block.id, -1)}
-                            />
-                            <ActionButton
-                                label={t('landing_editor.action.move_down')}
-                                isDisabled={index === blocks.length - 1}
-                                onClick={() => onMove(block.id, 1)}
-                            />
-                            <ActionButton
-                                label={t('landing_editor.action.duplicate')}
-                                isDisabled={!canDuplicate}
-                                onClick={() => onDuplicate(block.id)}
-                            />
-                            <ActionButton label={t('landing_editor.action.remove')} onClick={() => onRemove(block.id)} />
-                        </div>
-                    </div>
-                )}
+                {isSelected && !isFixed && renderToolbar(block.id, name, index === 0, index === blocks.length - 1, canDuplicate)}
                 {/* `inert`: los enlaces y botones del bloque no se activan en el editor; el clic llega al contorno. */}
                 <div
-                    ref={(element) => {
-                        if (element === null) {
-                            elements.current.delete(block.id);
-                        } else {
-                            elements.current.set(block.id, element);
-                        }
-                    }}
+                    ref={register(block.id)}
                     role="button"
                     tabIndex={0}
                     aria-label={label}

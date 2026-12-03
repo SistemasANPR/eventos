@@ -49,6 +49,20 @@ enum LandingBlockType: string
         return $this === self::SiteHeader || $this === self::SiteFooter;
     }
 
+    /**
+     * ¿Puede ir dentro de una columna del bloque «Dos columnas»? (plan 033, DA-12). Esta es la lista blanca ÚNICA: el servidor
+     * la hace cumplir y el editor la copia en `NESTABLE_BLOCK_TYPES` (`resources/js/lib/landing-blocks.ts`; una prueba vigila que
+     * coincidan). No entran la portada (`hero`, `call_hero`), el encabezado y el pie, ni otro `columns` (profundidad máxima 1).
+     * Las secciones `call_*` que sí entran solo se admiten, como siempre, en la landing de una convocatoria.
+     */
+    public function isNestable(): bool
+    {
+        return in_array($this, [
+            self::RichText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Faq, self::ImageGallery, self::Spacer,
+            self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
+        ], true);
+    }
+
     /** ¿Es una sección propia de la landing de una convocatoria? */
     public function isForCall(): bool
     {
