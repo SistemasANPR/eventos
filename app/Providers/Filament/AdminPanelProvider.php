@@ -70,6 +70,11 @@ class AdminPanelProvider extends PanelProvider
                 fn (): View => view('filament.auth.brand-panel'),
                 scopes: [Login::class, RequestPasswordReset::class],
             )
+            // Grupos del menú cerrados salvo el de la página activa (el script corre tras el árbol del menú).
+            ->renderHook(
+                PanelsRenderHook::SIDEBAR_NAV_END,
+                fn (): View => view('filament.sidebar-active-group'),
+            )
             ->tenant(Organization::class, slugAttribute: 'slug')
             ->tenantMiddleware([ApplyOrganizationContext::class], isPersistent: true)
             ->tenantProfile(EditOrganizationProfile::class)
