@@ -19,6 +19,7 @@ use App\Support\SubmissionSummary\SubmissionSummary;
 use App\Support\Tenancy\CurrentOrganization;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
@@ -99,52 +100,83 @@ class ManageEventSubmissions extends ManageRelatedRecords
         parent::updatedTableFilters();
     }
 
-    /** @return array<int, Action> */
+    /**
+     * Cabecera por intención (plan 020): Resumen suelto; «Exportar» como acción principal con las
+     * exportaciones recientes en su menú; y dos menús, Evaluadores y Decisiones, para lo menos frecuente.
+     * Un menú sin acciones visibles para quien mira no se muestra; la autorización sigue en cada acción.
+     *
+     * @return array<int, Action|ActionGroup>
+     */
     protected function getHeaderActions(): array
     {
         return [
-            ReviewAssignmentActions::assignByScope(),
-            ReviewAssignmentActions::invite(),
-            BulkDecisionActions::decideFiltered(),
-            BulkDecisionActions::revertBatch(),
-            BulkDecisionActions::publishResults(),
-            Action::make('summary')
-                ->label(__('submission_panel.summary.action'))
-                ->icon(Heroicon::OutlinedChartBar)
-                ->color('gray')
-                ->visible(fn (): bool => Gate::allows('viewAny', Submission::class))
-                ->modalHeading(__('submission_panel.summary.action'))
-                ->modalSubmitAction(false)
-                ->modalCancelActionLabel(__('filament-actions::modal.actions.close.label'))
-                ->modalContent(fn () => view('filament.submissions.summary', [
-                    'summary' => SubmissionSummary::for($this->eventRecord()),
-                ])),
-            Action::make('export')
+            $this->summaryAction(),
+            ActionGroup::make([$this->exportAction(), $this->recentExportsAction()])
                 ->label(__('submission_panel.export.action'))
                 ->icon(Heroicon::OutlinedArrowDownTray)
-                ->visible(fn (): bool => Gate::allows('export', Submission::class))
-                ->modalDescription(__('submission_panel.export.description'))
-                ->schema([
-                    Select::make('format')
-                        ->label(__('submission_panel.export.format'))
-                        ->options(['xlsx' => 'Excel (.xlsx)', 'csv' => 'CSV (.csv)'])
-                        ->default('xlsx')
-                        ->required()
-                        ->native(false),
-                ])
-                ->action(fn (array $data) => $this->requestExport((string) $data['format'])),
-            Action::make('recentExports')
-                ->label(__('submission_panel.export.recent'))
-                ->icon(Heroicon::OutlinedClock)
+                ->button(),
+            ActionGroup::make([ReviewAssignmentActions::assignByScope(), ReviewAssignmentActions::invite()])
+                ->label(__('submission_panel.groups.reviewers'))
+                ->icon(Heroicon::OutlinedUserGroup)
                 ->color('gray')
-                ->visible(fn (): bool => Gate::allows('export', Submission::class))
-                ->modalHeading(__('submission_panel.export.recent'))
-                ->modalSubmitAction(false)
-                ->modalCancelActionLabel(__('filament-actions::modal.actions.close.label'))
-                ->modalContent(fn () => view('filament.submissions.recent-exports', [
-                    'exports' => RecentExports::for($this->user(), CurrentOrganization::get()),
-                ])),
+                ->button(),
+            ActionGroup::make([
+                BulkDecisionActions::decideFiltered(),
+                BulkDecisionActions::revertBatch(),
+                BulkDecisionActions::publishResults(),
+            ])
+                ->label(__('submission_panel.groups.decisions'))
+                ->icon(Heroicon::OutlinedCheckBadge)
+                ->color('gray')
+                ->button(),
         ];
+    }
+
+    private function summaryAction(): Action
+    {
+        return Action::make('summary')
+            ->label(__('submission_panel.summary.action'))
+            ->icon(Heroicon::OutlinedChartBar)
+            ->color('gray')
+            ->visible(fn (): bool => Gate::allows('viewAny', Submission::class))
+            ->modalHeading(__('submission_panel.summary.action'))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(__('filament-actions::modal.actions.close.label'))
+            ->modalContent(fn () => view('filament.submissions.summary', [
+                'summary' => SubmissionSummary::for($this->eventRecord()),
+            ]));
+    }
+
+    private function exportAction(): Action
+    {
+        return Action::make('export')
+            ->label(__('submission_panel.export.action'))
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->visible(fn (): bool => Gate::allows('export', Submission::class))
+            ->modalDescription(__('submission_panel.export.description'))
+            ->schema([
+                Select::make('format')
+                    ->label(__('submission_panel.export.format'))
+                    ->options(['xlsx' => 'Excel (.xlsx)', 'csv' => 'CSV (.csv)'])
+                    ->default('xlsx')
+                    ->required()
+                    ->native(false),
+            ])
+            ->action(fn (array $data) => $this->requestExport((string) $data['format']));
+    }
+
+    private function recentExportsAction(): Action
+    {
+        return Action::make('recentExports')
+            ->label(__('submission_panel.export.recent'))
+            ->icon(Heroicon::OutlinedClock)
+            ->visible(fn (): bool => Gate::allows('export', Submission::class))
+            ->modalHeading(__('submission_panel.export.recent'))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(__('filament-actions::modal.actions.close.label'))
+            ->modalContent(fn () => view('filament.submissions.recent-exports', [
+                'exports' => RecentExports::for($this->user(), CurrentOrganization::get()),
+            ]));
     }
 
     /**

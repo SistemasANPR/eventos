@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 return [
     'navigation' => 'Submissions',
+
+    // Dropdown menus in the list header.
+    'groups' => [
+        'reviewers' => 'Reviewers',
+        'decisions' => 'Decisions',
+    ],
     'model' => 'submission',
     'plural' => 'submissions',
     'empty' => 'There are no submissions for this event yet',
