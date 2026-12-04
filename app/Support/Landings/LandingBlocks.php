@@ -6,6 +6,7 @@ namespace App\Support\Landings;
 
 use App\Enums\LandingBlockType;
 use App\Models\Event;
+use App\Models\SponsorCategory;
 use App\Models\SubmissionType;
 use Closure;
 use Illuminate\Support\Str;
@@ -41,7 +42,7 @@ final class LandingBlocks
         $errors = [];
         $clean = [];
         $used = [];
-        /** @var array<string, string> $categories ruta del bloque => id de la categoría que pide */
+        /** @var array<string, array{0: string, 1: string}> $categories ruta del campo => [qué es, id] de lo que el bloque pide (categorías de propuesta y de patrocinador) */
         $categories = [];
 
         foreach ($blocks as $index => $block) {
@@ -52,10 +53,10 @@ final class LandingBlocks
             }
         }
 
-        // Cada bloque de categoría (también el que va dentro de una columna) apunta a una categoría de propuesta de ESTE evento
-        // (nunca de otro evento ni de otra organización).
-        foreach (self::missingCategories($event, $categories) as $path) {
-            $errors["{$path}.submissionTypeId"] = __('landings.errors.category_not_found');
+        // Cada bloque de categoría de propuesta y cada categoría de patrocinador que elige un bloque de patrocinadores (también dentro de
+        // una columna) apunta a una de ESTE evento (nunca de otro evento ni de otra organización).
+        foreach (self::missingCategories($event, $categories) as $path => $message) {
+            $errors[$path] = $message;
         }
 
         if ($errors === []) {
@@ -97,7 +98,7 @@ final class LandingBlocks
      * @param  list<string>  $currentIds
      * @param  array<string, true>  $used
      * @param  array<string, string>  $errors
-     * @param  array<string, string>  $categories
+     * @param  array<string, array{0: string, 1: string}>  $categories
      * @return array<string, mixed>|null
      */
     private static function cleanBlock(Event $event, mixed $block, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall, bool $nested): ?array
@@ -128,7 +129,11 @@ final class LandingBlocks
         $content = $checked['content'];
 
         if ($type === LandingBlockType::Category && is_string($content['submissionTypeId'] ?? null) && ! isset($checked['errors']['submissionTypeId'])) {
-            $categories[$path] = $content['submissionTypeId'];
+            $categories["{$path}.submissionTypeId"] = [SubmissionType::class, $content['submissionTypeId']];
+        }
+
+        if ($type === LandingBlockType::Sponsors) {
+            self::checkSponsorCategories($content, $path, $checked['errors'], $errors, $categories);
         }
 
         if ($type === LandingBlockType::Columns) {
@@ -144,7 +149,7 @@ final class LandingBlocks
      * @param  list<string>  $currentIds
      * @param  array<string, true>  $used
      * @param  array<string, string>  $errors
-     * @param  array<string, string>  $categories
+     * @param  array<string, array{0: string, 1: string}>  $categories
      * @return list<array{blocks: list<array<string, mixed>>}>
      */
     private static function cleanColumns(Event $event, mixed $columns, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall): array
@@ -274,26 +279,64 @@ final class LandingBlocks
     }
 
     /**
-     * Rutas de los bloques cuya categoría no existe en el evento.
+     * Los bloques de patrocinadores: en modo «solo estas categorías» hace falta elegir al menos una, y cada categoría elegida se
+     * anota para comprobar después que es de este evento.
      *
-     * @param  array<string, string>  $categories  ruta del bloque => id de la categoría
-     * @return list<string>
+     * @param  array<string, mixed>  $content  el contenido ya normalizado del bloque
+     * @param  array<string, string>  $fieldErrors  los errores de campo que ya dio el esquema
+     * @param  array<string, string>  $errors
+     * @param  array<string, array{0: string, 1: string}>  $categories
+     */
+    private static function checkSponsorCategories(array $content, string $path, array $fieldErrors, array &$errors, array &$categories): void
+    {
+        $chosen = is_array($content['categories'] ?? null) ? $content['categories'] : [];
+
+        if (($content['mode'] ?? 'all') === 'custom' && $chosen === [] && ! isset($fieldErrors['categories'])) {
+            $errors["{$path}.categories"] = self::message('landings.errors.sponsor_categories_required');
+        }
+
+        foreach ($chosen as $index => $item) {
+            $id = is_array($item) ? ($item['categoryId'] ?? null) : null;
+
+            if (is_string($id) && ! isset($fieldErrors["categories.{$index}.categoryId"])) {
+                $categories["{$path}.categories.{$index}.categoryId"] = [SponsorCategory::class, $id];
+            }
+        }
+    }
+
+    /**
+     * Los campos cuya categoría (de propuesta o de patrocinador) no existe en el evento, con su mensaje de error.
+     *
+     * @param  array<string, array{0: string, 1: string}>  $categories  ruta del campo => [modelo, id de la categoría]
+     * @return array<string, string>
      */
     private static function missingCategories(Event $event, array $categories): array
     {
-        if ($categories === []) {
-            return [];
+        $missing = [];
+
+        foreach ([SubmissionType::class => 'landings.errors.category_not_found', SponsorCategory::class => 'landings.errors.sponsor_category_not_found'] as $model => $key) {
+            $wanted = array_filter($categories, static fn (array $reference): bool => $reference[0] === $model);
+
+            if ($wanted === []) {
+                continue;
+            }
+
+            $found = $model::query()
+                ->where('organization_id', $event->organization_id)
+                ->where('event_id', $event->id)
+                ->whereIn('id', array_values(array_unique(array_column($wanted, 1))))
+                ->pluck('id')
+                ->map(static fn (mixed $id): string => strtolower((string) $id))
+                ->all();
+
+            foreach ($wanted as $path => $reference) {
+                if (! in_array($reference[1], $found, true)) {
+                    $missing[$path] = self::message($key);
+                }
+            }
         }
 
-        $found = SubmissionType::query()
-            ->where('organization_id', $event->organization_id)
-            ->where('event_id', $event->id)
-            ->whereIn('id', array_values(array_unique($categories)))
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => strtolower((string) $id))
-            ->all();
-
-        return array_keys(array_filter($categories, static fn (string $id): bool => ! in_array($id, $found, true)));
+        return $missing;
     }
 
     /**
@@ -313,6 +356,10 @@ final class LandingBlocks
 
         if ($count(LandingBlockType::Category) > LandingBlockRules::MAX_CATEGORY_BLOCKS) {
             return ['blocks' => __('landings.errors.too_many_categories', ['max' => LandingBlockRules::MAX_CATEGORY_BLOCKS])];
+        }
+
+        if ($count(LandingBlockType::Sponsors) > LandingBlockRules::MAX_SPONSORS_BLOCKS) {
+            return ['blocks' => __('landings.errors.too_many_sponsors_blocks', ['max' => LandingBlockRules::MAX_SPONSORS_BLOCKS])];
         }
 
         if ($count(LandingBlockType::SiteHeader) > 1 || $count(LandingBlockType::SiteFooter) > 1) {

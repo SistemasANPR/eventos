@@ -339,8 +339,8 @@ describe('LandingEditor', () => {
         });
         const additions = within(library).getAllByRole('button');
 
-        // Diez tipos (con el de categoría): el encabezado y el pie son fijos y ya no salen de la biblioteca.
-        expect(additions).toHaveLength(10);
+        // Once tipos (con los de categoría y patrocinadores): el encabezado y el pie son fijos y ya no salen de la biblioteca.
+        expect(additions).toHaveLength(11);
         additions.forEach((add) => expect(add).toBeDisabled());
     });
 

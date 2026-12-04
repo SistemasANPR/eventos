@@ -75,3 +75,9 @@ export const EDITOR_ITEM_FIELDSET = 'flex flex-col gap-3 rounded-md border borde
 
 /** Etiqueta redondeada de una categoría (actividad o ponente) en el programa público. */
 export const CATEGORY_CHIP = 'rounded-full bg-info-bg px-3 py-1 text-sm font-semibold text-info';
+
+/** Aviso de un bloque de la landing sin nada que mostrar todavía (sin categoría elegida, sin patrocinadores): caja punteada. */
+export const NOTICE_DASHED = 'rounded-2xl border border-dashed border-border-input bg-surface p-5';
+
+/** Lista con viñetas de solo lectura en los ajustes de un bloque del editor (temas, categorías de patrocinadores). */
+export const BULLET_LIST = 'flex list-disc flex-col gap-1 pl-5 text-base text-text';

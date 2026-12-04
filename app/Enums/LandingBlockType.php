@@ -6,8 +6,10 @@ namespace App\Enums;
 
 /**
  * Tipos de bloque de la landing: la lista blanca cerrada (plan 022, DA-3; plan 033). Un tipo fuera de esta
- * lista no se guarda ni se renderiza. Los bloques `event_info`, `calls`, `tracks` y `category` no guardan copia de datos:
- * se leen del evento al mostrar la página. `category` (plan 033, DA-11) guarda solo el id de la categoría de propuesta
+ * lista no se guarda ni se renderiza. Los bloques `event_info`, `calls`, `tracks`, `category` y `sponsors` no guardan copia de datos:
+ * se leen del evento al mostrar la página. `sponsors` (plan 033, DA-13) muestra los patrocinadores del evento agrupados por su
+ * categoría (el «Nivel»); guarda solo qué categorías mostrar (todas, o las elegidas por id) y lo que el organizador personaliza.
+ * `category` (plan 033, DA-11) guarda solo el id de la categoría de propuesta
  * (`SubmissionType`) y los textos y toggles que el organizador personaliza; el nombre y las convocatorias de esa categoría
  * se leen de ella al mostrar la página, en la landing del evento y en la de cada convocatoria. Los bloques `call_*` (plan 033) son las secciones de la landing de
  * una CONVOCATORIA: solo se admiten en la landing de una convocatoria y leen sus fechas, ejes, formulario y
@@ -24,6 +26,7 @@ enum LandingBlockType: string
     case Calls = 'calls';
     case Tracks = 'tracks';
     case Category = 'category';
+    case Sponsors = 'sponsors';
     case Faq = 'faq';
     case ImageGallery = 'image_gallery';
     case Spacer = 'spacer';
@@ -40,7 +43,7 @@ enum LandingBlockType: string
     /** Bloques que se leen del evento o de la convocatoria al mostrar la página y no guardan copia. */
     public function readsFromEvent(): bool
     {
-        return in_array($this, [self::EventInfo, self::Calls, self::Tracks, self::Category, self::CallDates, self::CallAxes, self::CallRequirements, self::CallPromos], true);
+        return in_array($this, [self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::CallDates, self::CallAxes, self::CallRequirements, self::CallPromos], true);
     }
 
     /** ¿Es el encabezado o el pie del sitio? Son fijos: siempre arriba y abajo, solo en la landing del evento, una vez cada uno. */
@@ -58,7 +61,7 @@ enum LandingBlockType: string
     public function isNestable(): bool
     {
         return in_array($this, [
-            self::RichText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Faq, self::ImageGallery, self::Spacer,
+            self::RichText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer,
             self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
         ], true);
     }

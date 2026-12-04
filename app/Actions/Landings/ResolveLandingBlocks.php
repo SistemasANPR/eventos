@@ -21,6 +21,7 @@ use App\Support\Html\RichTextSanitizer;
 use App\Support\Landings\CallBlocksResolver;
 use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingColumns;
+use App\Support\Landings\SponsorsBlockResolver;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
@@ -43,6 +44,8 @@ use Illuminate\Support\Arr;
  * - `category` (plan 033, DA-11): `name` (la categoría de propuesta), `title`, `bodyHtml`, `tone`, `align`, `showCalls`,
  *   `showButton` y `calls` (las convocatorias publicadas de esa categoría, con la forma de `calls`). Se omite si la categoría
  *   ya no existe en el evento.
+ * - `sponsors` (plan 033, DA-13): `title`, `tone`, `align`, `logoSize` y `groups: [{name, sponsors: [{name, url, logoUrl}]}]` (los
+ *   patrocinadores del evento por categoría; `logoUrl` es la dirección pública del logotipo). Se omite si no hay patrocinadores que mostrar.
  * - `faq`: `title` e `items: [{question, answerHtml}]`.
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
@@ -112,6 +115,13 @@ final class ResolveLandingBlocks
 
             // Una categoría que ya no existe (o que no es de este evento) no se muestra: el bloque se omite sin romper la página.
             return $category === null ? null : $base + $category;
+        }
+
+        if ($type === LandingBlockType::Sponsors) {
+            // Los patrocinadores y sus categorías se leen al mostrar la página; sin ningún patrocinador que mostrar el bloque se omite (DA-13).
+            $sponsors = (new SponsorsBlockResolver($event, $organization, $locale))->resolve($block);
+
+            return $sponsors === null ? null : $base + $sponsors;
         }
 
         return $base + match ($type) {
@@ -400,7 +410,7 @@ final class ResolveLandingBlocks
     /**
      * Los datos vivos con que el lienzo del editor dibuja los bloques que no guardan copia (`LandingPreviewData`).
      *
-     * @return array{event: array<string, mixed>, calls: list<array<string, mixed>>, tracks: list<array{name: string, description: ?string}>, categories: list<array{id: string, name: string, archived: bool, calls: list<array<string, mixed>>}>, menuCalls: list<array{slug: string, title: string}>, logoUrl: ?string}
+     * @return array{event: array<string, mixed>, calls: list<array<string, mixed>>, tracks: list<array{name: string, description: ?string}>, categories: list<array{id: string, name: string, archived: bool, calls: list<array<string, mixed>>}>, sponsors: array{groups: list<array{id: ?string, name: string, sponsors: list<array{name: string, url: ?string, logoUrl: ?string}>}>, uncategorizedLabel: string}, menuCalls: list<array{slug: string, title: string}>, logoUrl: ?string}
      */
     public function preview(Event $event, Organization $organization, string $locale, ?CallForSubmissions $call = null, ?Closure $imageUrl = null): array
     {
@@ -409,6 +419,7 @@ final class ResolveLandingBlocks
             'calls' => $this->calls($event, $organization, $locale),
             'tracks' => $this->tracks($event, $locale),
             'categories' => $this->categoryChoices($event, $organization, $locale),
+            'sponsors' => (new SponsorsBlockResolver($event, $organization, $locale))->preview(),
             'menuCalls' => $this->menuCallChoices($event, $locale),
             'logoUrl' => PublicEventData::logoUrl($event, $organization),
         ];

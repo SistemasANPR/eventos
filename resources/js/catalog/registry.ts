@@ -304,6 +304,16 @@ export const registry: CatalogEntry[] = [
         preview: 'none',
     },
     {
+        name: 'SponsorsBlockForm',
+        path: 'organisms/landing-editor/SponsorsBlockForm',
+        level: 'organism',
+        category: 'Landing',
+        useWhen:
+            'Los ajustes del bloque de patrocinadores (título, todas las categorías o solo las elegidas por su id, nombres, logotipos y aspecto) en el panel del editor',
+        avoidFor: 'Usarlo fuera de BlockSettingsPanel',
+        preview: 'none',
+    },
+    {
         name: 'ColumnsBlockForm',
         path: 'organisms/landing-editor/ColumnsBlockForm',
         level: 'organism',
@@ -392,6 +402,15 @@ export const registry: CatalogEntry[] = [
         category: 'Landing',
         useWhen: 'Una categoría de propuesta del evento (por su id) con sus convocatorias, estado, fechas y botón de enviar',
         avoidFor: 'Usarlo fuera de LandingRenderer; la lista de todas las convocatorias (LandingCallsBlock)',
+        preview: 'none',
+    },
+    {
+        name: 'LandingSponsorsBlock',
+        path: 'organisms/landing/LandingSponsorsBlock',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'Los patrocinadores del evento agrupados por su categoría, con su logotipo y enlace a su sitio web',
+        avoidFor: 'Usarlo fuera de LandingRenderer; los ponentes o las convocatorias (otros bloques de la landing)',
         preview: 'none',
     },
     {

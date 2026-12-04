@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import { BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
-import { blockTypesFor, LANDING_LIMITS, nestableTypesFor } from '@/lib/landing-blocks';
+import { blockTypesFor, LANDING_LIMITS, nestableTypesFor, TYPE_LIMITS } from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -99,7 +99,7 @@ export function BlockLibrary({
                                 <span className="text-base font-semibold text-primary">{t(blockLabelKey(type))}</span>
                                 <span className="text-sm leading-snug text-text-muted">
                                     {atLimit
-                                        ? t('landing_editor.library.type_full', { max: String(LANDING_LIMITS.categoryBlocks) })
+                                        ? t('landing_editor.library.type_full', { max: String(TYPE_LIMITS[type] ?? LANDING_LIMITS.blocks) })
                                         : t(`landing_editor.library.description.${type}`)}
                                 </span>
                             </button>

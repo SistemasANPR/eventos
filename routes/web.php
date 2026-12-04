@@ -20,6 +20,7 @@ use App\Http\Controllers\Public\ShowEventSpeakersController;
 use App\Http\Controllers\Public\ShowLandingImageController;
 use App\Http\Controllers\Public\ShowPrivacyNoticeController;
 use App\Http\Controllers\Public\ShowSpeakerPhotoController;
+use App\Http\Controllers\Public\ShowSponsorLogoController;
 use App\Http\Controllers\Public\ShowSubmissionConfirmationController;
 use App\Http\Controllers\Public\ShowSubmissionFormController;
 use App\Http\Controllers\Public\StoreSubmissionController;
@@ -81,6 +82,8 @@ Route::middleware([SetOrganizationFromRoute::class, HandleInertiaRequests::class
         // Imágenes del programa (plan 021, CA-021-18): el disco `media` es privado y solo se sirven las
         // de registros publicados y no borrados, de un evento publicado.
         Route::get('events/{event:slug}/speakers/{speaker}/photo', ShowSpeakerPhotoController::class)->name('public.speakers.photo');
+        // Logotipo de un patrocinador (plan 033, DA-13): solo de un evento publicado; el disco `media` sigue siendo privado.
+        Route::get('events/{event:slug}/sponsors/{sponsor}/logo', ShowSponsorLogoController::class)->name('public.sponsors.logo');
         Route::get('events/{event:slug}/activities/{activity}/{type}', ShowActivityMediaController::class)
             ->whereIn('type', ['icon', 'image'])
             ->name('public.activities.media');

@@ -1,11 +1,14 @@
 import type {
     DraftColumn,
+    DraftSponsorsBlock,
     LandingBlockDraft,
     LandingBlockType,
     LandingPreviewData,
     LocalizedText,
+    PreviewSponsorGroup,
     PublicColumn,
     PublicLandingBlock,
+    PublicSponsorGroup,
 } from '@/types/landing';
 
 /** Texto en el idioma pedido; si falta o está vacío, el del idioma base (plan 022, DA-5); si tampoco, vacío. */
@@ -49,6 +52,7 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             return [{ path: 'html', text: block.html, isRequired: true }];
         case 'calls':
         case 'tracks':
+        case 'sponsors':
             return [{ path: 'title', text: block.title, isRequired: false }];
         case 'category':
             return [
@@ -159,6 +163,32 @@ export function countMissingTexts(block: LandingBlockDraft, locale: string): num
 }
 
 /**
+ * Los grupos que muestra un bloque de patrocinadores según sus ajustes (plan 033, DA-13): todas las categorías o solo las elegidas
+ * (un id que ya no existe se ignora), sin los grupos vacíos; «Sin categoría» solo con «todas» y si no está oculto; y, con los
+ * nombres ocultos, un solo grupo sin subtítulo. Es la misma regla que aplica el servidor (`SponsorsBlockResolver::shape`).
+ */
+export function shapeSponsorGroups(groups: PreviewSponsorGroup[], block: DraftSponsorsBlock): PublicSponsorGroup[] {
+    const custom = block.mode === 'custom';
+    const chosen = new Set(block.categories.map((category) => category.categoryId.toLowerCase()));
+
+    const shown = groups.filter((group) => {
+        if (group.sponsors.length === 0) {
+            return false;
+        }
+
+        return group.id === null ? !custom && block.showUncategorized === 'show' : !custom || chosen.has(group.id.toLowerCase());
+    });
+
+    if (block.showCategoryNames === 'hide') {
+        const sponsors = shown.flatMap((group) => group.sponsors);
+
+        return sponsors.length === 0 ? [] : [{ name: null, sponsors }];
+    }
+
+    return shown.map((group) => ({ name: group.name, sponsors: group.sponsors }));
+}
+
+/**
  * Convierte un bloque del borrador en el bloque público que dibuja `LandingRenderer`, en el idioma
  * pedido con respaldo al base. Es lo que hace el servidor al publicar; aquí solo alimenta el lienzo.
  */
@@ -227,6 +257,21 @@ export function resolveDraftBlock(
                 showButton: block.showButton === 'show',
                 calls: category?.calls ?? [],
                 ...(category === undefined ? { missing: block.submissionTypeId === '' ? ('unset' as const) : ('gone' as const) } : {}),
+            };
+        }
+        case 'sponsors': {
+            const groups = shapeSponsorGroups(preview.sponsors?.groups ?? [], block);
+
+            // Mismos datos que verá el público; sin patrocinadores que mostrar el servidor omite el bloque y el lienzo avisa.
+            return {
+                id: block.id,
+                type: 'sponsors',
+                title: optional(block.title),
+                tone: block.tone,
+                align: block.align,
+                logoSize: block.logoSize,
+                groups,
+                ...(groups.length === 0 ? { empty: true } : {}),
             };
         }
         case 'faq':

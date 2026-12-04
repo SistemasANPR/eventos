@@ -5,11 +5,12 @@ import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockFo
 import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
 import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
 import { SiteFooterForm, SiteHeaderForm } from '@/components/organisms/landing-editor/SiteChromeForm';
+import { SponsorsBlockForm } from '@/components/organisms/landing-editor/SponsorsBlockForm';
 import { ImageField } from '@/components/molecules/ImageField';
 import { LocaleTabs } from '@/components/molecules/LocaleTabs';
 import { LocalizedField } from '@/components/molecules/LocalizedField';
 import { RichTextField } from '@/components/molecules/RichTextField';
-import { BUTTON_SECONDARY, EDITOR_ITEM_FIELDSET, FORM_CONTROL, HEADING_LG } from '@/lib/classes';
+import { BUTTON_SECONDARY, BULLET_LIST, EDITOR_ITEM_FIELDSET, FORM_CONTROL, HEADING_LG } from '@/lib/classes';
 import { isHttpsUrl } from '@/lib/html-edit';
 import { emptyFaqItem, emptyText, LANDING_LIMITS, newClientId } from '@/lib/landing-blocks';
 import { blockLabelKey, localizedFields, missingLocales } from '@/lib/landing-draft';
@@ -25,6 +26,7 @@ import type {
     LandingUploadResult,
     LandingWidth,
     PreviewCategory,
+    PreviewSponsorGroup,
 } from '@/types/landing';
 import type { PublicTrack } from '@/types/call';
 
@@ -52,6 +54,8 @@ interface BlockSettingsPanelProps {
     menuCalls?: { slug: string; title: string }[];
     /** Categorías de propuesta del evento, para elegir la de un bloque de categoría. */
     categories?: PreviewCategory[];
+    /** Patrocinadores del evento por categoría, para elegir categorías y listarlas en el bloque de patrocinadores. */
+    sponsorGroups?: PreviewSponsorGroup[];
     /** Temas activos del evento, que el bloque «Temas» muestra por sí solo. */
     tracks?: PublicTrack[];
     errors: LandingFieldErrors;
@@ -78,6 +82,7 @@ export function BlockSettingsPanel({
     onUpload,
     menuCalls = [],
     categories = [],
+    sponsorGroups = [],
     tracks = [],
     errors,
     t,
@@ -183,6 +188,19 @@ export function BlockSettingsPanel({
                         t={t}
                     />
                 );
+            case 'sponsors':
+                return (
+                    <SponsorsBlockForm
+                        block={block}
+                        onChange={onChange}
+                        groups={sponsorGroups}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
             case 'faq':
                 return renderFaq(block);
             case 'image_gallery':
@@ -271,7 +289,7 @@ export function BlockSettingsPanel({
                 <p className="text-sm font-medium text-text">
                     {t('landing_editor.settings.tracks_list', { count: String(tracks.length) })}
                 </p>
-                <ul className="flex list-disc flex-col gap-1 pl-5 text-base text-text">
+                <ul className={BULLET_LIST}>
                     {tracks.map((track) => (
                         <li key={track.name}>{track.name}</li>
                     ))}

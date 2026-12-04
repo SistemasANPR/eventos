@@ -70,6 +70,14 @@ final class LandingBlockRules
     /** Texto descriptivo de un bloque de categoría: corto, no es un artículo. */
     public const MAX_CATEGORY_BODY_CHARACTERS = 2_000;
 
+    /** Bloques de patrocinadores que puede tener una landing y categorías que puede elegir cada uno (plan 033, DA-13). */
+    public const MAX_SPONSORS_BLOCKS = 4;
+
+    public const MAX_SPONSOR_CATEGORIES = 50;
+
+    /** Patrocinadores que muestra la página en total (por bloque): un tope razonable para que la landing no crezca sin límite. */
+    public const MAX_SPONSORS_SHOWN = 200;
+
     /**
      * Esquema de los campos de un tipo de bloque (sin `id` ni `type`).
      *
@@ -108,6 +116,22 @@ final class LandingBlockRules
                 // Qué mostrar de las convocatorias de la categoría: sus estados y fechas, y el botón de enviar propuesta.
                 'showCalls' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
                 'showButton' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+            ],
+            LandingBlockType::Sponsors => [
+                // Vacío = el título predeterminado («Patrocinadores»).
+                'title' => $title,
+                // Todas las categorías de patrocinador del evento (por defecto) o solo las elegidas, en el orden del evento.
+                'mode' => ['kind' => 'enum', 'values' => ['all', 'custom'], 'default' => 'all'],
+                'categories' => ['kind' => 'list', 'max' => self::MAX_SPONSOR_CATEGORIES, 'fields' => [
+                    'key' => ['kind' => 'ignored'],
+                    'categoryId' => ['kind' => 'uuid', 'required' => true],
+                ]],
+                // Nombre de la categoría como subtítulo de cada grupo y, solo con «todas», el grupo de los que no tienen categoría.
+                'showCategoryNames' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'showUncategorized' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'tone' => ['kind' => 'enum', 'values' => ['light', 'accent'], 'default' => 'light'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center'], 'default' => 'start'],
+                'logoSize' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
             ],
             LandingBlockType::Faq => [
                 'title' => $title,

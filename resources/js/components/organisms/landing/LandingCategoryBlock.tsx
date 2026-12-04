@@ -4,7 +4,7 @@ import { RichText } from '@/components/atoms/RichText';
 import { CallRegisterButton } from '@/components/molecules/CallRegisterButton';
 import { CallStateBadge } from '@/components/molecules/CallStateBadge';
 import { EventFact } from '@/components/molecules/EventFact';
-import { HEADING_MD, HERO_PANEL, HERO_TITLE, LIST_CARD, SECTION_HEADING } from '@/lib/classes';
+import { HEADING_MD, HERO_PANEL, HERO_TITLE, LIST_CARD, NOTICE_DASHED, SECTION_HEADING } from '@/lib/classes';
 import { formatEventInstant } from '@/lib/date-format';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -30,7 +30,7 @@ export function LandingCategoryBlock({ block, locale, t }: LandingCategoryBlockP
 
     if (block.missing !== undefined) {
         return (
-            <section aria-labelledby={headingId} className="rounded-2xl border border-dashed border-border-input bg-surface p-5">
+            <section aria-labelledby={headingId} className={NOTICE_DASHED}>
                 <h2 id={headingId} className={HEADING_MD}>
                     {t('landing_editor.block.category')}
                 </h2>

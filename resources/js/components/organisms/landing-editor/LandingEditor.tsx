@@ -656,6 +656,7 @@ export function LandingEditor({
                             onUpload={(file) => api.uploadImage(file)}
                             menuCalls={preview.menuCalls}
                             categories={preview.categories}
+                            sponsorGroups={preview.sponsors?.groups}
                             tracks={preview.tracks}
                             errors={errors}
                             t={t}

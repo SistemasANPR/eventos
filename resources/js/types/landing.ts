@@ -22,6 +22,7 @@ export type LandingBlockType =
     | 'calls'
     | 'tracks'
     | 'category'
+    | 'sponsors'
     | 'faq'
     | 'image_gallery'
     | 'spacer'
@@ -137,6 +138,37 @@ export interface PublicCategoryBlock extends PublicBlockBase {
     showButton: boolean;
     calls: PublicLandingCall[];
     missing?: 'unset' | 'gone';
+}
+
+/** Tamaño de los logotipos de un bloque de patrocinadores. */
+export type SponsorLogoSize = 'sm' | 'md' | 'lg';
+
+/** Un patrocinador tal como lo ve el público: solo su nombre, su sitio web (`http`/`https`) y la dirección pública de su logotipo. */
+export interface PublicSponsor {
+    name: string;
+    url: string | null;
+    logoUrl: string | null;
+}
+
+/** Los patrocinadores de una categoría; `name` es `null` cuando el bloque oculta los nombres de categoría. */
+export interface PublicSponsorGroup {
+    name: string | null;
+    sponsors: PublicSponsor[];
+}
+
+/**
+ * Patrocinadores del evento agrupados por su categoría (plan 033, DA-13): se leen del evento al mostrar la página. El servidor
+ * omite el bloque si no hay patrocinadores que mostrar; `empty` solo lo pone el lienzo del editor, para avisar.
+ */
+export interface PublicSponsorsBlock extends PublicBlockBase {
+    type: 'sponsors';
+    /** Título propio; `null` usa el predeterminado («Patrocinadores»). */
+    title: string | null;
+    tone: LandingTone;
+    align: LandingAlign;
+    logoSize: SponsorLogoSize;
+    groups: PublicSponsorGroup[];
+    empty?: boolean;
 }
 
 export interface PublicFaqItem {
@@ -262,6 +294,7 @@ export type PublicLandingBlock =
     | PublicCallsBlock
     | PublicTracksBlock
     | PublicCategoryBlock
+    | PublicSponsorsBlock
     | PublicFaqBlock
     | PublicImageGalleryBlock
     | PublicSpacerBlock
@@ -381,6 +414,27 @@ export interface DraftCategoryBlock extends DraftBlockBase {
     align: LandingAlign;
     showCalls: 'show' | 'hide';
     showButton: 'show' | 'hide';
+}
+
+/** Una categoría de patrocinador elegida por un bloque de patrocinadores (`categoryId`), con su clave de lista del cliente. */
+export interface DraftSponsorCategory {
+    key: string;
+    categoryId: string;
+}
+
+/** Bloque de patrocinadores (plan 033, DA-13): todas las categorías (`all`) o solo las elegidas (`custom`). */
+export interface DraftSponsorsBlock extends DraftBlockBase {
+    type: 'sponsors';
+    /** Vacío = el título predeterminado. */
+    title: LocalizedText;
+    mode: 'all' | 'custom';
+    categories: DraftSponsorCategory[];
+    showCategoryNames: 'show' | 'hide';
+    /** Solo cuenta con `all`. */
+    showUncategorized: 'show' | 'hide';
+    tone: LandingTone;
+    align: LandingAlign;
+    logoSize: SponsorLogoSize;
 }
 
 export interface DraftFaqItem {
@@ -546,6 +600,7 @@ export type LandingBlockDraft =
     | DraftCallsBlock
     | DraftTracksBlock
     | DraftCategoryBlock
+    | DraftSponsorsBlock
     | DraftFaqBlock
     | DraftImageGalleryBlock
     | DraftSpacerBlock
@@ -566,6 +621,19 @@ export type NestableBlockDraft = Exclude<
 /* Editor: props y API que monta el panel                              */
 /* ------------------------------------------------------------------ */
 
+/** Un grupo de patrocinadores del evento (una categoría, también vacía; `id` nulo es «Sin categoría») tal como lo lee el editor. */
+export interface PreviewSponsorGroup {
+    id: string | null;
+    name: string;
+    sponsors: PublicSponsor[];
+}
+
+export interface PreviewSponsors {
+    groups: PreviewSponsorGroup[];
+    /** «Sin categoría» en el idioma base del evento. */
+    uncategorizedLabel: string;
+}
+
 export interface PreviewCategory {
     id: string;
     name: string;
@@ -585,6 +653,8 @@ export interface LandingPreviewData {
     tracks: PublicTrack[];
     /** Categorías de propuesta del evento (las archivadas, marcadas) con sus convocatorias publicadas: el editor elige entre ellas. */
     categories?: PreviewCategory[];
+    /** Patrocinadores del evento por categoría: el lienzo dibuja el bloque con ellos y Ajustes los lista. */
+    sponsors?: PreviewSponsors;
     /** Logotipo del evento (si lo tiene), para el encabezado del sitio. */
     logoUrl?: string | null;
     /** Convocatorias publicadas, para elegir las del menú del encabezado. */

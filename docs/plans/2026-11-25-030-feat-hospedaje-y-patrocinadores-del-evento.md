@@ -11,7 +11,7 @@ El equipo del evento necesita registrar dónde puede hospedarse la gente y qué 
 
 **Dentro:** hospedaje (nombre, dirección, descripción, enlace de reserva, tarifa o código de descuento, galería de hasta 10 imágenes, orden); patrocinadores (nombre, logotipo opcional, nivel como categoría del evento, sitio web, orden) con su catálogo de categorías («Nivel»); permisos y aislamiento por organización; auditoría; textos en español e inglés.
 
-**Fuera:** mostrar hospedaje o patrocinadores en la landing o en el sitio público; paquetes de patrocinio, contratos, cobranza y portal del patrocinador (R4, E-25); bloques de hotel con cupo (R4, E-28).
+**Fuera:** mostrar hospedaje en la landing o en el sitio público (los **patrocinadores** sí se publican desde 2026-12-04, como el bloque «Patrocinadores» de la landing, agrupados por categoría: ver plan 033, DA-13); paquetes de patrocinio, contratos, cobranza y portal del patrocinador (R4, E-25); bloques de hotel con cupo (R4, E-28).
 
 ## 2. Punto de partida
 

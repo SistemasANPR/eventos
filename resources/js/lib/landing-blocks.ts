@@ -20,6 +20,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'calls',
     'tracks',
     'category',
+    'sponsors',
     'faq',
     'image_gallery',
     'columns',
@@ -73,6 +74,7 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'calls',
     'tracks',
     'category',
+    'sponsors',
     'faq',
     'image_gallery',
     'spacer',
@@ -102,6 +104,9 @@ export const LANDING_LIMITS = {
     footerLinks: 8,
     menuCalls: 20,
     categoryBlocks: 12,
+    /** Bloques de patrocinadores por landing y categorías que puede elegir cada uno. */
+    sponsorsBlocks: 4,
+    sponsorCategories: 50,
     /** Bloques que se apilan en una columna del contenedor «Columnas». */
     columnBlocks: 6,
     /** Columnas del contenedor: de 1 a 4 (dos por defecto). */
@@ -190,6 +195,19 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
                 align: 'start',
                 showCalls: 'show',
                 showButton: 'show',
+            };
+        case 'sponsors':
+            return {
+                id,
+                type,
+                title: emptyText(locales),
+                mode: 'all',
+                categories: [],
+                showCategoryNames: 'show',
+                showUncategorized: 'show',
+                tone: 'light',
+                align: 'start',
+                logoSize: 'md',
             };
         case 'faq':
             return {
@@ -301,6 +319,10 @@ export function cloneBlock<T extends LandingBlockDraft>(block: T): T {
 
     if (copy.type === 'faq') {
         copy.items = copy.items.map((item) => ({ ...item, key: newClientId() }));
+    }
+
+    if (copy.type === 'sponsors') {
+        copy.categories = copy.categories.map((category) => ({ ...category, key: newClientId() }));
     }
 
     if (copy.type === 'image_gallery') {
@@ -602,7 +624,17 @@ export function canAddToColumn(blocks: LandingBlockDraft[], columnsId: string, c
     );
 }
 
-/** Tipos que ya llegaron a su máximo por landing (hoy, los bloques de categoría): la biblioteca los muestra deshabilitados. */
+/** Máximo de bloques por landing de los tipos que lo tienen (los de categoría y los de patrocinadores). */
+export const TYPE_LIMITS: Partial<Record<LandingBlockType, number>> = {
+    category: LANDING_LIMITS.categoryBlocks,
+    sponsors: LANDING_LIMITS.sponsorsBlocks,
+};
+
+/** Tipos que ya llegaron a su máximo por landing (categoría y patrocinadores): la biblioteca los muestra deshabilitados. */
 export function typesAtLimit(blocks: LandingBlockDraft[]): readonly LandingBlockType[] {
-    return allBlocks(blocks).filter((block) => block.type === 'category').length >= LANDING_LIMITS.categoryBlocks ? ['category'] : [];
+    const all = allBlocks(blocks);
+
+    return (Object.entries(TYPE_LIMITS) as Array<[LandingBlockType, number]>)
+        .filter(([type, max]) => all.filter((block) => block.type === type).length >= max)
+        .map(([type]) => type);
 }
