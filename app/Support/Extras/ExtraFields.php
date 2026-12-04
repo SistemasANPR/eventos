@@ -55,6 +55,7 @@ final class ExtraFields
         return ExtraFieldDefinition::query()
             ->where('event_id', $event->id)
             ->where('scope', $scope)
+            ->whereNull('fixed_key')
             ->orderBy('position')
             ->get()
             ->all();

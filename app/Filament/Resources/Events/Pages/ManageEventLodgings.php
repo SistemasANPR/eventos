@@ -9,12 +9,12 @@ use App\Actions\Lodgings\DeleteLodging;
 use App\Actions\Lodgings\UpdateLodging;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Support\ActionErrors;
-use App\Filament\Support\ExtraFieldDefinitionsAction;
 use App\Filament\Support\ExtraFieldsInput;
 use App\Models\Event;
 use App\Models\ExtraFieldDefinition;
 use App\Models\Lodging;
 use App\Models\LodgingImage;
+use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
 use App\Support\Lodgings\LodgingRules;
 use BackedEnum;
@@ -67,17 +67,18 @@ class ManageEventLodgings extends ManageRelatedRecords
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('images')->withCount('images'))
             ->columns([
-                TextColumn::make('position')->label(__('lodgings.columns.position'))->sortable(),
+                TextColumn::make('position')->label(__('lodgings.columns.position'))->sortable()->visible(fn (): bool => $this->shows('position')),
                 // Miniatura de la primera imagen y cuántas tiene: el disco es privado, la miniatura va incrustada.
                 ImageColumn::make('cover')
                     ->label(__('lodgings.columns.images'))
                     ->state(fn (Lodging $record): ?string => MediaThumbnail::dataUri($record->images->first()?->path))
-                    ->imageSize(40),
-                TextColumn::make('images_count')->label(__('lodgings.columns.images_count'))->badge()->toggleable(isToggledHiddenByDefault: true),
+                    ->imageSize(40)
+                    ->visible(fn (): bool => $this->shows('images')),
+                TextColumn::make('images_count')->label(__('lodgings.columns.images_count'))->badge()->toggleable(isToggledHiddenByDefault: true)->visible(fn (): bool => $this->shows('images')),
                 TextColumn::make('name')->label(__('lodgings.columns.name'))->searchable()->weight('medium'),
-                TextColumn::make('address')->label(__('lodgings.columns.address'))->toggleable(),
-                TextColumn::make('rate')->label(__('lodgings.columns.rate'))->toggleable(),
-                TextColumn::make('booking_url')->label(__('lodgings.columns.booking_url'))->url(fn (Lodging $record): ?string => $record->booking_url, shouldOpenInNewTab: true)->limit(40)->toggleable(),
+                TextColumn::make('address')->label(__('lodgings.columns.address'))->toggleable()->visible(fn (): bool => $this->shows('address')),
+                TextColumn::make('rate')->label(__('lodgings.columns.rate'))->toggleable()->visible(fn (): bool => $this->shows('rate')),
+                TextColumn::make('booking_url')->label(__('lodgings.columns.booking_url'))->url(fn (Lodging $record): ?string => $record->booking_url, shouldOpenInNewTab: true)->limit(40)->toggleable()->visible(fn (): bool => $this->shows('booking_url')),
             ])
             ->defaultSort('position')
             ->paginationPageOptions([25, 50, 100])
@@ -90,38 +91,62 @@ class ManageEventLodgings extends ManageRelatedRecords
     /** @return array<int, Action> */
     protected function getHeaderActions(): array
     {
-        return [ExtraFieldDefinitionsAction::make(ExtraFieldDefinition::SCOPE_LODGING, fn (): Event => $this->event()), $this->createAction()];
+        return [$this->formAction(), $this->createAction()];
     }
 
-    /** @return array<int, mixed> */
+    /**
+     * Los campos del formulario, en el orden y con las etiquetas que definió el evento (plan 030, DA-8): los fijos de aquí
+     * y las preguntas propias; los ocultos no salen.
+     *
+     * @return array<int, mixed>
+     */
     private function components(): array
     {
-        return [
-            TextInput::make('name')->label(__('lodgings.fields.name'))->required()->maxLength(160),
-            TextInput::make('address')->label(__('lodgings.fields.address'))->maxLength(255),
-            Textarea::make('description')->label(__('lodgings.fields.description'))->rows(3)->maxLength(2000),
-            TextInput::make('booking_url')->label(__('lodgings.fields.booking_url'))->helperText(__('lodgings.fields.booking_url_help'))->url()->maxLength(2048),
-            TextInput::make('rate')->label(__('lodgings.fields.rate'))->maxLength(160),
+        return ExtraFieldsInput::arrange($this->event(), ExtraFieldDefinition::SCOPE_LODGING, [
+            'name' => TextInput::make('name')->label(__('lodgings.fields.name'))->required()->maxLength(160),
+            'address' => TextInput::make('address')->label(__('lodgings.fields.address'))->maxLength(255),
+            'description' => Textarea::make('description')->label(__('lodgings.fields.description'))->rows(3)->maxLength(2000),
+            'booking_url' => TextInput::make('booking_url')->label(__('lodgings.fields.booking_url'))->helperText(__('lodgings.fields.booking_url_help'))->url()->maxLength(2048),
+            'rate' => TextInput::make('rate')->label(__('lodgings.fields.rate'))->maxLength(160),
             // Las imágenes actuales se muestran con su miniatura y se marcan para quitarlas una a una.
-            CheckboxList::make('remove_images')
-                ->label(__('lodgings.fields.remove_images'))
-                ->options(fn (?Model $record): array => $record instanceof Lodging ? self::currentImages($record) : [])
-                ->allowHtml()
-                ->columns(5)
-                ->visible(fn (?Model $record): bool => $record instanceof Lodging && $record->images()->exists()),
-            // No se guardan en el disco del formulario: las sube `StoreProgramImage`, que decide por el contenido.
-            FileUpload::make('images')
-                ->label(__('lodgings.fields.images'))
-                ->helperText(__('lodgings.fields.images_help', ['max' => LodgingRules::MAX_IMAGES]))
-                ->image()
-                ->multiple()
-                ->maxFiles(LodgingRules::MAX_IMAGES)
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                ->maxSize(2 * 1024)
-                ->storeFiles(false),
-            TextInput::make('position')->label(__('lodgings.fields.position'))->helperText(__('lodgings.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
-            ...ExtraFieldsInput::components($this->event(), ExtraFieldDefinition::SCOPE_LODGING),
-        ];
+            'images' => [
+                // No se guardan en el disco del formulario: las sube `StoreProgramImage`, que decide por el contenido.
+                FileUpload::make('images')
+                    ->label(__('lodgings.fields.images'))
+                    ->helperText(__('lodgings.fields.images_help', ['max' => LodgingRules::MAX_IMAGES]))
+                    ->image()
+                    ->multiple()
+                    ->maxFiles(LodgingRules::MAX_IMAGES)
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(2 * 1024)
+                    ->storeFiles(false),
+                CheckboxList::make('remove_images')
+                    ->label(__('lodgings.fields.remove_images'))
+                    ->options(fn (?Model $record): array => $record instanceof Lodging ? self::currentImages($record) : [])
+                    ->allowHtml()
+                    ->columns(5)
+                    ->visible(fn (?Model $record): bool => $record instanceof Lodging && $record->images()->exists()),
+            ],
+            'position' => TextInput::make('position')->label(__('lodgings.fields.position'))->helperText(__('lodgings.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
+        ]);
+    }
+
+    /** Si el formulario del evento muestra ese campo fijo (uno oculto tampoco se lista). */
+    private function shows(string $key): bool
+    {
+        return FormFields::fixed($this->event(), ExtraFieldDefinition::SCOPE_LODGING)[$key]['visible'] ?? true;
+    }
+
+    /** Botón «Editar formulario»: lleva al editor de los campos y las preguntas del formulario de hospedajes. */
+    private function formAction(): Action
+    {
+        return Action::make('editForm')
+            ->label(__('form_questions.editor.button'))
+            ->icon(Heroicon::OutlinedClipboardDocumentList)
+            ->color('gray')
+            ->outlined()
+            ->url(fn (): string => EventResource::getUrl('lodging-form', ['record' => $this->event()]))
+            ->visible(fn (): bool => Gate::allows('manage', [ExtraFieldDefinition::class, $this->event(), ExtraFieldDefinition::SCOPE_LODGING]));
     }
 
     /**

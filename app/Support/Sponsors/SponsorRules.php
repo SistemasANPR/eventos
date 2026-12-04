@@ -7,7 +7,11 @@ namespace App\Support\Sponsors;
 use App\Models\SponsorCategory;
 use Closure;
 
-/** Reglas y limpieza de los datos de un patrocinador (plan 030, CA-030-5, CA-030-11). Las usan las Actions de alta y edición. */
+/**
+ * Reglas y limpieza de los datos de un patrocinador (plan 030, CA-030-5, CA-030-11). Las usan las Actions de alta y edición.
+ * El formulario del evento (`FormFields::fixed`, plan 030 DA-8) decide qué campos se piden: uno oculto no se pide ni se
+ * guarda, y uno obligatorio se exige (el nombre siempre).
+ */
 final class SponsorRules
 {
     public const TEXT_FIELDS = ['name', 'website_url'];
@@ -15,19 +19,60 @@ final class SponsorRules
     /** Campos que se guardan tal cual vienen en `$data` (el vacío pasa a nulo salvo el nombre). */
     private const STORED_FIELDS = ['name', 'website_url', 'sponsor_category_id', 'position'];
 
+    /** Qué claves de `$data` pertenecen a cada campo fijo (el logotipo trae también su casilla de quitar). */
+    private const FIELD_KEYS = [
+        'sponsor_category_id' => ['sponsor_category_id'],
+        'website_url' => ['website_url'],
+        'logo' => ['logo', 'remove_logo'],
+        'position' => ['position'],
+    ];
+
     /**
      * @param  string  $eventId  evento del patrocinador: su nivel (categoría) debe ser de ese mismo evento
+     * @param  array<string, array{visible: bool, required: bool, label: string}>  $form  ajustes del formulario del evento
      * @return array<string, list<mixed>>
      */
-    public static function rules(string $eventId): array
+    public static function rules(string $eventId, array $form = []): array
     {
+        $required = static fn (string $key): bool => ($form[$key]['required'] ?? false) === true;
+
         return [
             'name' => ['required', 'string', 'max:160'],
             // Solo http y https: nada de `javascript:` ni otros esquemas.
-            'website_url' => ['nullable', 'string', 'max:2048', 'url:http,https'],
-            'sponsor_category_id' => ['nullable', 'string', self::categoryOfEvent($eventId)],
+            'website_url' => [$required('website_url') ? 'required' : 'nullable', 'string', 'max:2048', 'url:http,https'],
+            'sponsor_category_id' => [$required('sponsor_category_id') ? 'required' : 'nullable', 'string', self::categoryOfEvent($eventId)],
             'position' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ];
+    }
+
+    /**
+     * Nombres de los campos en los mensajes de error: la etiqueta que les puso el evento.
+     *
+     * @param  array<string, array{visible: bool, required: bool, label: string}>  $form
+     * @return array<string, string>
+     */
+    public static function attributes(array $form): array
+    {
+        return array_map(static fn (array $field): string => $field['label'], $form);
+    }
+
+    /**
+     * Quita de `$data` lo que pertenece a un campo oculto del formulario: no se pide ni se guarda (y en una edición
+     * conserva lo que ya tenía).
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, array{visible: bool, required: bool, label: string}>  $form
+     * @return array<string, mixed>
+     */
+    public static function visibleOnly(array $data, array $form): array
+    {
+        foreach (self::FIELD_KEYS as $field => $keys) {
+            if (($form[$field]['visible'] ?? true) === false) {
+                $data = array_diff_key($data, array_flip($keys));
+            }
+        }
+
+        return $data;
     }
 
     /**

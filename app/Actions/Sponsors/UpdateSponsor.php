@@ -12,6 +12,7 @@ use App\Models\Sponsor;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use App\Support\Sponsors\SponsorRules;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
@@ -54,10 +55,16 @@ final class UpdateSponsor
                 $sponsor = DB::transaction(function () use ($actor, $sponsor, $event, $data, &$storedLogo, &$replacedLogo, &$storedExtras, &$removedExtras): Sponsor {
                     $sponsor->refresh();
 
+                    // El formulario del evento decide qué se pide: lo oculto no cambia y lo obligatorio se exige.
+                    $form = FormFields::fixed($event, ExtraFieldDefinition::SCOPE_SPONSOR);
+                    $data = SponsorRules::visibleOnly($data, $form);
+
                     $given = SponsorRules::trimmed($data);
                     $validated = Validator::make(
                         [...$sponsor->only([...SponsorRules::TEXT_FIELDS, 'sponsor_category_id', 'position']), ...$given],
-                        SponsorRules::rules($event->id),
+                        SponsorRules::rules($event->id, $form),
+                        [],
+                        SponsorRules::attributes($form),
                     )->validate();
 
                     $attributes = SponsorRules::forStorage(array_intersect_key($validated, $given));
@@ -73,6 +80,12 @@ final class UpdateSponsor
                         $replacedLogo = $sponsor->logo_path;
                         $attributes['logo_path'] = null;
                         $logoChanged = true;
+                    }
+
+                    $keepsLogo = $logo instanceof UploadedFile || ($sponsor->logo_path !== null && ($data['remove_logo'] ?? false) !== true);
+
+                    if (($form['logo']['required'] ?? false) && ! $keepsLogo) {
+                        throw ValidationException::withMessages(['logo' => __('form_questions.errors.file_required', ['label' => $form['logo']['label']])]);
                     }
 
                     // Sin la clave, las respuestas a las preguntas del evento no cambian; con ella, se aplican (ver `ExtraFields`).

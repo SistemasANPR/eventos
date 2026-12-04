@@ -9,13 +9,16 @@ use App\Models\ExtraFieldDefinition;
 use App\Models\Lodging;
 use App\Models\Sponsor;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Component;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 
@@ -29,57 +32,116 @@ use Illuminate\Http\UploadedFile;
 final class ExtraFieldsInput
 {
     /**
-     * Un campo por pregunta del evento y módulo, en su orden (ninguno si el evento no definió preguntas).
+     * Los campos del formulario del módulo, en el orden que definió el evento (plan 030, DA-8): cada campo fijo (que
+     * arma la pantalla, por su clave) con la etiqueta, la ayuda y la obligatoriedad de sus ajustes, y cada pregunta propia
+     * según su tipo. Los campos ocultos no salen. Las fotos y los PDF los exige la Action, no el formulario.
      *
-     * @return list<CheckboxList|DatePicker|FileUpload|Select|Textarea|TextInput|Toggle>
+     * @param  array<string, Component|list<Component>>  $fixed  los campos fijos de la pantalla, por clave (`FormFields::fixedKeys`); si un campo trae otros con él (la casilla de quitar el logotipo), el primero es el campo y los demás lo acompañan
+     * @return list<Component>
      */
-    public static function components(Event $event, string $scope): array
+    public static function arrange(Event $event, string $scope, array $fixed): array
     {
         $components = [];
 
-        foreach (ExtraFields::definitions($event, $scope) as $definition) {
-            $id = $definition->id;
-            $name = "extra_fields.{$id}";
+        foreach (FormFields::resolve($event, $scope) as $field) {
+            if (! $field['visible']) {
+                continue;
+            }
 
-            if ($definition->isFile()) {
-                $isPhoto = $definition->type === ExtraFieldDefinition::TYPE_PHOTO;
-                // No se guarda en el disco del formulario: la sube la Action, que decide por el contenido.
-                $upload = FileUpload::make($name)
-                    ->label($definition->label)
-                    ->helperText(fn (?Model $record): string => self::hasFile($record, $id)
-                        ? __('form_questions.file_current')
-                        : __($isPhoto ? 'form_questions.photo_help' : 'form_questions.file_help'))
-                    ->maxSize(2 * 1024)
-                    ->storeFiles(false);
-                $components[] = $isPhoto
-                    ? $upload->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                    : $upload->acceptedFileTypes(['application/pdf']);
-                $components[] = Toggle::make("extra_remove.{$id}")
-                    ->label(__('form_questions.remove_file', ['label' => $definition->label]))
-                    ->visible(fn (?Model $record): bool => self::hasFile($record, $id) && ! $definition->required);
+            if ($field['kind'] === 'custom') {
+                array_push($components, ...self::customComponents($field));
 
                 continue;
             }
 
-            $components[] = match ($definition->type) {
-                ExtraFieldDefinition::TYPE_LONG_TEXT => Textarea::make($name)->rows(3)->maxLength(ExtraFields::MAX_LONG_TEXT),
-                ExtraFieldDefinition::TYPE_NUMBER => TextInput::make($name)->numeric()
-                    ->minValue(is_numeric($definition->config['min'] ?? null) ? $definition->config['min'] : null)
-                    ->maxValue(is_numeric($definition->config['max'] ?? null) ? $definition->config['max'] : null),
-                ExtraFieldDefinition::TYPE_DATE => DatePicker::make($name),
-                ExtraFieldDefinition::TYPE_CHECKBOX => Toggle::make($name)->accepted($definition->required),
-                ExtraFieldDefinition::TYPE_SINGLE_CHOICE => Select::make($name)->options($definition->options())->native(false),
-                ExtraFieldDefinition::TYPE_MULTIPLE_CHOICE => CheckboxList::make($name)->options($definition->options()),
-                default => TextInput::make($name)->maxLength(ExtraFields::MAX_SHORT_TEXT),
-            };
-            $field = $components[array_key_last($components)];
-            $field->label($definition->label);
+            $entry = $fixed[$field['key']] ?? null;
+            $parts = is_array($entry) ? array_values($entry) : ($entry === null ? [] : [$entry]);
+            $component = $parts[0] ?? null;
 
-            // La casilla obligatoria se exige con `accepted`; las demás, con `required`. Los archivos los exige la Action.
-            if ($definition->required && $definition->type !== ExtraFieldDefinition::TYPE_CHECKBOX) {
-                $field->required();
+            if (! $component instanceof Component) {
+                continue;
             }
+
+            if ($component instanceof Field) {
+                $component->label($field['label']);
+
+                if ($field['help'] !== null) {
+                    $component->helperText($field['help']);
+                }
+
+                if ($field['required'] && ! $component instanceof FileUpload) {
+                    $component->required();
+                }
+            }
+
+            array_push($components, ...$parts);
         }
+
+        return $components;
+    }
+
+    /**
+     * Los campos de una pregunta propia (uno, y la casilla de quitar el archivo en las de foto o PDF).
+     *
+     * @param  array{id: ?string, label: string, help: ?string, required: bool, definition: ?ExtraFieldDefinition}  $field
+     * @return list<CheckboxList|DatePicker|FileUpload|Select|Textarea|TextInput|Toggle>
+     */
+    private static function customComponents(array $field): array
+    {
+        $definition = $field['definition'];
+
+        if (! $definition instanceof ExtraFieldDefinition) {
+            return [];
+        }
+
+        $id = $definition->id;
+        $name = "extra_fields.{$id}";
+        $components = [];
+
+        if ($definition->isFile()) {
+            $isPhoto = $definition->type === ExtraFieldDefinition::TYPE_PHOTO;
+            $help = $field['help'];
+            // No se guarda en el disco del formulario: la sube la Action, que decide por el contenido.
+            $upload = FileUpload::make($name)
+                ->label($field['label'])
+                ->helperText(fn (?Model $record): string => self::hasFile($record, $id)
+                    ? __('form_questions.file_current')
+                    : ($help ?? __($isPhoto ? 'form_questions.photo_help' : 'form_questions.file_help')))
+                ->maxSize(2 * 1024)
+                ->storeFiles(false);
+            $components[] = $isPhoto
+                ? $upload->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                : $upload->acceptedFileTypes(['application/pdf']);
+            $components[] = Toggle::make("extra_remove.{$id}")
+                ->label(__('form_questions.remove_file', ['label' => $field['label']]))
+                ->visible(fn (?Model $record): bool => self::hasFile($record, $id) && ! $definition->required);
+
+            return $components;
+        }
+
+        $input = match ($definition->type) {
+            ExtraFieldDefinition::TYPE_LONG_TEXT => Textarea::make($name)->rows(3)->maxLength(ExtraFields::MAX_LONG_TEXT),
+            ExtraFieldDefinition::TYPE_NUMBER => TextInput::make($name)->numeric()
+                ->minValue(is_numeric($definition->config['min'] ?? null) ? $definition->config['min'] : null)
+                ->maxValue(is_numeric($definition->config['max'] ?? null) ? $definition->config['max'] : null),
+            ExtraFieldDefinition::TYPE_DATE => DatePicker::make($name),
+            ExtraFieldDefinition::TYPE_CHECKBOX => Toggle::make($name)->accepted($definition->required),
+            ExtraFieldDefinition::TYPE_SINGLE_CHOICE => Select::make($name)->options($definition->options())->native(false),
+            ExtraFieldDefinition::TYPE_MULTIPLE_CHOICE => CheckboxList::make($name)->options($definition->options()),
+            default => TextInput::make($name)->maxLength(ExtraFields::MAX_SHORT_TEXT),
+        };
+        $input->label($field['label']);
+
+        if ($field['help'] !== null) {
+            $input->helperText($field['help']);
+        }
+
+        // La casilla obligatoria se exige con `accepted`; las demás, con `required`. Los archivos los exige la Action.
+        if ($definition->required && $definition->type !== ExtraFieldDefinition::TYPE_CHECKBOX) {
+            $input->required();
+        }
+
+        $components[] = $input;
 
         return $components;
     }

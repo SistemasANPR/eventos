@@ -8,6 +8,8 @@ use App\Filament\Resources\Events\Pages\CreateEvent;
 use App\Filament\Resources\Events\Pages\EditCallLanding;
 use App\Filament\Resources\Events\Pages\EditEvent;
 use App\Filament\Resources\Events\Pages\EditEventLanding;
+use App\Filament\Resources\Events\Pages\EditEventLodgingForm;
+use App\Filament\Resources\Events\Pages\EditEventSponsorForm;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Filament\Resources\Events\Pages\ManageEventActivities;
 use App\Filament\Resources\Events\Pages\ManageEventActivityCategories;
@@ -130,6 +132,9 @@ class EventResource extends Resource
             'lodgings' => ManageEventLodgings::route('/{record}/lodgings'),
             'sponsors' => ManageEventSponsors::route('/{record}/sponsors'),
             'sponsor-categories' => ManageEventSponsorCategories::route('/{record}/sponsor-categories'),
+            // Editor del formulario de cada módulo: sus campos fijos y las preguntas del evento (plan 030, F5).
+            'lodging-form' => EditEventLodgingForm::route('/{record}/lodging-form'),
+            'sponsor-form' => EditEventSponsorForm::route('/{record}/sponsor-form'),
             // Catálogos de categorías del programa (plan 021, F1).
             'speaker-categories' => ManageEventSpeakerCategories::route('/{record}/speaker-categories'),
             'activity-categories' => ManageEventActivityCategories::route('/{record}/activity-categories'),

@@ -13,6 +13,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use App\Support\Lodgings\LodgingRules;
 use App\Support\Lodgings\StoresLodgingImages;
 use App\Support\Tenancy\CurrentOrganization;
@@ -53,10 +54,16 @@ final class UpdateLodging
                 $lodging = DB::transaction(function () use ($actor, $lodging, $event, $data, &$stored, &$removedPaths): Lodging {
                     $lodging->refresh();
 
+                    // El formulario del evento decide qué se pide: lo oculto no cambia y lo obligatorio se exige.
+                    $form = FormFields::fixed($event, ExtraFieldDefinition::SCOPE_LODGING);
+                    $data = LodgingRules::visibleOnly($data, $form);
+
                     $given = LodgingRules::trimmed($data);
                     $validated = Validator::make(
                         [...$lodging->only([...LodgingRules::TEXT_FIELDS, 'position']), ...$given],
-                        LodgingRules::rules(),
+                        LodgingRules::rules($form),
+                        [],
+                        LodgingRules::attributes($form),
                     )->validate();
 
                     $attributes = LodgingRules::forStorage(array_intersect_key($validated, $given));
@@ -81,10 +88,13 @@ final class UpdateLodging
                         : LodgingImage::query()->where('lodging_id', $lodging->id)->whereKey($removeIds)->get();
                     $files = $this->uploadedImages($data);
 
-                    $this->assertWithinLimit(
-                        LodgingImage::query()->where('lodging_id', $lodging->id)->count() - $toRemove->count(),
-                        count($files),
-                    );
+                    $remaining = LodgingImage::query()->where('lodging_id', $lodging->id)->count() - $toRemove->count();
+
+                    $this->assertWithinLimit($remaining, count($files));
+
+                    if (($form['images']['required'] ?? false) && $remaining + count($files) < 1) {
+                        throw ValidationException::withMessages(['images' => __('form_questions.errors.file_required', ['label' => $form['images']['label']])]);
+                    }
 
                     foreach ($toRemove as $image) {
                         $removedPaths[] = $image->path;

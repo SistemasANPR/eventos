@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use App\Support\Lodgings\LodgingRules;
 use App\Support\Lodgings\StoresLodgingImages;
 use App\Support\Tenancy\CurrentOrganization;
@@ -49,12 +50,20 @@ final class CreateLodging
                     // Se bloquea el evento para que dos altas simultáneas no tomen el mismo orden.
                     Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
-                    $validated = Validator::make(LodgingRules::trimmed($data), LodgingRules::rules())->validate();
+                    // El formulario del evento decide qué se pide: lo oculto no se guarda y lo obligatorio se exige.
+                    $form = FormFields::fixed($event, ExtraFieldDefinition::SCOPE_LODGING);
+                    $data = LodgingRules::visibleOnly($data, $form);
+
+                    $validated = Validator::make(LodgingRules::trimmed($data), LodgingRules::rules($form), [], LodgingRules::attributes($form))->validate();
                     $attributes = LodgingRules::forStorage($validated);
                     $attributes['position'] ??= ((int) Lodging::query()->where('event_id', $event->id)->max('position')) + 1;
 
                     $files = $this->uploadedImages($data);
                     $this->assertWithinLimit(0, count($files));
+
+                    if (($form['images']['required'] ?? false) && $files === []) {
+                        throw ValidationException::withMessages(['images' => __('form_questions.errors.file_required', ['label' => $form['images']['label']])]);
+                    }
 
                     $unused = [];
                     $attributes['extra_fields'] = ExtraFields::resolve(

@@ -12,6 +12,7 @@ use App\Models\Sponsor;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use App\Support\Sponsors\SponsorRules;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
@@ -51,11 +52,19 @@ final class CreateSponsor
                     // Se bloquea el evento para que dos altas simultáneas no tomen el mismo orden.
                     Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
-                    $validated = Validator::make(SponsorRules::trimmed($data), SponsorRules::rules($event->id))->validate();
+                    // El formulario del evento decide qué se pide: lo oculto no se guarda y lo obligatorio se exige.
+                    $form = FormFields::fixed($event, ExtraFieldDefinition::SCOPE_SPONSOR);
+                    $data = SponsorRules::visibleOnly($data, $form);
+
+                    $validated = Validator::make(SponsorRules::trimmed($data), SponsorRules::rules($event->id, $form), [], SponsorRules::attributes($form))->validate();
                     $attributes = SponsorRules::forStorage($validated);
                     $attributes['position'] ??= ((int) Sponsor::query()->where('event_id', $event->id)->max('position')) + 1;
 
                     $logo = $data['logo'] ?? null;
+
+                    if (($form['logo']['required'] ?? false) && ! $logo instanceof UploadedFile) {
+                        throw ValidationException::withMessages(['logo' => __('form_questions.errors.file_required', ['label' => $form['logo']['label']])]);
+                    }
 
                     if ($logo instanceof UploadedFile) {
                         $storedLogo = $this->storeLogo($logo, $event);

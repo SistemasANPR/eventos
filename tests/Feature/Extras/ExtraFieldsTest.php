@@ -10,8 +10,11 @@ use App\Actions\Sponsors\CreateSponsor;
 use App\Actions\Sponsors\DeleteSponsor;
 use App\Actions\Sponsors\UpdateSponsor;
 use App\Enums\OrganizationRole;
+use App\Filament\Resources\Events\Pages\EditEventLodgingForm;
+use App\Filament\Resources\Events\Pages\EditEventSponsorForm;
 use App\Filament\Resources\Events\Pages\ManageEventLodgings;
 use App\Filament\Resources\Events\Pages\ManageEventSponsors;
+use App\Filament\Support\FormFieldsEditor;
 use App\Models\Event;
 use App\Models\ExtraFieldDefinition;
 use App\Models\Lodging;
@@ -66,6 +69,45 @@ function defineQuestions(User $actor, Event $event, string $scope, array $items)
     return app(SaveExtraFieldDefinitions::class)->handle($actor, $event, $scope, $items);
 }
 
+/**
+ * Una pregunta propia nueva (o existente, con su id) tal como la trae el editor del formulario.
+ *
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function editorQuestion(string $label, string $type, ?string $id = null, array $extra = []): array
+{
+    return [
+        'kind' => 'custom',
+        'key' => null,
+        'id' => $id,
+        'type' => $type,
+        'labels' => ['es' => $label],
+        'helps' => [],
+        'required' => false,
+        'visible' => true,
+        ...$extra,
+    ];
+}
+
+/**
+ * Guarda el formulario desde la página del editor: los campos fijos tal como están más estas preguntas propias, en ese
+ * orden.
+ *
+ * @param  class-string  $page
+ * @param  list<array<string, mixed>>  $questions
+ */
+function saveInEditor(string $page, Event $event, array $questions): void
+{
+    $scope = $page === EditEventLodgingForm::class ? 'lodging' : 'sponsor';
+    $fixed = array_values(array_filter(FormFieldsEditor::state($event, $scope), fn (array $item): bool => $item['kind'] === 'fixed'));
+
+    Livewire::test($page, ['record' => $event->id])
+        ->fillForm(['fields' => [...$fixed, ...$questions]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+}
+
 dataset('extra_owners', [
     'hospedaje' => [[CreateLodging::class, UpdateLodging::class, DeleteLodging::class, Lodging::class, 'lodging']],
     'patrocinador' => [[CreateSponsor::class, UpdateSponsor::class, DeleteSponsor::class, Sponsor::class, 'sponsor']],
@@ -74,6 +116,7 @@ dataset('extra_owners', [
 it('CA-030-18: an admin defines the questions of the event, in order, and a later save keeps the identity of the existing ones', function (array $classes): void {
     [, , , , $scope] = $classes;
     [$organization, $event, $admin] = formScenario();
+    $offset = $scope === 'lodging' ? 7 : 5;
     CurrentOrganization::set($organization);
 
     $saved = defineQuestions($admin, $event, $scope, [
@@ -83,9 +126,9 @@ it('CA-030-18: an admin defines the questions of the event, in order, and a late
 
     expect($saved)->toHaveCount(2)
         ->and($saved[0]->label)->toBe('Teléfono')
-        ->and($saved[0]->position)->toBe(1)
+        ->and($saved[0]->position)->toBe($offset + 1)
         ->and($saved[1]->type)->toBe('photo')
-        ->and($saved[1]->position)->toBe(2)
+        ->and($saved[1]->position)->toBe($offset + 2)
         ->and($saved[0]->scope)->toBe($scope);
 
     // Se reordena y se renombra una: conserva su identificador.
@@ -96,7 +139,7 @@ it('CA-030-18: an admin defines the questions of the event, in order, and a late
 
     expect($again[0]->id)->toBe($saved[1]->id)
         ->and($again[0]->label)->toBe('Foto de la fachada')
-        ->and($again[0]->position)->toBe(1)
+        ->and($again[0]->position)->toBe($offset + 1)
         ->and(ExtraFieldDefinition::query()->where('event_id', $event->id)->count())->toBe(2);
 })->with('extra_owners');
 
@@ -326,13 +369,14 @@ it('CA-030-18: in the lodging panel the admin defines the questions and the form
     Filament::setTenant($organization);
     CurrentOrganization::set($organization);
 
-    $component = Livewire::test(ManageEventLodgings::class, ['record' => $event->id]);
-    $component->callAction('extraFields', ['questions' => [
-        ['label' => 'Teléfono', 'type' => 'short_text'],
-        ['label' => 'Fachada', 'type' => 'photo'],
-    ]])->assertHasNoActionErrors();
+    saveInEditor(EditEventLodgingForm::class, $event, [
+        editorQuestion('Teléfono', 'short_text'),
+        editorQuestion('Fachada', 'photo'),
+    ]);
 
-    [$phone, $facade] = ExtraFieldDefinition::query()->where('event_id', $event->id)->orderBy('position')->get()->all();
+    $component = Livewire::test(ManageEventLodgings::class, ['record' => $event->id]);
+
+    [$phone, $facade] = ExtraFieldDefinition::query()->where('event_id', $event->id)->whereNull('fixed_key')->orderBy('position')->get()->all();
 
     expect($phone->scope)->toBe('lodging');
 
@@ -371,11 +415,9 @@ it('CA-030-18: in the sponsor panel the admin defines the questions, the form sh
     Filament::setTenant($organization);
     CurrentOrganization::set($organization);
 
-    $component = Livewire::test(ManageEventSponsors::class, ['record' => $event->id]);
-    $component->callAction('extraFields', ['questions' => [['label' => 'Contacto', 'type' => 'short_text'], ['label' => 'Stand', 'type' => 'photo']]])
-        ->assertHasNoActionErrors();
+    saveInEditor(EditEventSponsorForm::class, $event, [editorQuestion('Contacto', 'short_text'), editorQuestion('Stand', 'photo')]);
 
-    [$contact, $stand] = ExtraFieldDefinition::query()->where('event_id', $event->id)->orderBy('position')->get()->all();
+    [$contact, $stand] = ExtraFieldDefinition::query()->where('event_id', $event->id)->whereNull('fixed_key')->orderBy('position')->get()->all();
 
     $component = Livewire::test(ManageEventSponsors::class, ['record' => $event->id]);
     $component->callAction('createSponsor', ['name' => 'Acme', 'extra_fields' => [$contact->id => 'Ana', $stand->id => [extraPhoto()]]])
@@ -388,22 +430,21 @@ it('CA-030-18: in the sponsor panel the admin defines the questions, the form sh
         ->and(Storage::disk(MediaDisk::name())->exists($path))->toBeTrue();
 
     // Se quita la pregunta de la foto desde el botón: su foto desaparece del disco y el contacto se queda.
-    $component->callAction('extraFields', ['questions' => [['id' => $contact->id, 'label' => 'Contacto', 'type' => 'short_text']]])
-        ->assertHasNoActionErrors();
+    saveInEditor(EditEventSponsorForm::class, $event, [editorQuestion('Contacto', 'short_text', $contact->id)]);
 
     expect($sponsor->fresh()->extra_fields)->toBe([$contact->id => 'Ana'])
         ->and(Storage::disk(MediaDisk::name())->exists($path))->toBeFalse();
 });
 
-it('CA-030-20: a reviewer does not see the questions button; an organizer does', function (): void {
+it('CA-030-20: a reviewer does not see the edit-form button; an organizer does', function (): void {
     [$organization, $event, $organizer] = formScenario(OrganizationRole::Organizer);
     Auth::login($organizer);
     Filament::setCurrentPanel('admin');
     Filament::setTenant($organization);
     CurrentOrganization::set($organization);
 
-    Livewire::test(ManageEventLodgings::class, ['record' => $event->id])->assertActionVisible('extraFields');
-    Livewire::test(ManageEventSponsors::class, ['record' => $event->id])->assertActionVisible('extraFields');
+    Livewire::test(ManageEventLodgings::class, ['record' => $event->id])->assertActionVisible('editForm');
+    Livewire::test(ManageEventSponsors::class, ['record' => $event->id])->assertActionVisible('editForm');
 });
 
 it('the migration turns the per-record list of the first version into answers to shared questions', function (): void {
@@ -426,7 +467,7 @@ it('the migration turns the per-record list of the first version into answers to
     $migration = require base_path('database/migrations/2026_12_01_100000_create_extra_field_definitions.php');
     (new ReflectionMethod($migration, 'convert'))->invoke($migration, 'lodgings', 'lodging');
 
-    $questions = ExtraFieldDefinition::query()->where('event_id', $event->id)->orderBy('position')->get();
+    $questions = ExtraFieldDefinition::query()->where('event_id', $event->id)->whereNull('fixed_key')->orderBy('position')->get();
     [$phone, $facade] = $questions->all();
 
     expect($questions->pluck('label')->all())->toBe(['Teléfono', 'Fachada'])
@@ -604,25 +645,24 @@ it('CA-030-18: the order of the questions is the order of the form and a reorder
     Filament::setTenant($organization);
     CurrentOrganization::set($organization);
 
-    $component = Livewire::test(ManageEventLodgings::class, ['record' => $event->id]);
-    $component->callAction('extraFields', ['questions' => [
-        ['label' => 'Primera', 'type' => 'short_text', 'required' => false],
-        ['label' => 'Segunda', 'type' => 'number', 'required' => true, 'config' => ['min' => '1', 'max' => '9']],
-        ['label' => 'Tercera', 'type' => 'single_choice', 'required' => false, 'config' => ['options' => [['label' => 'Si'], ['label' => 'No']]]],
-    ]])->assertHasNoActionErrors();
+    saveInEditor(EditEventLodgingForm::class, $event, [
+        editorQuestion('Primera', 'short_text'),
+        editorQuestion('Segunda', 'number', null, ['required' => true, 'config' => ['min' => '1', 'max' => '9']]),
+        editorQuestion('Tercera', 'single_choice', null, ['config' => ['options' => [['label' => 'Si'], ['label' => 'No']]]]),
+    ]);
 
-    [$first, $second, $third] = ExtraFieldDefinition::query()->where('event_id', $event->id)->orderBy('position')->get()->all();
+    [$first, $second, $third] = ExtraFieldDefinition::query()->where('event_id', $event->id)->whereNull('fixed_key')->orderBy('position')->get()->all();
 
     expect($second->required)->toBeTrue()
         ->and($second->config)->toBe(['min' => 1, 'max' => 9]);
 
-    $component->callAction('extraFields', ['questions' => [
-        ['id' => $third->id, 'label' => 'Tercera', 'type' => 'single_choice', 'required' => false, 'config' => ['options' => $third->config['options']]],
-        ['id' => $first->id, 'label' => 'Primera', 'type' => 'short_text', 'required' => false],
-        ['id' => $second->id, 'label' => 'Segunda', 'type' => 'number', 'required' => true, 'config' => ['min' => '1', 'max' => '9']],
-    ]])->assertHasNoActionErrors();
+    saveInEditor(EditEventLodgingForm::class, $event, [
+        editorQuestion('Tercera', 'single_choice', $third->id, ['config' => ['options' => $third->config['options']]]),
+        editorQuestion('Primera', 'short_text', $first->id),
+        editorQuestion('Segunda', 'number', $second->id, ['required' => true, 'config' => ['min' => '1', 'max' => '9']]),
+    ]);
 
-    expect(ExtraFieldDefinition::query()->where('event_id', $event->id)->orderBy('position')->pluck('id')->all())->toBe([$third->id, $first->id, $second->id]);
+    expect(ExtraFieldDefinition::query()->where('event_id', $event->id)->whereNull('fixed_key')->orderBy('position')->pluck('id')->all())->toBe([$third->id, $first->id, $second->id]);
 });
 
 it('CA-030-18: in the lodging panel a required question blocks the save with its error and every record starts with an empty form', function (): void {

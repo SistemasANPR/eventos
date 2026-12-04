@@ -9,12 +9,12 @@ use App\Actions\Sponsors\DeleteSponsor;
 use App\Actions\Sponsors\UpdateSponsor;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Support\ActionErrors;
-use App\Filament\Support\ExtraFieldDefinitionsAction;
 use App\Filament\Support\ExtraFieldsInput;
 use App\Models\Event;
 use App\Models\ExtraFieldDefinition;
 use App\Models\Sponsor;
 use App\Models\SponsorCategory;
+use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -66,14 +66,15 @@ class ManageEventSponsors extends ManageRelatedRecords
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('category'))
             ->columns([
-                TextColumn::make('position')->label(__('sponsors.columns.position'))->sortable(),
+                TextColumn::make('position')->label(__('sponsors.columns.position'))->sortable()->visible(fn (): bool => $this->shows('position')),
                 ImageColumn::make('logo_path')
                     ->label(__('sponsors.columns.logo'))
                     ->state(fn (Sponsor $record): ?string => MediaThumbnail::dataUri($record->logo_path))
-                    ->imageSize(40),
+                    ->imageSize(40)
+                    ->visible(fn (): bool => $this->shows('logo')),
                 TextColumn::make('name')->label(__('sponsors.columns.name'))->searchable()->weight('medium'),
-                TextColumn::make('category.name')->label(__('sponsors.columns.level'))->badge()->placeholder('—')->toggleable(),
-                TextColumn::make('website_url')->label(__('sponsors.columns.website_url'))->url(fn (Sponsor $record): ?string => $record->website_url, shouldOpenInNewTab: true)->limit(40)->toggleable(),
+                TextColumn::make('category.name')->label(__('sponsors.columns.level'))->badge()->placeholder('—')->toggleable()->visible(fn (): bool => $this->shows('sponsor_category_id')),
+                TextColumn::make('website_url')->label(__('sponsors.columns.website_url'))->url(fn (Sponsor $record): ?string => $record->website_url, shouldOpenInNewTab: true)->limit(40)->toggleable()->visible(fn (): bool => $this->shows('website_url')),
             ])
             ->filters([
                 SelectFilter::make('level')
@@ -94,7 +95,7 @@ class ManageEventSponsors extends ManageRelatedRecords
     /** @return array<int, Action> */
     protected function getHeaderActions(): array
     {
-        return [$this->categoriesAction(), ExtraFieldDefinitionsAction::make(ExtraFieldDefinition::SCOPE_SPONSOR, fn (): Event => $this->event()), $this->createAction()];
+        return [$this->categoriesAction(), $this->formAction(), $this->createAction()];
     }
 
     /** Botón «Categorías» (con su conteo) que lleva al catálogo de niveles del evento. */
@@ -110,6 +111,24 @@ class ManageEventSponsors extends ManageRelatedRecords
             ->visible(fn (): bool => Gate::allows('viewAny', SponsorCategory::class));
     }
 
+    /** Si el formulario del evento muestra ese campo fijo (uno oculto tampoco se lista). */
+    private function shows(string $key): bool
+    {
+        return FormFields::fixed($this->event(), ExtraFieldDefinition::SCOPE_SPONSOR)[$key]['visible'] ?? true;
+    }
+
+    /** Botón «Editar formulario»: lleva al editor de los campos y las preguntas del formulario de patrocinadores. */
+    private function formAction(): Action
+    {
+        return Action::make('editForm')
+            ->label(__('form_questions.editor.button'))
+            ->icon(Heroicon::OutlinedClipboardDocumentList)
+            ->color('gray')
+            ->outlined()
+            ->url(fn (): string => EventResource::getUrl('sponsor-form', ['record' => $this->event()]))
+            ->visible(fn (): bool => Gate::allows('manage', [ExtraFieldDefinition::class, $this->event(), ExtraFieldDefinition::SCOPE_SPONSOR]));
+    }
+
     /**
      * Niveles del evento para el selector y el filtro, en su orden.
      *
@@ -120,31 +139,37 @@ class ManageEventSponsors extends ManageRelatedRecords
         return SponsorCategory::query()->where('event_id', $this->event()->id)->orderBy('position')->pluck('name', 'id')->all();
     }
 
-    /** @return array<int, mixed> */
+    /**
+     * Los campos del formulario, en el orden y con las etiquetas que definió el evento (plan 030, DA-8): los fijos de aquí
+     * y las preguntas propias; los ocultos no salen.
+     *
+     * @return array<int, mixed>
+     */
     private function components(): array
     {
-        return [
-            TextInput::make('name')->label(__('sponsors.fields.name'))->required()->maxLength(160),
-            Select::make('sponsor_category_id')
+        return ExtraFieldsInput::arrange($this->event(), ExtraFieldDefinition::SCOPE_SPONSOR, [
+            'name' => TextInput::make('name')->label(__('sponsors.fields.name'))->required()->maxLength(160),
+            'sponsor_category_id' => Select::make('sponsor_category_id')
                 ->label(__('sponsors.fields.level'))
                 ->helperText(__('sponsors.fields.level_help'))
                 ->options(fn (): array => $this->categoryOptions())
                 ->placeholder(__('sponsors.fields.level_none')),
-            TextInput::make('website_url')->label(__('sponsors.fields.website_url'))->helperText(__('sponsors.fields.website_url_help'))->url()->maxLength(2048),
+            'website_url' => TextInput::make('website_url')->label(__('sponsors.fields.website_url'))->helperText(__('sponsors.fields.website_url_help'))->url()->maxLength(2048),
             // No se guarda en el disco del formulario: la sube `StoreProgramImage`, que decide por el contenido.
-            FileUpload::make('logo')
-                ->label(__('sponsors.fields.logo'))
-                ->helperText(__('sponsors.fields.logo_help'))
-                ->image()
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                ->maxSize(2 * 1024)
-                ->storeFiles(false),
-            Toggle::make('remove_logo')
-                ->label(__('sponsors.fields.remove_logo'))
-                ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->logo_path !== null),
-            TextInput::make('position')->label(__('sponsors.fields.position'))->helperText(__('sponsors.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
-            ...ExtraFieldsInput::components($this->event(), ExtraFieldDefinition::SCOPE_SPONSOR),
-        ];
+            'logo' => [
+                FileUpload::make('logo')
+                    ->label(__('sponsors.fields.logo'))
+                    ->helperText(__('sponsors.fields.logo_help'))
+                    ->image()
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(2 * 1024)
+                    ->storeFiles(false),
+                Toggle::make('remove_logo')
+                    ->label(__('sponsors.fields.remove_logo'))
+                    ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->logo_path !== null),
+            ],
+            'position' => TextInput::make('position')->label(__('sponsors.fields.position'))->helperText(__('sponsors.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
+        ]);
     }
 
     private function createAction(): Action
