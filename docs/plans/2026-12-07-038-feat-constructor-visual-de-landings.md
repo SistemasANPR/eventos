@@ -1,0 +1,169 @@
+# feat: Constructor visual de landings (estilo Elementor)
+
+- **Fecha:** 2026-12-07
+- **Estado:** Borrador
+- **Esfuerzo:** L
+- **Deuda relacionada:** ninguna. Amplía los planes 022 y 033 y absorbe la petición del bloque «Editor de texto» (trabajo parcial `html_text` sin confirmar, ver §2).
+
+> Gabriel aprobó el 2026-12-07 tres decisiones de alcance (DA-1 a DA-3). Las demás decisiones quedan abiertas hasta aprobar el plan.
+
+## 1. Objetivo y alcance
+
+El editor de landings (plan 022/033) es una lista de bloques con un panel de ajustes. Quien arma landings necesita un constructor visual: panel de widgets con iconos y búsqueda, contenedores anidados (flexbox y cuadrícula) con huecos para soltar widgets, pestañas Disposición / Estilo / Avanzado, vista previa en vivo por dispositivo, capas, deshacer y rehacer, plantillas guardadas y un widget de HTML con CSS propio y de Google Maps. Lo publicado debe verse idéntico a la vista previa.
+
+**Dentro:**
+- Panel izquierdo de widgets (tarjetas con icono, dos columnas, búsqueda, pestañas Elementos / Globales, categorías Disposición, Básico, Contenido, Multimedia, Avanzado y widgets propios de ANPR).
+- Contenedores flex y grid anidados, selector de estructura (1 columna, 2 iguales, 30/70, 70/30, 3, 4, vacío flex, grid), agregar contenedor debajo del último, entre secciones y dentro de otro.
+- Pestañas Disposición / Estilo / Avanzado en todo widget y contenedor; ajustes por dispositivo (escritorio, tableta, móvil) y ocultar por dispositivo.
+- Arrastrar y soltar desde el panel y entre contenedores, con alternativa de teclado.
+- Capas (navegador), deshacer/rehacer, copiar/pegar estilos, menú contextual, duplicar, historial, plantillas guardadas.
+- Widget HTML y editor «Código» (HTML y CSS con numeración de línea y resaltado), CSS propio por widget, contenedor y landing, siempre saneado en el servidor.
+- Widget Google Maps (Maps Embed API).
+- Conservar landings, datos, permisos y funciones existentes (bloques, encabezado y pie fijos, columnas, patrocinadores, temas, categorías).
+
+**Fuera:**
+- JavaScript propio (DA-2: se descarta; ni widget ni campo).
+- Un editor de landings para portales con sesión (Filament).
+- Cambios de pagos, formularios o permisos fuera de la landing.
+- Animaciones de entrada, efectos de scroll y plantillas prediseñadas de la comunidad.
+- Mapas con otro proveedor.
+
+## 2. Punto de partida
+
+Medido el 2026-12-07:
+
+- `event_landings` guarda `draft_blocks` y `published_blocks` (jsonb, listas planas con hijos solo en tipos anidables), `version` para concurrencia optimista, `call_id` nulo y `published_at`.
+- El editor persiste por Livewire (`saveDraft(array $blocks, int $version)`, publicar, descartar, `uploadImage`); no hay rutas JSON. Autoriza con `events.manage`.
+- `LandingBlockType` y `isNestable()` en PHP se reflejan en `NESTABLE_BLOCK_TYPES` en TypeScript. Validan `LandingBlockRules` y `LandingBlocks` (máximo 30 bloques, los anidados cuentan; borrador de 128 KB, plan 022).
+- `ResolveLandingBlocks` resuelve datos vivos; `LandingRenderer` lo usa tanto el lienzo como el sitio público. El cambio de dispositivo usa `ViewportFrame` con un `iframe` de ancho fijo (`FRAME_WIDTH`), de modo que las consultas de medios del CSS responden de verdad.
+- Restricciones vigentes: plan 022 DA-2 (sin arrastre con ratón), DA-15 (variantes sobre tokens, sin CSS libre), `design.md` §4 (modo claro único, sin `dark:`), AGENTS.md acción 4 (sin dependencias nuevas sin permiso; no hay librería de arrastre, editor de código ni iconos en `package.json`), `resources/js/CLAUDE.md` §7 (HTML de usuario solo saneado en servidor), `docs/seguridad.md` §7 (CSP; `frame-src` para el mapa).
+- Trabajo parcial sin confirmar (sin commit, sin verificar): bloque `html_text` con `LandingHtmlSanitizer`, `RichHtml`, `HtmlTextEditor`, `HtmlTextBlockForm`, `SettingsTabs`, `html-allowlist.ts` y `HtmlTextBlockTest`. Sus comentarios citan «plan 033, DA-14», que no existe. Se reconcilia en F0 y se reutiliza como widget «Editor de texto» en F4.
+
+## 3. Decisiones
+
+Cerradas por Gabriel el 2026-12-07:
+
+### DA-1 · Entrega por fases — **cerrada**
+Se entrega en fases F0 a F5; cada una deja el repo en verde y termina en su commit.
+
+### DA-2 · JavaScript propio — **cerrada: no**
+HTML y CSS sí; JavaScript no. Evita ejecutar código de usuario en el sitio público y mantiene la CSP.
+
+### DA-3 · Mapa — **cerrada: Maps Embed API con clave propia**
+Clave en variable de entorno `GOOGLE_MAPS_EMBED_KEY`, leída por `config/services.php`, con valor ficticio en `.env.example`. Sin clave, el widget degrada a un enlace «Ver en Google Maps». Pasos para el humano: crear proyecto en Google Cloud (puede exigir facturación; verificar precios), habilitar **Maps Embed API**, crear clave, restringirla por referente HTTP (dominios del sitio) y por API, y guardarla en Railway. Nunca en el repositorio ni en `VITE_*`.
+
+Abiertas (cada una con recomendación):
+
+### DA-4 · Arrastrar y soltar — se recomienda **API nativa de HTML5 más alternativa de teclado**
+Revierte la DA-2 del plan 022 («sin arrastre con ratón»). Opciones: (a) nativa, sin dependencias, accesible con botones mover arriba/abajo/dentro; (b) `@dnd-kit` (acción 4: exige permiso). Recomendada (a); (b) solo si (a) resulta inestable en táctil.
+
+### DA-5 · Editor de código — se recomienda **`textarea` con numeración y resaltado propios**
+CodeMirror requiere dependencia nueva (acción 4). Para HTML y CSS acotados, un `textarea` superpuesto basta; se reevalúa si se pide autocompletado.
+
+### DA-6 · Iconos de widgets — se recomienda **SVG propios en un solo módulo**
+`lucide-react` no está autorizado. Un módulo `widget-icons.tsx` con SVG en línea.
+
+### DA-7 · Panel oscuro frente a `design.md` §4 — se recomienda **excepción acotada**
+El panel del constructor usa tokens `--editor-*` limitados al contenedor del editor; el sitio público y el resto del panel siguen en modo claro. Requiere aprobación porque `design.md` prevalece en lo visual.
+
+### DA-8 · Alcance del HTML — se recomienda **widget HTML y CSS por elemento y por landing, saneado**
+Allowlist de etiquetas y atributos (sin `script`, `iframe`, `style` embebido ni manejadores `on*`; enlaces `http(s)`/`mailto`/`tel`). El CSS propio se filtra: sin `@import`, `url()` externos, `expression`, `behavior`; se aísla con un prefijo por widget (`.lw-<id>`). Pregunta abierta: ¿editar la landing completa como HTML? Se recomienda no.
+
+### DA-9 · Modelo de datos — se recomienda **mismo jsonb, esquema v2 con `schema_version`**
+Sin migración destructiva: los bloques actuales se leen tal cual y se normalizan al abrir (un bloque sin `responsive` equivale a «igual en los tres dispositivos»). Plantillas e historial sí requieren tablas (ver §4).
+
+### DA-10 · Límites — se recomienda **200 nodos, profundidad 4, 512 KB por landing**
+Sube los 30 bloques y los 128 KB del plan 022; el límite de Livewire para el borrador se ajusta con él.
+
+### DA-11 · Video y medios incrustados — se recomienda **YouTube y Vimeo con dominio sin cookies**
+Solo por URL permitida; exige `frame-src` en la CSP. Se decide en F5.
+
+## 4. Contrato
+
+- **Sin rutas JSON nuevas.** Persistencia por los métodos Livewire existentes; se añaden `saveTemplate`, `applyTemplate`, `deleteTemplate`, `restoreVersion`. Ninguno entra en `docs/api/endpoints.md`.
+- **Form Requests / reglas:** `LandingBlockRules` pasa a validar el esquema v2 (nodos con `type`, `id`, `settings`, `style`, `responsive`, `hidden_on`, `children`). Cada campo de estilo es de un enum cerrado o un valor acotado (longitud con unidad, color hexadecimal, entero). `LandingHtmlSanitizer` sanea HTML y CSS en el servidor y es la única fuente de verdad.
+- **Tipos TS:** `types/landing.ts` incorpora `LandingNode`, `ResponsiveStyle`, `Device`.
+- **Datos (propuesta `docs/database-design.md` §6, a presentar en F1/F5):**
+  - `landing_templates`: `id`, `organization_id`, `name`, `blocks` jsonb, `created_by`, marcas de tiempo. Usa `BelongsToOrganization` y RLS.
+  - `landing_versions`: `id`, `organization_id`, `event_landing_id`, `blocks` jsonb, `reason` (autosave, publicación, restauración), `created_by`, `created_at`. Se conservan las últimas 30 por landing.
+  - Ambas se agregan a la Purge del plan 037 y al inventario de datos personales (guardián CA-014-26).
+- **Configuración:** `services.google_maps.embed_key`; `GOOGLE_MAPS_EMBED_KEY` en `.env.example` con valor ficticio.
+
+## 5. Permisos, aislamiento y datos personales
+
+| Pregunta | Respuesta |
+|---|---|
+| Roles y acciones | Editar, publicar, guardar plantillas y restaurar versiones: `events.manage` (igual que hoy). Ver la vista previa: quien edita. |
+| Policies y pruebas | `EventPolicy::updateLanding` cubre todo; plantillas y versiones se autorizan por la misma habilidad. Prueba por rol: permitido y denegado. |
+| Modelos nuevos con datos de organización | `LandingTemplate` y `LandingVersion` con `BelongsToOrganization`, RLS y prueba en `Feature/Tenancy/`. |
+| Cruce de eventos / `event_assignments` | Una plantilla es de la organización, no del evento; aplicarla copia bloques sin datos vivos. Un editor asignado solo a otro evento no puede editar esta landing. |
+| Datos personales | Solo el HTML que el editor escribe. Los widgets de datos vivos (patrocinadores, ponentes) no copian nada a la landing. El borrado de organización purga plantillas y versiones. |
+| Archivos | Imágenes por `uploadImage` existente (validación de tipo y tamaño actual). Sin subida de HTML ni fuentes. |
+| Dinero, pagos, webhooks | No aplica. |
+| Correos | No aplica. |
+| Auditoría | Publicar, restaurar versión y guardar o borrar plantilla quedan en activitylog. |
+
+## 6. Estrategia por fases
+
+Cada fase deja el repo en verde y termina en su propio commit; no se mezcla con el trabajo parcial de `html_text`.
+
+| Fase | Qué se hace | Esfuerzo |
+|---|---|---|
+| F0 | Reconciliar y verificar el trabajo parcial `html_text`; añadir la DA citada a un plan; esquema v2 de nodos con lectura compatible, `schema_version`, normalizador y límites (DA-9, DA-10). Sin cambio visible. | M |
+| F1 | Contenedores reales flex y grid anidados, selector de estructura, huecos punteados, agregar debajo, entre secciones y dentro; capas (navegador). | L |
+| F2 | Panel de widgets (tarjetas, iconos, búsqueda, categorías, Elementos / Globales) y pestañas Disposición / Estilo / Avanzado; tema oscuro acotado (DA-7). | L |
+| F3 | Arrastrar y soltar con teclado (DA-4); deshacer/rehacer; copiar/pegar estilos; menú contextual; duplicar. | M |
+| F4 | Responsive por dispositivo y ocultar por dispositivo; widget HTML, editor «Código» y CSS propio saneado (DA-5, DA-8); widget Editor de texto. | L |
+| F5 | Widget Google Maps (DA-3), video (DA-11), plantillas guardadas, historial de versiones, retoque final y verificación manual a 375 y 1280 px. | L |
+
+## 7. Criterios de aceptación
+
+Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
+
+- **CA-038-1:** *Dado* una landing existente con bloques actuales, *cuando* se abre en el constructor, *entonces* se ve y se publica igual que antes, sin migrar datos.
+- **CA-038-2:** *Dado* el panel de widgets, *cuando* se escribe en la búsqueda, *entonces* solo quedan los widgets cuyo nombre coincide; con cero resultados aparece un estado vacío.
+  Manual: abrir el editor, buscar «mapa» y «zzz» a 375 y 1280 px.
+- **CA-038-3:** *Dado* un contenedor vacío, *cuando* se elige una estructura (1, 2 iguales, 30/70, 70/30, 3, 4, flex vacío, grid), *entonces* se crea con ese número de columnas y huecos para agregar widgets.
+- **CA-038-4:** *Dado* un contenedor, *cuando* se agrega otro dentro, *entonces* queda anidado hasta la profundidad máxima; pasada la profundidad se rechaza con mensaje claro.
+- **CA-038-5:** *Dado* el último contenedor, *cuando* se pulsa «agregar contenedor», *entonces* se crea debajo; también entre dos secciones y dentro de otro.
+- **CA-038-6:** *Dado* un widget o contenedor, *cuando* se cambia un ajuste en Disposición, Estilo o Avanzado, *entonces* el lienzo se actualiza en vivo y lo publicado coincide con la vista previa.
+  Manual: comparar vista previa y sitio público a 375 y 1280 px.
+- **CA-038-7:** *Dado* un widget del panel, *cuando* se arrastra a un hueco o se usa «mover» con teclado, *entonces* queda en ese lugar; el mismo resultado por ambos caminos.
+- **CA-038-8:** *Dado* un cambio, *cuando* se pulsa deshacer y luego rehacer, *entonces* el estado vuelve y se reaplica exactamente.
+- **CA-038-9:** *Dado* un ajuste hecho en «Tableta», *cuando* se ve en escritorio y móvil, *entonces* esos dispositivos no cambian; el widget oculto en un dispositivo no se pinta allí, ni en lo publicado.
+- **CA-038-10:** *Dado* un widget HTML con `<script>`, un `onclick`, un `iframe` o `javascript:`, *cuando* se guarda y se publica, *entonces* el servidor lo elimina y lo publicado no ejecuta código.
+- **CA-038-11:** *Dado* CSS propio con `@import`, `url()` externo o `expression`, *cuando* se guarda, *entonces* se descarta esa regla y el resto se conserva, con el estilo aislado al widget.
+- **CA-038-12:** *Dado* que no hay `GOOGLE_MAPS_EMBED_KEY`, *cuando* se agrega el widget de mapa, *entonces* se muestra un enlace «Ver en Google Maps» y no falla la página; con clave, se incrusta el mapa de la dirección.
+- **CA-038-13:** *Dado* una landing de otra organización, *cuando* una persona intenta leer, editar, aplicar o borrar sus plantillas o versiones, *entonces* se deniega (aislamiento y Policy).
+- **CA-038-14:** *Dado* una persona sin `events.manage`, *cuando* intenta guardar el borrador, publicar o restaurar una versión, *entonces* el servidor lo rechaza.
+- **CA-038-15:** *Dado* dos pestañas editando la misma landing, *cuando* la segunda guarda con una `version` vieja, *entonces* se rechaza con aviso de conflicto sin perder la primera.
+- **CA-038-16:** *Dado* un borrador mayor que el límite o con más de 200 nodos, *cuando* se guarda, *entonces* se rechaza con mensaje claro.
+- **CA-038-17:** *Dado* el panel de widgets, *cuando* se navega solo con teclado, *entonces* se puede abrir, buscar, agregar y mover un widget con foco visible y nombres accesibles (AA).
+  Manual: recorrer con Tab y lector de pantalla.
+- **CA-038-18:** *Dado* una landing publicada, *cuando* se restaura una versión del historial, *entonces* el borrador toma esos bloques y queda registrada en la auditoría.
+
+## 8. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Romper landings existentes | Lectura compatible y normalizador (DA-9); prueba CA-038-1 con datos reales anonimizados; sin migración destructiva. |
+| XSS por HTML o CSS de usuario | Saneo solo en servidor con allowlist; sin JavaScript (DA-2); pruebas con cargas hostiles; CSP. |
+| Arrastre nativo poco fiable en táctil | Alternativa de teclado y botones mover; si falla, pedir permiso para `@dnd-kit` (DA-4). |
+| Borrador mayor y más lento | Límites DA-10; autoguardado con antirrebote; medir en F0. |
+| Clave de Maps expuesta o con cobro inesperado | Restricción por referente y por API; cuotas diarias en Google Cloud; degradación sin clave. |
+| Conflicto con `design.md` (panel oscuro) | Excepción acotada pedida en DA-7 antes de F2. |
+| Dos sesiones tocando `html_text` a la vez | F0 lo reconcilia primero; nada de F1 en adelante parte sin él confirmado. |
+| CSP bloquea mapa y video | `frame-src` limitado a Google Maps, YouTube-nocookie y Vimeo, añadido en F5. |
+
+## 9. Registro de avance
+
+> Se actualiza al cerrar cada fase, en un commit `docs(plans)`.
+
+| Fase | Commit | Fecha | Notas (salida real de las validaciones) |
+|---|---|---|---|
+| F0 | pendiente | | |
+| F1 | pendiente | | |
+| F2 | pendiente | | |
+| F3 | pendiente | | |
+| F4 | pendiente | | |
+| F5 | pendiente | | |
