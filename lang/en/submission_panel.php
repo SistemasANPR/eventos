@@ -45,6 +45,7 @@ return [
         'no' => 'No',
         'no_answers' => 'This submission has no answers.',
         'unanswered' => 'No answer',
+        'file_unavailable' => 'File not available',
         'no_participants' => 'This submission has no participants.',
         'participant' => [
             'second_last_name' => 'Maternal last name',

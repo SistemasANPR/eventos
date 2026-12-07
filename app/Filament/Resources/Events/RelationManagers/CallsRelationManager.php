@@ -18,6 +18,7 @@ use App\Enums\PublicPageUnavailability;
 use App\Filament\Resources\Events\Actions\LandingActions;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Support\ActionErrors;
+use App\Filament\Support\DeletionActions;
 use App\Filament\Support\LocalizedFields;
 use App\Filament\Support\SubmissionTypeFields;
 use App\Http\Requests\Calls\StoreCallForSubmissionsRequest;
@@ -140,6 +141,7 @@ class CallsRelationManager extends RelationManager
                     $this->viewPublicPageAction(),
                     LandingActions::designFor(fn (): Event => $this->owner()),
                     $this->copyPublicLinkAction(),
+                    DeletionActions::call(),
                 ])->label(__('calls.actions.more'))->iconButton(),
             ])
             ->emptyStateHeading(__('calls.empty_heading'))

@@ -83,12 +83,18 @@ function detailedSubmission(Organization $organization, Event $event, array $ove
 
 function attachedFile(Submission $submission): SubmissionFile
 {
-    return SubmissionFile::factory()->attachedTo($submission->id)->create([
+    Storage::fake(config('filesystems.private_uploads_disk'));
+
+    $file = SubmissionFile::factory()->attachedTo($submission->id)->create([
         'organization_id' => $submission->organization_id,
         'call_id' => $submission->call_for_submissions_id,
         'form_field_key' => 'f_presentacion',
         'original_name' => 'mi-presentacion.pdf',
     ]);
+
+    Storage::disk(config('filesystems.private_uploads_disk'))->put($file->storage_path, '%PDF-1.4');
+
+    return $file;
 }
 
 it('CA-009-6: the detail shows labelled answers, participants and files with the download action for files.download', function (): void {
@@ -237,6 +243,7 @@ it('CA-009-7: an unknown submission id is a 404', function (): void {
 
 it('the detail shows an image file inline with its preview and keeps the download link', function (): void {
     [$organization, $event, $user] = formScenario(OrganizationRole::Organizer);
+    Storage::fake(config('filesystems.private_uploads_disk'));
     $submission = detailedSubmission($organization, $event);
     $file = SubmissionFile::factory()->attachedTo($submission->id)->create([
         'organization_id' => $organization->id,
@@ -245,6 +252,8 @@ it('the detail shows an image file inline with its preview and keeps the downloa
         'original_name' => 'foto.png',
         'mime_type' => 'image/png',
     ]);
+
+    Storage::disk(config('filesystems.private_uploads_disk'))->put($file->storage_path, 'contenido-de-imagen');
 
     $this->actingAs($user)->get(detailUrl($organization, $event, $submission))
         ->assertOk()
@@ -264,6 +273,7 @@ it('the detail shows no preview for a file that is not an image', function (): v
 
 it('the detail shows every data of the participants with its label and the photo of the participant', function (): void {
     [$organization, $event, $user] = formScenario(OrganizationRole::Organizer);
+    Storage::fake(config('filesystems.private_uploads_disk'));
     $submission = detailedSubmission($organization, $event);
     $photo = SubmissionFile::factory()->attachedTo($submission->id)->create([
         'organization_id' => $organization->id,
@@ -272,6 +282,7 @@ it('the detail shows every data of the participants with its label and the photo
         'original_name' => 'foto.png',
         'mime_type' => 'image/png',
     ]);
+    Storage::disk(config('filesystems.private_uploads_disk'))->put($photo->storage_path, 'contenido-de-imagen');
     DB::table('submission_participants')->where('submission_id', $submission->id)->where('position', 1)->update([
         'second_last_name' => 'Gómez',
         'photo_file_id' => $photo->id,
@@ -290,4 +301,53 @@ it('the detail shows every data of the participants with its label and the photo
         ->assertSee('Correo electrónico alternativo')
         ->assertSee('ana.alterno@example.test')
         ->assertSee('<img src="'.route('submission-files.preview', ['organization' => $organization->slug, 'file' => $photo->id]).'"', false);
+});
+
+it('the detail shows the initials and "Archivo no disponible" when the photo of a participant is gone from the disk', function (): void {
+    [$organization, $event, $user] = formScenario(OrganizationRole::Organizer);
+    Storage::fake(config('filesystems.private_uploads_disk'));
+    $submission = detailedSubmission($organization, $event);
+    $photo = SubmissionFile::factory()->attachedTo($submission->id)->create([
+        'organization_id' => $organization->id,
+        'call_id' => $submission->call_for_submissions_id,
+        'form_field_key' => 'participants.0.photo',
+        'original_name' => 'foto.png',
+        'mime_type' => 'image/png',
+    ]);
+    DB::table('submission_participants')->where('submission_id', $submission->id)->where('full_name', 'Ana Autora')->update(['photo_file_id' => $photo->id]);
+
+    // El archivo NO está en el disco: no hay imagen rota, hay iniciales y el aviso.
+    $this->actingAs($user)->get(detailUrl($organization, $event, $submission))
+        ->assertOk()
+        ->assertDontSee(route('submission-files.preview', ['organization' => $organization->slug, 'file' => $photo->id]), false)
+        ->assertSee('Archivo no disponible')
+        ->assertSee('>AA<', false);
+
+    // Con el archivo en el disco vuelve la imagen.
+    Storage::disk(config('filesystems.private_uploads_disk'))->put($photo->storage_path, 'contenido-de-imagen');
+
+    $this->actingAs($user)->get(detailUrl($organization, $event, $submission))
+        ->assertOk()
+        ->assertSee(route('submission-files.preview', ['organization' => $organization->slug, 'file' => $photo->id]), false)
+        ->assertDontSee('Archivo no disponible');
+});
+
+it('the detail names an answer file that is gone from the disk without offering a broken download', function (): void {
+    [$organization, $event, $user] = formScenario(OrganizationRole::Organizer);
+    Storage::fake(config('filesystems.private_uploads_disk'));
+    $submission = detailedSubmission($organization, $event);
+    $file = SubmissionFile::factory()->attachedTo($submission->id)->create([
+        'organization_id' => $organization->id,
+        'call_id' => $submission->call_for_submissions_id,
+        'form_field_key' => 'f_presentacion',
+        'original_name' => 'perdido.png',
+        'mime_type' => 'image/png',
+    ]);
+
+    $this->actingAs($user)->get(detailUrl($organization, $event, $submission))
+        ->assertOk()
+        ->assertSee('perdido.png')
+        ->assertSee('Archivo no disponible')
+        ->assertDontSee(route('submission-files.download', ['organization' => $organization->slug, 'file' => $file->id]), false)
+        ->assertDontSee(route('submission-files.preview', ['organization' => $organization->slug, 'file' => $file->id]), false);
 });

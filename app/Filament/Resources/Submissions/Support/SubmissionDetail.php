@@ -12,10 +12,12 @@ use App\Models\Submission;
 use App\Models\SubmissionFile;
 use App\Models\SubmissionParticipant;
 use App\Models\User;
+use App\Support\Files\PrivateUploads;
 use App\Support\Files\SubmissionFileData;
 use App\Support\Forms\ProposalFields;
 use App\Support\Reviews\BlindReview;
 use Illuminate\Support\Number;
+use Throwable;
 
 /**
  * Datos que muestra el detalle de una propuesta en el panel (plan 009, H-009-2). Las respuestas se
@@ -30,8 +32,8 @@ final class SubmissionDetail
 {
     /**
      * @return array{
-     *     answers: list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null}>, fileCount: int, empty: bool}>,
-     *     participants: list<array{photoUrl: ?string, fields: list<array{label: string, value: string}>, name: string, email: string, country: string, state: ?string, city: ?string, phone: ?string, altEmail: ?string, jobTitle: ?string, company: ?string, bio: ?string, primary: bool}>,
+     *     answers: list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null, missing: bool}>, fileCount: int, empty: bool}>,
+     *     participants: list<array{photoUrl: ?string, photoMissing: bool, initials: string, fields: list<array{label: string, value: string}>, name: string, email: string, country: string, state: ?string, city: ?string, phone: ?string, altEmail: ?string, jobTitle: ?string, company: ?string, bio: ?string, primary: bool}>,
      *     canDownload: bool,
      *     blind: bool
      * }
@@ -51,8 +53,8 @@ final class SubmissionDetail
      * los atributos ni al estado de Livewire. `blind` solo avisa a la vista para explicar por qué faltan.
      *
      * @return array{
-     *     answers: list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null}>, fileCount: int, empty: bool}>,
-     *     participants: list<array{photoUrl: ?string, fields: list<array{label: string, value: string}>, name: string, email: string, country: string, state: ?string, city: ?string, phone: ?string, altEmail: ?string, jobTitle: ?string, company: ?string, bio: ?string, primary: bool}>,
+     *     answers: list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null, missing: bool}>, fileCount: int, empty: bool}>,
+     *     participants: list<array{photoUrl: ?string, photoMissing: bool, initials: string, fields: list<array{label: string, value: string}>, name: string, email: string, country: string, state: ?string, city: ?string, phone: ?string, altEmail: ?string, jobTitle: ?string, company: ?string, bio: ?string, primary: bool}>,
      *     canDownload: bool,
      *     blind: bool
      * }
@@ -64,8 +66,8 @@ final class SubmissionDetail
 
     /**
      * @return array{
-     *     answers: list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null}>, fileCount: int, empty: bool}>,
-     *     participants: list<array{photoUrl: ?string, fields: list<array{label: string, value: string}>, name: string, email: string, country: string, state: ?string, city: ?string, phone: ?string, altEmail: ?string, jobTitle: ?string, company: ?string, bio: ?string, primary: bool}>,
+     *     answers: list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null, missing: bool}>, fileCount: int, empty: bool}>,
+     *     participants: list<array{photoUrl: ?string, photoMissing: bool, initials: string, fields: list<array{label: string, value: string}>, name: string, email: string, country: string, state: ?string, city: ?string, phone: ?string, altEmail: ?string, jobTitle: ?string, company: ?string, bio: ?string, primary: bool}>,
      *     canDownload: bool,
      *     blind: bool
      * }
@@ -77,40 +79,82 @@ final class SubmissionDetail
         return [
             'answers' => self::answers($submission, $filesByField, $canDownload, $organization, $forReviewer, $blind),
             // En modo ciego ni siquiera se carga la relación: los autores no pasan por memoria.
-            'participants' => $blind ? [] : $submission->participants->map(fn ($participant): array => [
-                'photoUrl' => self::photoUrl($participant->photo_file_id, $canDownload, $organization),
-                'fields' => self::participantFields($participant),
-                'name' => $participant->full_name,
-                'email' => $participant->email,
-                'country' => $participant->country,
-                'state' => $participant->state,
-                'city' => $participant->city,
-                'phone' => $participant->phone,
-                'altEmail' => $participant->alt_email,
-                'jobTitle' => $participant->job_title,
-                'company' => $participant->company,
-                'bio' => $participant->bio,
-                'primary' => $participant->is_primary,
-            ])->values()->all(),
+            'participants' => $blind ? [] : $submission->participants->map(function ($participant) use ($canDownload, $organization): array {
+                $photo = self::photo($participant->photo_file_id, $canDownload, $organization);
+
+                return [
+                    'photoUrl' => $photo['url'],
+                    'photoMissing' => $photo['missing'],
+                    'initials' => self::initials($participant->full_name),
+                    'fields' => self::participantFields($participant),
+                    'name' => $participant->full_name,
+                    'email' => $participant->email,
+                    'country' => $participant->country,
+                    'state' => $participant->state,
+                    'city' => $participant->city,
+                    'phone' => $participant->phone,
+                    'altEmail' => $participant->alt_email,
+                    'jobTitle' => $participant->job_title,
+                    'company' => $participant->company,
+                    'bio' => $participant->bio,
+                    'primary' => $participant->is_primary,
+                ];
+            })->values()->all(),
             'canDownload' => $canDownload,
             'blind' => $blind,
         ];
     }
 
-    /** Imagen de la fotografía del participante en el panel; sin permiso de descarga o sin foto, nada. */
-    private static function photoUrl(?string $fileId, bool $canDownload, Organization $organization): ?string
+    /**
+     * Fotografía del participante en el panel; sin permiso de descarga o sin foto, nada. Si la ficha existe pero el
+     * archivo ya no está en el disco (p. ej. se perdió en un despliegue con disco local), no se da la dirección:
+     * `missing` hace que la pantalla muestre las iniciales y «Archivo no disponible» en lugar de una imagen rota.
+     *
+     * @return array{url: ?string, missing: bool}
+     */
+    private static function photo(?string $fileId, bool $canDownload, Organization $organization): array
     {
         if ($fileId === null || ! $canDownload) {
-            return null;
+            return ['url' => null, 'missing' => false];
         }
 
-        $isImage = SubmissionFile::query()
+        $file = SubmissionFile::query()
             ->whereKey($fileId)
             ->where('status', SubmissionFileStatus::Attached)
             ->whereIn('mime_type', DownloadSubmissionFile::IMAGE_TYPES)
-            ->exists();
+            ->first();
 
-        return $isImage ? route('submission-files.preview', ['organization' => $organization->slug, 'file' => $fileId]) : null;
+        if (! $file instanceof SubmissionFile) {
+            return ['url' => null, 'missing' => false];
+        }
+
+        if (! self::exists($file)) {
+            return ['url' => null, 'missing' => true];
+        }
+
+        return ['url' => route('submission-files.preview', ['organization' => $organization->slug, 'file' => $fileId]), 'missing' => false];
+    }
+
+    /** ¿Sigue el archivo en el disco privado? Un fallo del disco cuenta como «no disponible»: no rompe el detalle. */
+    private static function exists(SubmissionFile $file): bool
+    {
+        try {
+            return app(PrivateUploads::class)->disk()->exists($file->storage_path);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** Iniciales (hasta dos) del nombre del participante, para el avatar cuando no hay foto. */
+    private static function initials(string $name): string
+    {
+        $words = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY);
+        $letters = array_map(
+            static fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)),
+            array_slice($words === false ? [] : $words, 0, 2),
+        );
+
+        return implode('', $letters);
     }
 
     /**
@@ -160,7 +204,7 @@ final class SubmissionDetail
 
     /**
      * @param  array<string, list<SubmissionFile>>  $filesByField
-     * @return list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null}>, fileCount: int, empty: bool}>
+     * @return list<array{label: string, retired: bool, type: string, value: string|bool|list<string>|null, files: list<array{name: string, size: string, url: string|null, previewUrl: string|null, missing: bool}>, fileCount: int, empty: bool}>
      */
     private static function answers(Submission $submission, array $filesByField, bool $canDownload, Organization $organization, bool $forReviewer, bool $blind): array
     {
@@ -237,7 +281,7 @@ final class SubmissionDetail
     /**
      * @param  list<SubmissionFile>  $files
      * @param  array<string, int>|null  $positions  posición de cada archivo en la propuesta, desde 1 (id => posición), si el detalle es del evaluador
-     * @return list<array{name: string, size: string, url: string|null, previewUrl: string|null}>
+     * @return list<array{name: string, size: string, url: string|null, previewUrl: string|null, missing: bool}>
      */
     private static function files(array $files, bool $canDownload, Organization $organization, ?array $positions): array
     {
@@ -255,6 +299,8 @@ final class SubmissionDetail
             'previewUrl' => $positions === null && in_array($file->mime_type, DownloadSubmissionFile::IMAGE_TYPES, true)
                 ? route('submission-files.preview', ['organization' => $organization->slug, 'file' => $file->id])
                 : null,
+            // El archivo ya no está en el disco: se nombra pero no se ofrece (la descarga daría 404).
+            'missing' => ! self::exists($file),
         ], $files);
     }
 

@@ -40,6 +40,7 @@ function expectedMatrix(): array
             ...$organizer,
             'events.publish', 'event_assignments.manage', 'privacy_notices.manage', 'team.manage',
             'mail-templates.manage', 'personal_data.manage', 'speakers.delete', 'activities.delete', 'lodgings.delete', 'sponsors.delete',
+            'events.delete', 'calls.delete', 'submissions.delete',
             'two_factor.reset',
             'submissions.revert',
             'retention.manage',

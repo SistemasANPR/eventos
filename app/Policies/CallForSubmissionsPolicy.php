@@ -15,7 +15,8 @@ use App\Support\Auth\ChecksOrganizationPermissions;
  * Exige membresía activa en la organización en contexto y que la convocatoria
  * o el evento sean de ella: el permiso de un rol en A no sirve en B.
  *
- * No hay `delete`: una convocatoria con propuestas es evidencia; se cierra, no se borra.
+ * Eliminar (plan 037): una convocatoria con propuestas es evidencia; por defecto se cierra. Un administrador
+ * (`calls.delete`) puede eliminarla con todo lo suyo, tras una confirmación fuerte en el panel.
  */
 final class CallForSubmissionsPolicy
 {
@@ -44,6 +45,12 @@ final class CallForSubmissionsPolicy
     public function publish(User $user, CallForSubmissions $call): bool
     {
         return $this->allows($user, ['calls.manage'], $call->organization_id);
+    }
+
+    /** Eliminar la convocatoria con sus propuestas (plan 037): solo `calls.delete` (`org_admin`). */
+    public function delete(User $user, CallForSubmissions $call): bool
+    {
+        return $this->allows($user, ['calls.delete'], $call->organization_id);
     }
 
     /** Pausar, cerrar y reabrir a mano (H-004-4, CA-004-27). */

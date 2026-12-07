@@ -42,6 +42,18 @@ final class SubmissionPolicy
         return $this->allows($user, ['submissions.decide'], $submission->organization_id);
     }
 
+    /** Eliminar una propuesta con sus participantes y archivos (plan 037): solo `submissions.delete` (`org_admin`). */
+    public function delete(User $user, Submission $submission): bool
+    {
+        return $this->allows($user, ['submissions.delete'], $submission->organization_id);
+    }
+
+    /** ¿Puede eliminar propuestas en la organización en contexto? Solo para mostrar u ocultar la acción masiva. */
+    public function deleteMany(User $user): bool
+    {
+        return $this->allows($user, ['submissions.delete']);
+    }
+
     /** Revertir una decisión (plan 012, DA-1, CA-012-3): `submissions.revert`, por defecto solo `org_admin`. */
     public function revert(User $user, Submission $submission): bool
     {

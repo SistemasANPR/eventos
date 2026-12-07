@@ -58,8 +58,13 @@
                         <ul style="margin: 0; padding-left: 1.25rem;">
                             @foreach ($answer['files'] as $file)
                                 <li>
-                                    <a href="{{ $file['url'] }}" class="fi-link" rel="noopener" style="overflow-wrap: anywhere;">{{ $file['name'] }}</a>
-                                    <span>({{ $file['size'] }})</span>
+                                    @if ($file['missing'])
+                                        <span style="overflow-wrap: anywhere;">{{ $file['name'] }}</span>
+                                        <span style="opacity: 0.7;">({{ __('submission_panel.detail.file_unavailable') }})</span>
+                                    @else
+                                        <a href="{{ $file['url'] }}" class="fi-link" rel="noopener" style="overflow-wrap: anywhere;">{{ $file['name'] }}</a>
+                                        <span>({{ $file['size'] }})</span>
+                                    @endif
                                 </li>
                             @endforeach
                         </ul>

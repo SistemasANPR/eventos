@@ -8,6 +8,7 @@ use App\Filament\Resources\Events\Actions\LandingActions;
 use App\Filament\Resources\Events\Actions\LifecycleActions;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Resources\Events\Tables\EventsTable;
+use App\Filament\Support\DeletionActions;
 use App\Models\Event;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -47,6 +48,7 @@ class ViewEvent extends ViewRecord
             LandingActions::design(),
             LifecycleActions::publish(),
             LifecycleActions::archive(),
+            DeletionActions::event(fn (): string => EventResource::getUrl('index')),
         ];
     }
 }

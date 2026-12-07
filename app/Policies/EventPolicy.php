@@ -46,6 +46,12 @@ final class EventPolicy
         return $this->allows($user, 'events.publish', $event);
     }
 
+    /** Eliminar un evento con todo su contenido (plan 037): solo `events.delete` (`org_admin`). */
+    public function delete(User $user, Event $event): bool
+    {
+        return $this->allows($user, 'events.delete', $event);
+    }
+
     /**
      * Landing del evento (plan 022, DA-10): reutiliza `events.manage`, sin permiso nuevo. Ver el borrador
      * y el editor, guardar y descartar los cambios, y actualizar (guardar y publicar) exigen lo mismo.

@@ -258,15 +258,19 @@ it('CA-003-9: the form asks to confirm before changing the slug of a published e
     expect($event->fresh()->slug)->toBe('nuevo-identificador');
 });
 
-it('CA-003-8: the panel offers no way to delete an event', function (): void {
+it('CA-003-8: the panel has no plain delete; deleting is a confirmed action only an org_admin has (plan 037)', function (): void {
     $organization = Memberships::organization();
     $admin = Memberships::attach(User::factory()->create(), $organization, OrganizationRole::OrgAdmin);
+    $organizer = Memberships::attach(User::factory()->create(), $organization, OrganizationRole::Organizer);
     $event = eventFor($organization, $admin);
     actInPanel($admin, $organization);
 
+    // Sin el «Eliminar» directo de Filament: solo la acción con confirmación escrita (`deleteEvent`).
     Livewire::test(EditEvent::class, ['record' => $event->id])
         ->assertActionDoesNotExist('delete')
-        ->assertActionDoesNotExist('forceDelete');
+        ->assertActionDoesNotExist('forceDelete')
+        ->assertActionExists('deleteEvent');
 
-    expect(Gate::forUser($admin)->allows('delete', $event))->toBeFalse();
+    expect(Gate::forUser($admin)->allows('delete', $event))->toBeTrue()
+        ->and(Gate::forUser($organizer)->allows('delete', $event))->toBeFalse();
 });
