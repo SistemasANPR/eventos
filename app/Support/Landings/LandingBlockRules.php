@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Landings;
 
 use App\Enums\LandingBlockType;
+use App\Support\Html\LandingHtmlSanitizer;
 use App\Support\Html\RichTextSanitizer;
 use Closure;
 use Illuminate\Support\Str;
@@ -22,6 +23,7 @@ use Illuminate\Support\Str;
  *   texto faltante y no se guarda. Con `required`, el idioma base no puede faltar; con `requiredWhen`, solo
  *   si el campo hermano indicado tiene valor.
  * - `rich`: como `text`, pero con formato; se sanea con `RichTextSanitizer` al guardar.
+ * - `html`: como `rich`, pero con la lista blanca más amplia del bloque «Editor de texto» (`LandingHtmlSanitizer`).
  * - `enum`: una de varias opciones fijas (variantes sobre tokens, DA-15); sin valor, el predeterminado.
  * - `url`: enlace `https` externo (nunca `javascript:`, `data:` ni `http`); vacío es «sin enlace».
  * - `link`: como `url`, pero también admite un ancla de la misma página (`#fechas`); con `required`, no puede faltar.
@@ -56,6 +58,15 @@ final class LandingBlockRules
     public const STEP_ICONS = ['doc', 'enviar', 'lupa', 'premio', 'micro', 'check', 'calendario', 'reloj', 'pin', 'impresora', 'hoja', 'personas', 'plano', 'chip', 'ciudad', 'monedas'];
 
     public const MAX_RICH_CHARACTERS = 5_000;
+
+    /** HTML del bloque «Editor de texto» (plan 038, F0): por idioma, ya saneado por `LandingHtmlSanitizer`. */
+    public const MAX_HTML_CHARACTERS = 20_000;
+
+    /** Escala cerrada de margen y relleno del bloque «Editor de texto» (unidades de espaciado del tema). */
+    public const SPACES = ['0', '1', '2', '3', '4', '6', '8'];
+
+    /** Anclas que ya usan las secciones de la página: un bloque no puede tomarlas. */
+    public const RESERVED_ANCHORS = ['fechas', 'ejes', 'requisitos', 'pasos', 'preguntas', 'contenido', 'main'];
 
     /** Enlaces del encabezado y del pie, y convocatorias elegidas para el menú (plan 033, DA-10). */
     public const MAX_HEADER_LINKS = 6;
@@ -102,6 +113,34 @@ final class LandingBlockRules
             LandingBlockType::RichText => [
                 'html' => ['kind' => 'rich', 'max' => self::MAX_RICH_CHARACTERS, 'required' => true],
                 'width' => ['kind' => 'enum', 'values' => ['narrow', 'wide'], 'default' => 'narrow'],
+            ],
+            LandingBlockType::HtmlText => [
+                // Contenido (plan 038, F0): HTML por idioma, saneado en el servidor con `LandingHtmlSanitizer`.
+                'html' => ['kind' => 'html', 'max' => self::MAX_HTML_CHARACTERS, 'required' => true],
+                // Estilo: opciones cerradas sobre los tokens del tema; nunca CSS libre.
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end', 'justify'], 'default' => 'start'],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'base', 'lg', 'xl'], 'default' => 'base'],
+                'color' => ['kind' => 'enum', 'values' => ['text', 'muted', 'primary', 'support'], 'default' => 'text'],
+                'linkColor' => ['kind' => 'enum', 'values' => ['primary', 'text', 'support'], 'default' => 'primary'],
+                'paragraphGap' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'textColumns' => ['kind' => 'enum', 'values' => ['1', '2', '3'], 'default' => '1'],
+                'columnGap' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'uppercase' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Avanzado: margen y relleno de la escala cerrada, ancho, alineación del bloque, ancla y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginRight' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginLeft' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingRight' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingLeft' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'width' => ['kind' => 'enum', 'values' => ['default', 'narrow', 'wide', 'full'], 'default' => 'default'],
+                'blockAlign' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'anchor' => ['kind' => 'slug', 'max' => 60],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
             ],
             LandingBlockType::EventInfo => [],
             LandingBlockType::Calls, LandingBlockType::Tracks => ['title' => $title],
@@ -237,6 +276,12 @@ final class LandingBlockRules
         };
     }
 
+    /** ¿Es un ancla que ya usa la página (sus secciones, sus títulos `t-*` o las clases `cl-*` de la landing de convocatoria)? */
+    public static function anchorIsReserved(string $anchor): bool
+    {
+        return in_array($anchor, self::RESERVED_ANCHORS, true) || str_starts_with($anchor, 't-') || str_starts_with($anchor, 'cl-');
+    }
+
     /**
      * Valida y normaliza los campos de un bloque. Devuelve el contenido limpio y los errores por campo
      * (ruta relativa al bloque, p. ej. `items.0.question.es`); con errores el contenido no sirve.
@@ -295,7 +340,7 @@ final class LandingBlockRules
             $value = $data[$name] ?? null;
 
             $out[$name] = match ($field['kind']) {
-                'text', 'rich' => self::presentText($value, $locales),
+                'text', 'rich', 'html' => self::presentText($value, $locales),
                 'enum' => (string) ($value ?? $field['default']),
                 'url', 'link', 'slug', 'uuid' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
@@ -420,12 +465,13 @@ final class LandingBlockRules
                 || (isset($field['requiredWhen']) && ($clean[$field['requiredWhen']] ?? null) !== null);
 
             $clean[$name] = match ($field['kind']) {
-                'text' => self::text($value, $field, $required, false, $fieldPath, $locales, $baseLocale, $errors),
-                'rich' => self::text($value, $field, $required, true, $fieldPath, $locales, $baseLocale, $errors),
+                'text' => self::text($value, $field, $required, 'plain', $fieldPath, $locales, $baseLocale, $errors),
+                'rich' => self::text($value, $field, $required, 'rich', $fieldPath, $locales, $baseLocale, $errors),
+                'html' => self::text($value, $field, $required, 'html', $fieldPath, $locales, $baseLocale, $errors),
                 'enum' => self::option($value, $field, $fieldPath, $errors),
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
-                'slug' => self::slug($value, $required, $fieldPath, $errors),
+                'slug' => self::slug($value, $required, $fieldPath, $errors, (int) ($field['max'] ?? 100)),
                 'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
                 // Las columnas las completa `LandingBlocks` (necesita el evento y el tipo de landing).
@@ -443,7 +489,7 @@ final class LandingBlockRules
      * @param  array<string, string>  $errors
      * @return array<string, string>|null
      */
-    private static function text(mixed $value, array $field, bool $required, bool $rich, string $path, array $locales, string $baseLocale, array &$errors): ?array
+    private static function text(mixed $value, array $field, bool $required, string $format, string $path, array $locales, string $baseLocale, array &$errors): ?array
     {
         if ($value !== null && (! is_array($value) || ($value !== [] && array_is_list($value)))) {
             $errors[$path] = self::message('landings.errors.invalid');
@@ -479,7 +525,11 @@ final class LandingBlockRules
                 continue;
             }
 
-            $text = $rich ? RichTextSanitizer::clean($text) : $text;
+            $text = match ($format) {
+                'rich' => RichTextSanitizer::clean($text),
+                'html' => LandingHtmlSanitizer::clean($text),
+                default => $text,
+            };
 
             if ($text !== '') {
                 $clean[$locale] = $text;
@@ -579,7 +629,7 @@ final class LandingBlockRules
     }
 
     /** @param  array<string, string>  $errors */
-    private static function slug(mixed $value, bool $required, string $path, array &$errors): ?string
+    private static function slug(mixed $value, bool $required, string $path, array &$errors, int $max = 100): ?string
     {
         if ($value === null || $value === '') {
             if ($required) {
@@ -589,7 +639,7 @@ final class LandingBlockRules
             return null;
         }
 
-        if (! is_string($value) || strlen($value) > 100 || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value) !== 1) {
+        if (! is_string($value) || strlen($value) > $max || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value) !== 1) {
             $errors[$path] = self::message('landings.errors.invalid');
 
             return null;

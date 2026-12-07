@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { BUTTON_SECONDARY, FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
+import { BUTTON_SECONDARY, FOCUS_RING, FORM_CONTROL, TOOLBAR_PANEL } from '@/lib/classes';
 import { applyFormat, isHttpsUrl, type TextFormat } from '@/lib/html-edit';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -99,7 +99,7 @@ export function RichTextField({
                 </button>
             </div>
             {isLinkOpen && (
-                <div className="flex flex-col gap-2 rounded-md border border-border bg-bg p-3 sm:flex-row sm:items-end">
+                <div className={TOOLBAR_PANEL}>
                     <div className="flex flex-1 flex-col gap-1">
                         <label htmlFor={`${id}-link`} className="text-sm font-medium text-text">
                             {t('landing_editor.format.link_url')}

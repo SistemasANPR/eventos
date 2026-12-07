@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 
-import { RichTextDemo, TextLinkDemo } from '@/catalog/demos-atoms';
+import { RichHtmlDemo, RichTextDemo, TextLinkDemo } from '@/catalog/demos-atoms';
 import { SkipToContentDemo } from '@/catalog/demos-infrastructure';
 import {
     CallRegisterButtonDemo,
@@ -11,6 +11,7 @@ import {
     LandingFaqBlockDemo,
     LandingGalleryBlockDemo,
     LandingHeroBlockDemo,
+    LandingHtmlTextBlockDemo,
     LandingRendererDemo,
     LandingRichTextBlockDemo,
     LandingSpacerBlockDemo,
@@ -22,6 +23,7 @@ import { EventHeroDemo } from '@/catalog/demos-organisms';
 /** Demo ejecutable de cada entrada del catálogo con `preview: 'demo'`, por el nombre de la entrada. */
 export const demos: Record<string, ComponentType> = {
     RichText: RichTextDemo,
+    RichHtml: RichHtmlDemo,
     TextLink: TextLinkDemo,
     EventFact: EventFactDemo,
     LocaleSwitcher: LocaleSwitcherDemo,
@@ -38,6 +40,7 @@ export const demos: Record<string, ComponentType> = {
     LandingRenderer: LandingRendererDemo,
     LandingHeroBlock: LandingHeroBlockDemo,
     LandingRichTextBlock: LandingRichTextBlockDemo,
+    LandingHtmlTextBlock: LandingHtmlTextBlockDemo,
     LandingEventInfoBlock: LandingEventInfoBlockDemo,
     LandingCallsBlock: LandingCallsBlockDemo,
     LandingTracksBlock: LandingTracksBlockDemo,

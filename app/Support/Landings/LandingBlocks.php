@@ -132,6 +132,18 @@ final class LandingBlocks
             $categories["{$path}.submissionTypeId"] = [SubmissionType::class, $content['submissionTypeId']];
         }
 
+        // El ancla de un «Editor de texto» es única en toda la landing (también entre los bloques de las columnas) y no puede ser una de las
+        // que ya usa la página. Se anota en `$used` con un prefijo que un identificador de bloque (uuid) nunca tiene.
+        if ($type === LandingBlockType::HtmlText && is_string($content['anchor'] ?? null) && ! isset($checked['errors']['anchor'])) {
+            $anchor = $content['anchor'];
+
+            if (LandingBlockRules::anchorIsReserved($anchor) || isset($used["#anchor:{$anchor}"])) {
+                $errors["{$path}.anchor"] = self::message('landings.errors.anchor_taken');
+            } else {
+                $used["#anchor:{$anchor}"] = true;
+            }
+        }
+
         if ($type === LandingBlockType::Sponsors) {
             self::checkSponsorCategories($content, $path, $checked['errors'], $errors, $categories);
         }

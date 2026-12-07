@@ -107,3 +107,11 @@ Las transiciones válidas viven en una sola Action por transición; se registran
 - ¿`EventSeries` desde el inicio o solo cuando una organización lo pida?
 - ¿`Contact` único por organización o `Person` global entre organizaciones? Se recomienda `Contact` por organización (ADR-0003, DA-3).
 - Idioma de los textos de estados en pantalla: por `lang/` (es, en, pt); el valor de código es el literal en inglés.
+
+## Constructor visual de landings (plan 038)
+
+| Término | Significado |
+|---|---|
+| Contenedor | Nodo del constructor que agrupa otros nodos (columnas hoy; Flexbox/Grid anidados desde F1). |
+| Widget | Elemento de contenido que se coloca dentro de un contenedor (texto, imagen, mapa, bloques de ANPR). |
+| Capas | Vista en árbol de los nodos de la landing, para seleccionarlos y reordenarlos. |

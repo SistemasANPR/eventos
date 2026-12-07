@@ -49,6 +49,7 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                       ]),
             ];
         case 'rich_text':
+        case 'html_text':
             return [{ path: 'html', text: block.html, isRequired: true }];
         case 'calls':
         case 'tracks':
@@ -224,6 +225,17 @@ export function resolveDraftBlock(
                 html: text(block.html),
                 width: block.width,
             };
+        case 'html_text': {
+            const { html, anchor, ...options } = block;
+
+            return {
+                ...options,
+                id: block.id,
+                type: 'html_text',
+                html: text(html),
+                anchor: anchor === '' ? null : anchor,
+            };
+        }
         case 'event_info':
             return { id: block.id, type: 'event_info', ...preview.event };
         case 'calls':

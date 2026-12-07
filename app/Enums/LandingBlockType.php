@@ -22,6 +22,7 @@ enum LandingBlockType: string
 {
     case Hero = 'hero';
     case RichText = 'rich_text';
+    case HtmlText = 'html_text';
     case EventInfo = 'event_info';
     case Calls = 'calls';
     case Tracks = 'tracks';
@@ -61,7 +62,7 @@ enum LandingBlockType: string
     public function isNestable(): bool
     {
         return in_array($this, [
-            self::RichText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer,
+            self::RichText, self::HtmlText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer,
             self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
         ], true);
     }

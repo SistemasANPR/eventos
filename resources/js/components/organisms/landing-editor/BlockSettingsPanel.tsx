@@ -4,6 +4,7 @@ import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
 import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
 import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
+import { HtmlTextBlockForm } from '@/components/organisms/landing-editor/HtmlTextBlockForm';
 import { SiteFooterForm, SiteHeaderForm } from '@/components/organisms/landing-editor/SiteChromeForm';
 import { SponsorsBlockForm } from '@/components/organisms/landing-editor/SponsorsBlockForm';
 import { ImageField } from '@/components/molecules/ImageField';
@@ -155,6 +156,18 @@ export function BlockSettingsPanel({
                             onChange={(width) => onChange({ ...block, width })}
                         />
                     </>
+                );
+            case 'html_text':
+                return (
+                    <HtmlTextBlockForm
+                        block={block}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
                 );
             case 'event_info':
                 return <p className="text-base text-text-muted">{t('landing_editor.settings.event_info_note')}</p>;

@@ -17,8 +17,10 @@ use App\Support\Calls\CallLandingData;
 use App\Support\Calls\PublicCallData;
 use App\Support\Calls\ResolveCallState;
 use App\Support\Events\PublicEventData;
+use App\Support\Html\LandingHtmlSanitizer;
 use App\Support\Html\RichTextSanitizer;
 use App\Support\Landings\CallBlocksResolver;
+use App\Support\Landings\LandingBlockRules;
 use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingColumns;
 use App\Support\Landings\SponsorsBlockResolver;
@@ -130,6 +132,7 @@ final class ResolveLandingBlocks
                 'html' => RichTextSanitizer::clean($this->text($event, $block['html'] ?? null, $locale)),
                 'width' => (string) ($block['width'] ?? 'narrow'),
             ],
+            LandingBlockType::HtmlText => $this->htmlText($event, $block, $locale),
             LandingBlockType::EventInfo => $this->eventInfo($event, $organization, $locale),
             LandingBlockType::Calls => [
                 'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
@@ -658,6 +661,29 @@ final class ResolveLandingBlocks
         $text = (string) $model->getTranslation($attribute, $locale, false);
 
         return $text !== '' ? $text : (string) $model->getTranslation($attribute, $fallback, false);
+    }
+
+    /**
+     * El bloque «Editor de texto» (plan 038, F0): su HTML en el idioma pedido (o el base), saneado otra vez al mostrar, más las
+     * opciones de estilo y avanzadas del esquema con su valor por defecto cuando falta. El ancla vacía es `null`.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>
+     */
+    private function htmlText(Event $event, array $block, string $locale): array
+    {
+        $out = ['html' => LandingHtmlSanitizer::clean($this->text($event, $block['html'] ?? null, $locale))];
+
+        foreach (LandingBlockRules::schema(LandingBlockType::HtmlText) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
+
+        $anchor = $block['anchor'] ?? null;
+        $out['anchor'] = is_string($anchor) && $anchor !== '' ? $anchor : null;
+
+        return $out;
     }
 
     /** Texto por idioma en el idioma pedido; si falta, en el idioma base del evento. */

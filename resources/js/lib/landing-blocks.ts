@@ -6,6 +6,7 @@ import type {
     DraftSiteLink,
     DraftStepItem,
     DraftTextItem,
+    HtmlTextOptions,
     LandingBlockDraft,
     LandingBlockType,
     LocalizedText,
@@ -16,6 +17,7 @@ import type {
 export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'hero',
     'rich_text',
+    'html_text',
     'event_info',
     'calls',
     'tracks',
@@ -70,6 +72,7 @@ export function blockTypesFor(kind: 'event' | 'call'): readonly LandingBlockType
  */
 export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'rich_text',
+    'html_text',
     'event_info',
     'calls',
     'tracks',
@@ -114,6 +117,31 @@ export const LANDING_LIMITS = {
     maxColumns: 4,
     defaultColumns: 2,
 } as const;
+
+/** Estilo y ajustes avanzados de un «Editor de texto» nuevo: los valores por defecto del servidor (no cambian el aspecto de la página). */
+export const DEFAULT_HTML_TEXT_OPTIONS: HtmlTextOptions = {
+    align: 'start',
+    size: 'base',
+    color: 'text',
+    linkColor: 'primary',
+    paragraphGap: 'md',
+    textColumns: '1',
+    columnGap: 'md',
+    uppercase: 'off',
+    marginTop: '0',
+    marginRight: '0',
+    marginBottom: '0',
+    marginLeft: '0',
+    paddingTop: '0',
+    paddingRight: '0',
+    paddingBottom: '0',
+    paddingLeft: '0',
+    width: 'default',
+    blockAlign: 'start',
+    hideMobile: 'off',
+    hideTablet: 'off',
+    hideDesktop: 'off',
+};
 
 let counter = 0;
 
@@ -179,6 +207,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             };
         case 'rich_text':
             return { id, type, html: emptyText(locales), width: 'narrow' };
+        case 'html_text':
+            return { id, type, html: emptyText(locales), anchor: '', ...DEFAULT_HTML_TEXT_OPTIONS };
         case 'event_info':
             return { id, type };
         case 'calls':
@@ -316,6 +346,11 @@ export function moveBlock(blocks: LandingBlockDraft[], index: number, direction:
 export function cloneBlock<T extends LandingBlockDraft>(block: T): T {
     const copy = structuredClone(block);
     copy.id = newClientId();
+
+    // El ancla es única en la landing: la copia nace sin ella.
+    if (copy.type === 'html_text') {
+        copy.anchor = '';
+    }
 
     if (copy.type === 'faq') {
         copy.items = copy.items.map((item) => ({ ...item, key: newClientId() }));

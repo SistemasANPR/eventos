@@ -18,6 +18,7 @@ import type { Translations } from '@/types/inertia';
 export type LandingBlockType =
     | 'hero'
     | 'rich_text'
+    | 'html_text'
     | 'event_info'
     | 'calls'
     | 'tracks'
@@ -72,6 +73,52 @@ export interface PublicRichTextBlock extends PublicBlockBase {
     /** HTML ya saneado por el servidor (`RichTextSanitizer`). */
     html: string;
     width: LandingWidth;
+}
+
+/** Opciones del bloque «Editor de texto» (plan 038, F0): todas cerradas, sobre los tokens del tema; nunca CSS libre. */
+export type HtmlTextAlign = 'start' | 'center' | 'end' | 'justify';
+export type HtmlTextSize = 'sm' | 'base' | 'lg' | 'xl';
+export type HtmlTextColor = 'text' | 'muted' | 'primary' | 'support';
+export type HtmlTextLinkColor = 'primary' | 'text' | 'support';
+export type HtmlTextGap = 'sm' | 'md' | 'lg';
+export type HtmlTextColumns = '1' | '2' | '3';
+export type HtmlTextSpace = '0' | '1' | '2' | '3' | '4' | '6' | '8';
+export type HtmlTextWidth = 'default' | 'narrow' | 'wide' | 'full';
+export type HtmlTextBlockAlign = 'start' | 'center' | 'end';
+export type HtmlTextToggle = 'off' | 'on';
+
+/** Estilo y ajustes avanzados del bloque «Editor de texto»: los mismos en el borrador y en el sitio público. */
+export interface HtmlTextOptions {
+    align: HtmlTextAlign;
+    size: HtmlTextSize;
+    color: HtmlTextColor;
+    linkColor: HtmlTextLinkColor;
+    paragraphGap: HtmlTextGap;
+    textColumns: HtmlTextColumns;
+    columnGap: HtmlTextGap;
+    uppercase: HtmlTextToggle;
+    marginTop: HtmlTextSpace;
+    marginRight: HtmlTextSpace;
+    marginBottom: HtmlTextSpace;
+    marginLeft: HtmlTextSpace;
+    paddingTop: HtmlTextSpace;
+    paddingRight: HtmlTextSpace;
+    paddingBottom: HtmlTextSpace;
+    paddingLeft: HtmlTextSpace;
+    width: HtmlTextWidth;
+    blockAlign: HtmlTextBlockAlign;
+    hideMobile: HtmlTextToggle;
+    hideTablet: HtmlTextToggle;
+    hideDesktop: HtmlTextToggle;
+}
+
+/** «Editor de texto»: HTML con la lista blanca amplia (títulos, subrayado, citas, imágenes…), más estilo y ajustes avanzados. */
+export interface PublicHtmlTextBlock extends PublicBlockBase, HtmlTextOptions {
+    type: 'html_text';
+    /** HTML ya saneado por el servidor (`LandingHtmlSanitizer`). */
+    html: string;
+    /** Ancla de la página (`id` del bloque, para enlaces `#ancla`), o `null`. */
+    anchor: string | null;
 }
 
 /** Datos del evento, tomados del evento (no se copian a la landing). */
@@ -290,6 +337,7 @@ export type PublicLandingBlock =
     | PublicCallPromosBlock
     | PublicHeroBlock
     | PublicRichTextBlock
+    | PublicHtmlTextBlock
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
@@ -386,6 +434,13 @@ export interface DraftRichTextBlock extends DraftBlockBase {
     type: 'rich_text';
     html: LocalizedText;
     width: LandingWidth;
+}
+
+/** «Editor de texto» del borrador: el HTML en cada idioma del evento, el estilo y los ajustes avanzados (`anchor` vacío = sin ancla). */
+export interface DraftHtmlTextBlock extends DraftBlockBase, HtmlTextOptions {
+    type: 'html_text';
+    html: LocalizedText;
+    anchor: string;
 }
 
 export interface DraftEventInfoBlock extends DraftBlockBase {
@@ -596,6 +651,7 @@ export type LandingBlockDraft =
     | CallLandingBlockDraft
     | DraftHeroBlock
     | DraftRichTextBlock
+    | DraftHtmlTextBlock
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock

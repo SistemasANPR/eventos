@@ -121,6 +121,8 @@ Cada fase deja el repo en verde y termina en su propio commit; no se mezcla con 
 Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
 
 - **CA-038-1:** *Dado* una landing existente con bloques actuales, *cuando* se abre en el constructor, *entonces* se ve y se publica igual que antes, sin migrar datos.
+- **CA-038-19:** *Dado* un widget Editor de texto (`html_text`) con HTML, *cuando* se guarda, *entonces* el servidor lo sanea con una lista blanca y rechaza opciones fuera de sus enums (CA-038-19..23 en `HtmlTextBlockTest`: saneado, opciones, ancla única, anidado en columna y página pública).
+
 - **CA-038-2:** *Dado* el panel de widgets, *cuando* se escribe en la búsqueda, *entonces* solo quedan los widgets cuyo nombre coincide; con cero resultados aparece un estado vacío.
   Manual: abrir el editor, buscar «mapa» y «zzz» a 375 y 1280 px.
 - **CA-038-3:** *Dado* un contenedor vacío, *cuando* se elige una estructura (1, 2 iguales, 30/70, 70/30, 3, 4, flex vacío, grid), *entonces* se crea con ese número de columnas y huecos para agregar widgets.
@@ -161,7 +163,7 @@ Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
 
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
-| F0 | pendiente | | |
+| F0 | pendiente de commit | 2026-12-07 | Widget `html_text` conciliado (CA-038-19..23); esquema v2 como lectura `LandingNodes::fromBlocks` sin migrar datos (CA-038-1); limites v2 declarados (200 nodos, profundidad 4, 512 KB) y aplicados desde F1. |
 | F1 | pendiente | | |
 | F2 | pendiente | | |
 | F3 | pendiente | | |

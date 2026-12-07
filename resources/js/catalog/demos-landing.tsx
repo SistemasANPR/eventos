@@ -4,6 +4,7 @@ import { LandingRenderer } from '@/components/organisms/LandingRenderer';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { Translate } from '@/lib/translate';
 import type { CallState } from '@/types/call';
+import { DEFAULT_HTML_TEXT_OPTIONS } from '@/lib/landing-blocks';
 import type { PublicLandingBlock, PublicLandingCall } from '@/types/landing';
 
 const CALL_STATES: CallState[] = ['open', 'scheduled', 'paused', 'closed'];
@@ -118,6 +119,21 @@ export function LandingRichTextBlockDemo() {
                 type: 'rich_text',
                 html: t('catalog.demo_data.rich_text'),
                 width: 'narrow',
+            })}
+        />
+    );
+}
+
+/** Demo de `LandingHtmlTextBlock`. */
+export function LandingHtmlTextBlockDemo() {
+    return (
+        <BlockDemo
+            build={(t) => ({
+                ...DEFAULT_HTML_TEXT_OPTIONS,
+                id: 'd2h',
+                type: 'html_text',
+                html: `<h2>${t('catalog.demo_data.event_name')}</h2>${t('catalog.demo_data.rich_text')}`,
+                anchor: null,
             })}
         />
     );

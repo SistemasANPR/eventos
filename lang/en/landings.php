@@ -24,6 +24,7 @@ return [
         'too_many_sponsors_blocks' => 'The landing cannot have more than :max sponsor blocks.',
         'too_large' => 'The landing content cannot exceed :max KB.',
         'block_type' => 'The block type is not valid.',
+        'anchor_taken' => 'Another block or a section of the page already uses that anchor. Choose another one.',
         'url_https' => 'The link must be an external https address.',
         'link' => 'The link must be an external https address or an anchor of the page (for example #dates).',
         'image_not_found' => 'The image does not exist in this landing.',

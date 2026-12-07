@@ -24,6 +24,7 @@ return [
         'too_many_sponsors_blocks' => 'La landing no puede tener más de :max bloques de patrocinadores.',
         'too_large' => 'El contenido de la landing no puede superar :max KB.',
         'block_type' => 'El tipo de bloque no es válido.',
+        'anchor_taken' => 'Ese ancla ya la usa otro bloque o una sección de la página. Elige otra.',
         'url_https' => 'El enlace debe ser una dirección https externa.',
         'link' => 'El enlace debe ser una dirección https externa o un ancla de la página (por ejemplo #fechas).',
         'image_not_found' => 'La imagen no existe en esta landing.',
