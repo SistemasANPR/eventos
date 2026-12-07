@@ -1,11 +1,11 @@
 # feat: Constructor visual de landings (estilo Elementor)
 
 - **Fecha:** 2026-12-07
-- **Estado:** Borrador
+- **Estado:** Aprobado (Gabriel, 2026-12-07); F0 pendiente de Docker
 - **Esfuerzo:** L
 - **Deuda relacionada:** ninguna. Amplía los planes 022 y 033 y absorbe la petición del bloque «Editor de texto» (trabajo parcial `html_text` sin confirmar, ver §2).
 
-> Gabriel aprobó el 2026-12-07 tres decisiones de alcance (DA-1 a DA-3). Las demás decisiones quedan abiertas hasta aprobar el plan.
+> Gabriel aprobó el 2026-12-07 las decisiones DA-1 a DA-3 (alcance) y, el mismo día, aceptó todas las recomendaciones de DA-4 a DA-11 (arrastre nativo con teclado, textarea propio para código, SVG propios, excepción acotada del panel oscuro, HTML saneado por widget, esquema v2 en el mismo jsonb, límites 200 nodos / profundidad 4 / 512 KB, video YouTube y Vimeo sin cookies). Todas quedan cerradas.
 
 ## 1. Objetivo y alcance
 
