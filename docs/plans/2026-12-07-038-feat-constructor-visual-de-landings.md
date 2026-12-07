@@ -163,7 +163,7 @@ Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
 
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
-| F0 | pendiente de commit | 2026-12-07 | Widget `html_text` conciliado (CA-038-19..23); esquema v2 como lectura `LandingNodes::fromBlocks` sin migrar datos (CA-038-1); limites v2 declarados (200 nodos, profundidad 4, 512 KB) y aplicados desde F1. |
+| F0 | f9d0f26 | 2026-12-07 | Widget `html_text` conciliado (CA-038-19..23); esquema v2 como lectura `LandingNodes::fromBlocks` sin migrar datos (CA-038-1); limites v2 declarados (200 nodos, profundidad 4, 512 KB) y aplicados desde F1. |
 | F1 | pendiente | | |
 | F2 | pendiente | | |
 | F3 | pendiente | | |
