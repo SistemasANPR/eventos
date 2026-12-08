@@ -1,4 +1,5 @@
 import type {
+    ButtonOptions,
     CallLandingBlockType,
     ColumnChild,
     DraftColumn,
@@ -27,6 +28,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'sponsors',
     'faq',
     'image_gallery',
+    'button',
     'columns',
     'spacer',
 ];
@@ -82,6 +84,7 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'sponsors',
     'faq',
     'image_gallery',
+    'button',
     'spacer',
     'call_dates',
     'call_axes',
@@ -143,6 +146,20 @@ export const DEFAULT_HTML_TEXT_OPTIONS: HtmlTextOptions = {
     paddingLeft: '0',
     width: 'default',
     blockAlign: 'start',
+    hideMobile: 'off',
+    hideTablet: 'off',
+    hideDesktop: 'off',
+};
+
+/** Valores de un botón nuevo (plan 038, F2). */
+export const DEFAULT_BUTTON_OPTIONS: ButtonOptions = {
+    newTab: 'off',
+    variant: 'primary',
+    size: 'md',
+    align: 'start',
+    fullWidth: 'off',
+    marginTop: '0',
+    marginBottom: '0',
     hideMobile: 'off',
     hideTablet: 'off',
     hideDesktop: 'off',
@@ -253,6 +270,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             };
         case 'image_gallery':
             return { id, type, title: emptyText(locales), images: [] };
+        case 'button':
+            return { id, type, label: emptyText(locales), url: '', ...DEFAULT_BUTTON_OPTIONS };
         case 'spacer':
             return { id, type, size: 'md' };
         case 'columns':

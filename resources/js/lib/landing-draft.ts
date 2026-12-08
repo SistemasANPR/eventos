@@ -152,6 +152,8 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                 ...(block.ctaUrl === '' ? [] : [{ path: 'ctaLabel', text: block.ctaLabel, isRequired: true }]),
                 { path: 'copyright', text: block.copyright, isRequired: false },
             ];
+        case 'button':
+            return [{ path: 'label', text: block.label, isRequired: block.url !== '' }];
         case 'event_info':
         case 'spacer':
             return [];
@@ -306,6 +308,11 @@ export function resolveDraftBlock(
                     alt: text(image.alt),
                 })),
             };
+        case 'button': {
+            const { label, ...options } = block;
+
+            return { ...options, id: block.id, type: 'button', label: text(label) };
+        }
         case 'spacer':
             return { id: block.id, type: 'spacer', size: block.size };
         case 'columns': {

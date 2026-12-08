@@ -26,6 +26,7 @@ export type LandingBlockType =
     | 'sponsors'
     | 'faq'
     | 'image_gallery'
+    | 'button'
     | 'spacer'
     | 'columns'
     | 'site_header'
@@ -241,6 +242,30 @@ export interface PublicImageGalleryBlock extends PublicBlockBase {
     images: PublicGalleryImage[];
 }
 
+/** Opciones del bloque «Botón» (plan 038, F2): todas cerradas, sobre los tokens del tema. */
+export type ButtonVariant = 'primary' | 'secondary';
+export type ButtonSize = 'sm' | 'md' | 'lg';
+
+export interface ButtonOptions {
+    newTab: HtmlTextToggle;
+    variant: ButtonVariant;
+    size: ButtonSize;
+    align: HtmlTextBlockAlign;
+    fullWidth: HtmlTextToggle;
+    marginTop: HtmlTextSpace;
+    marginBottom: HtmlTextSpace;
+    hideMobile: HtmlTextToggle;
+    hideTablet: HtmlTextToggle;
+    hideDesktop: HtmlTextToggle;
+}
+
+/** «Botón»: texto y enlace (https externo o ancla) ya resueltos, más sus opciones. */
+export interface PublicButtonBlock extends PublicBlockBase, ButtonOptions {
+    type: 'button';
+    label: string;
+    url: string;
+}
+
 export interface PublicSpacerBlock extends PublicBlockBase {
     type: 'spacer';
     size: LandingSpacerSize;
@@ -345,6 +370,7 @@ export type PublicLandingBlock =
     | PublicSponsorsBlock
     | PublicFaqBlock
     | PublicImageGalleryBlock
+    | PublicButtonBlock
     | PublicSpacerBlock
     | PublicColumnsBlock
     | PublicSiteHeaderBlock
@@ -517,6 +543,13 @@ export interface DraftImageGalleryBlock extends DraftBlockBase {
     images: DraftGalleryImage[];
 }
 
+/** «Botón» del borrador: el texto en cada idioma del evento y la dirección (vacía = aún sin enlace). */
+export interface DraftButtonBlock extends DraftBlockBase, ButtonOptions {
+    type: 'button';
+    label: LocalizedText;
+    url: string;
+}
+
 export interface DraftSpacerBlock extends DraftBlockBase {
     type: 'spacer';
     size: LandingSpacerSize;
@@ -659,6 +692,7 @@ export type LandingBlockDraft =
     | DraftSponsorsBlock
     | DraftFaqBlock
     | DraftImageGalleryBlock
+    | DraftButtonBlock
     | DraftSpacerBlock
     | DraftColumnsBlock
     | DraftSiteHeaderBlock

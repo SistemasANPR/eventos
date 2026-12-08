@@ -130,7 +130,7 @@ describe('columns container: editor', () => {
         expect(library.getByRole('button', { name: /^Texto/ })).toBeInTheDocument();
         // La portada no cabe en una columna; otro contenedor sí (plan 038, hasta 4 niveles).
         expect(library.queryByRole('button', { name: /^Portada/ })).toBeNull();
-        expect(library.getByRole('button', { name: /^Columnas/ })).toBeInTheDocument();
+        expect(library.getByTestId('widget-container')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'landing_editor.library.target_cancel' }));
 

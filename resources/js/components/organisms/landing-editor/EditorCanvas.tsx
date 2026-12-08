@@ -12,7 +12,7 @@ import { canAddToColumn, canNestContainer, chromeBounds, type ColumnStructure, i
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
-import type { DraftColumnsBlock, LandingBlockDraft, LandingPreviewData, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
+import type { DraftColumnsBlock, LandingBlockDraft, LandingBlockType, LandingPreviewData, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
 
 /** Pide llevar el foco a un bloque; `nonce` distingue dos peticiones seguidas al mismo bloque. */
 export interface FocusRequest {
@@ -38,6 +38,8 @@ interface EditorCanvasProps {
     onAddToColumn: (columnsId: string, column: number) => void;
     /** Agrega un contenedor de una columna dentro de la columna de otro (el botón de contenedor del hueco vacío). */
     onNestContainer: (columnsId: string, column: number) => void;
+    /** Agrega un widget directo a una columna vacía (el botón redondo «Botón» del hueco). */
+    onAddWidget: (columnsId: string, column: number, type: LandingBlockType) => void;
     /** Agrega un contenedor con esa estructura tras la sección `afterIndex` (en el nivel superior). */
     onAddContainer: (structure: ColumnStructure, afterIndex: number) => void;
     t: Translate;
@@ -67,6 +69,7 @@ export function EditorCanvas({
     onRemove,
     onAddToColumn,
     onNestContainer,
+    onAddWidget,
     onAddContainer,
     t,
 }: EditorCanvasProps) {
@@ -322,6 +325,14 @@ export function EditorCanvas({
                                                     isDisabled: !canAddHere,
                                                     testId: `column-add-${path}-${side}`,
                                                     onClick: () => onAddToColumn(draft.id, side),
+                                                },
+                                                {
+                                                    key: 'button',
+                                                    label: t('landing_editor.container.quick_button'),
+                                                    icon: 'button',
+                                                    isDisabled: !canAddHere,
+                                                    testId: `column-button-${path}-${side}`,
+                                                    onClick: () => onAddWidget(draft.id, side, 'button'),
                                                 },
                                                 {
                                                     key: 'container',

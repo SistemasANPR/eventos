@@ -4,7 +4,7 @@ import { LandingRenderer } from '@/components/organisms/LandingRenderer';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { Translate } from '@/lib/translate';
 import type { CallState } from '@/types/call';
-import { DEFAULT_HTML_TEXT_OPTIONS } from '@/lib/landing-blocks';
+import { DEFAULT_BUTTON_OPTIONS, DEFAULT_HTML_TEXT_OPTIONS } from '@/lib/landing-blocks';
 import type { PublicLandingBlock, PublicLandingCall } from '@/types/landing';
 
 const CALL_STATES: CallState[] = ['open', 'scheduled', 'paused', 'closed'];
@@ -134,6 +134,21 @@ export function LandingHtmlTextBlockDemo() {
                 type: 'html_text',
                 html: `<h2>${t('catalog.demo_data.event_name')}</h2>${t('catalog.demo_data.rich_text')}`,
                 anchor: null,
+            })}
+        />
+    );
+}
+
+/** Demo de `LandingButtonBlock`. */
+export function LandingButtonBlockDemo() {
+    return (
+        <BlockDemo
+            build={(t) => ({
+                ...DEFAULT_BUTTON_OPTIONS,
+                id: 'd2b',
+                type: 'button',
+                label: t('catalog.demo_data.event_name'),
+                url: 'https://example.test',
             })}
         />
     );

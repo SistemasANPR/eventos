@@ -17,6 +17,7 @@ namespace App\Enums;
  * `site_header` y `site_footer` son el encabezado y el pie del sitio (plan 033, DA-10): fijos, no se eligen de la
  * biblioteca; la landing del evento siempre los tiene (con valores por defecto si nadie los editó), van arriba y abajo,
  * una vez cada uno, y las páginas de sus convocatorias los leen de ahí.
+ * `button` (plan 038, F2) es el widget Botón: etiqueta por idioma, enlace (https o ancla), aspecto y alineación; no lee datos del evento.
  */
 enum LandingBlockType: string
 {
@@ -31,6 +32,7 @@ enum LandingBlockType: string
     case Faq = 'faq';
     case ImageGallery = 'image_gallery';
     case Spacer = 'spacer';
+    case Button = 'button';
     case Columns = 'columns';
     case SiteHeader = 'site_header';
     case SiteFooter = 'site_footer';
@@ -56,13 +58,13 @@ enum LandingBlockType: string
     /**
      * ¿Puede ir dentro de una columna del bloque «Dos columnas»? (plan 033, DA-12). Esta es la lista blanca ÚNICA: el servidor
      * la hace cumplir y el editor la copia en `NESTABLE_BLOCK_TYPES` (`resources/js/lib/landing-blocks.ts`; una prueba vigila que
-     * coincidan). No entran la portada (`hero`, `call_hero`), el encabezado y el pie, ni otro `columns` (profundidad máxima 1).
+     * coincidan). No entran la portada (`hero`, `call_hero`) ni el encabezado y el pie. Otro `columns` cabe aparte, hasta 4 niveles (`LandingColumns::acceptsAt()`, plan 038).
      * Las secciones `call_*` que sí entran solo se admiten, como siempre, en la landing de una convocatoria.
      */
     public function isNestable(): bool
     {
         return in_array($this, [
-            self::RichText, self::HtmlText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer,
+            self::RichText, self::HtmlText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer, self::Button,
             self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
         ], true);
     }

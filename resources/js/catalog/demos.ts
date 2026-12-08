@@ -5,6 +5,7 @@ import { SkipToContentDemo } from '@/catalog/demos-infrastructure';
 import {
     CallRegisterButtonDemo,
     CallStateBadgeDemo,
+    LandingButtonBlockDemo,
     LandingCallsBlockDemo,
     LandingColumnsBlockDemo,
     LandingEventInfoBlockDemo,
@@ -46,6 +47,7 @@ export const demos: Record<string, ComponentType> = {
     LandingTracksBlock: LandingTracksBlockDemo,
     LandingFaqBlock: LandingFaqBlockDemo,
     LandingGalleryBlock: LandingGalleryBlockDemo,
+    LandingButtonBlock: LandingButtonBlockDemo,
     LandingSpacerBlock: LandingSpacerBlockDemo,
     LandingColumnsBlock: LandingColumnsBlockDemo,
 };

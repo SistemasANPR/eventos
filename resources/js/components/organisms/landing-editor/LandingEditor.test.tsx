@@ -337,10 +337,10 @@ describe('LandingEditor', () => {
         const library = screen.getByRole('region', {
             name: 'landing_editor.library.title',
         });
-        const additions = within(library).getAllByRole('button');
+        const additions = within(library).getAllByTestId(/^widget-/);
 
-        // Doce tipos (con los de categoría y patrocinadores): el encabezado y el pie son fijos y ya no salen de la biblioteca.
-        expect(additions).toHaveLength(12);
+        // 20 tarjetas (2 de disposición, 9 básicas y 9 del evento); el encabezado y el pie son fijos y no salen del panel.
+        expect(additions).toHaveLength(20);
         additions.forEach((add) => expect(add).toBeDisabled());
     });
 
