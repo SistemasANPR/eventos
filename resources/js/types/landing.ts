@@ -608,6 +608,8 @@ export interface DraftColumn {
 /** «Columnas / Contenedor» (plan 033, DA-12): columnas vacías donde se agregan bloques; un contenedor cabe dentro de otro hasta 4 niveles (plan 038). `ratio` solo cuenta con dos columnas. */
 export interface DraftColumnsBlock extends DraftBlockBase {
     type: 'columns';
+    /** Nombre de la sección en el navegador de estructura (solo del editor; vacío = «Sección N»). */
+    name?: LocalizedText;
     ratio: LandingColumnRatio;
     valign: LandingAlign;
     gap: LandingGap;

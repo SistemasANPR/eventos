@@ -108,12 +108,11 @@ const gap = (side: number): HTMLElement => screen.getByTestId(`column-add-1-${si
 const nested = (side: number, position: number): HTMLElement => screen.getByTestId(`canvas-block-1-${side}-${position}`);
 
 describe('columns container: editor', () => {
-    it('CA-033-33: a new container shows its columns as holes with «add a block here», reachable by keyboard', () => {
+    it('CA-033-33: a new container shows its columns as holes with «Agregar widget», reachable by keyboard', () => {
         setup([hero, container([[], []])]);
 
         expect(screen.getAllByRole('group', { name: /canvas.column_label/ })).toHaveLength(2);
-        expect(gap(0)).toHaveTextContent('landing_editor.canvas.column_add');
-        expect(screen.getByTestId('column-slot-1-0')).toHaveTextContent('landing_editor.canvas.slot_hint');
+        expect(gap(0)).toHaveTextContent('landing_editor.canvas.add_widget');
         expect(gap(1)).toBeEnabled();
         gap(0).focus();
         expect(gap(0)).toHaveFocus();
@@ -128,9 +127,9 @@ describe('columns container: editor', () => {
         const library = within(screen.getByRole('region', { name: 'landing_editor.library.title' }));
 
         expect(library.getByRole('button', { name: /^Texto/ })).toBeInTheDocument();
-        // La portada no cabe en una columna; otro contenedor sí (plan 038, hasta 4 niveles).
+        // La portada no cabe en una columna y, desde la simplificación del plan 038, tampoco otro contenedor.
         expect(library.queryByRole('button', { name: /^Portada/ })).toBeNull();
-        expect(library.getByTestId('widget-container')).toBeInTheDocument();
+        expect(library.queryByTestId('widget-container')).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'landing_editor.library.target_cancel' }));
 
@@ -165,18 +164,23 @@ describe('columns container: editor', () => {
         expect(screen.getByRole('toolbar', { name: 'Acciones de Texto' })).toBeInTheDocument();
     });
 
-    it('CA-033-35: moves a block up and down inside its column, with the ends disabled', () => {
+    it('CA-033-35: moves a block up and down inside its column with Alt + arrow, and the ends do nothing', () => {
         setup([hero, container([[text('a', 'Uno'), text('b', 'Dos')], []])]);
 
         fireEvent.click(nested(0, 0));
+        // En el extremo de arriba, subir no cambia nada.
+        fireEvent.keyDown(nested(0, 0), { key: 'ArrowUp', altKey: true });
 
-        expect(screen.getByRole('button', { name: 'landing_editor.action.move_up' })).toBeDisabled();
+        expect(within(nested(0, 0)).getByText('Uno')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: 'landing_editor.action.move_down' }));
+        fireEvent.keyDown(nested(0, 0), { key: 'ArrowDown', altKey: true });
 
         expect(screen.getByTestId('announcer')).toHaveTextContent('Texto movido a la posición 2 de 2');
         expect(within(nested(0, 1)).getByText('Uno')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'landing_editor.action.move_down' })).toBeDisabled();
+        // Y en el de abajo, bajar tampoco.
+        fireEvent.keyDown(nested(0, 1), { key: 'ArrowDown', altKey: true });
+
+        expect(within(nested(0, 1)).getByText('Uno')).toBeInTheDocument();
     });
 
     it('CA-033-35: duplicates a block of a column right below it', () => {
@@ -202,7 +206,7 @@ describe('columns container: editor', () => {
         expect(within(nested(0, 0)).getByText('Dos')).toBeInTheDocument();
     });
 
-    it('CA-033-37: a column with six blocks takes no more: its hole is disabled and says it is full', () => {
+    it('CA-033-37: a column with six blocks takes no more: its «+» is disabled and says it is full', () => {
         const six = Array.from({ length: LANDING_LIMITS.columnBlocks }, (_, index) => text(`t${index}`, `Texto ${index}`));
 
         setup([hero, container([six, []])]);

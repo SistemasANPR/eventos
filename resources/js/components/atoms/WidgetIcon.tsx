@@ -30,7 +30,14 @@ export type WidgetIconName =
     | 'steps'
     | 'check'
     | 'chevron-down'
-    | 'chevron-left';
+    | 'chevron-left'
+    | 'move'
+    | 'settings'
+    | 'copy'
+    | 'trash'
+    | 'more'
+    | 'eye'
+    | 'pencil';
 
 interface WidgetIconProps {
     name: WidgetIconName;
@@ -123,6 +130,23 @@ const PATHS: Record<WidgetIconName, ReactNode> = {
     check: <path d="m5 12 5 5 9-10" />,
     'chevron-down': <path d="m6 9 6 6 6-6" />,
     'chevron-left': <path d="m15 6-6 6 6 6" />,
+    move: <path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" strokeWidth={3} />,
+    settings: <path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4" />,
+    copy: (
+        <>
+            <rect x="8" y="8" width="12" height="12" rx="2" />
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+        </>
+    ),
+    trash: <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6" />,
+    more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
+    eye: (
+        <>
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+        </>
+    ),
+    pencil: <path d="m4 20 4-1 11-11-3-3L5 16l-1 4Zm10-13 3 3" />,
 };
 
 /**

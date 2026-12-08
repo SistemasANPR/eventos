@@ -163,47 +163,19 @@ describe('moving blocks (plan 038, F3)', () => {
         ).toBe(false);
     });
 
-    it('CA-038-4: a container does not pass the nesting depth when moved (counting what it carries)', () => {
-        // Cuatro contenedores anidados en «d1» (profundidad máxima) y otro suelto con un contenedor dentro.
+    it('CA-038-4: the editor no longer moves a container into another container, at any depth (it still counts the depth it reads)', () => {
+        // Landing guardada con cuatro contenedores anidados en «d1» y otro suelto: se lee con su profundidad.
         const chain = box('d1', [[box('d2', [[box('d3', [[box('d4', [[]])]])]])]]);
-        const pair = box('p1', [[box('p2', [[]])]]);
-        const blocks: LandingBlockDraft[] = [chain, pair, box('lone', [[]])];
+        const blocks: LandingBlockDraft[] = [chain, box('lone', [[]])];
 
         expect(containerDepth(chain)).toBe(LANDING_LIMITS.maxNesting);
-        // Un contenedor suelto cabe dentro del de nivel 3 (queda en 4), pero no dentro del de nivel 4.
-        expect(
-            canMoveBlock(blocks, 'lone', {
-                kind: 'column',
-                columnsId: 'd3',
-                column: 0,
-                index: 1,
-            }),
-        ).toBe(true);
-        expect(
-            canMoveBlock(blocks, 'lone', {
-                kind: 'column',
-                columnsId: 'd4',
-                column: 0,
-                index: 0,
-            }),
-        ).toBe(false);
-        // Un contenedor con otro dentro (profundidad 2) solo cabe hasta el nivel 2.
-        expect(
-            canMoveBlock(blocks, 'p1', {
-                kind: 'column',
-                columnsId: 'd2',
-                column: 0,
-                index: 1,
-            }),
-        ).toBe(true);
-        expect(
-            canMoveBlock(blocks, 'p1', {
-                kind: 'column',
-                columnsId: 'd3',
-                column: 0,
-                index: 1,
-            }),
-        ).toBe(false);
+        // Pero un contenedor ya no entra en la columna de otro, ni siquiera en un nivel con espacio.
+        for (const columnsId of ['d1', 'd2', 'd3', 'd4']) {
+            expect(canMoveBlock(blocks, 'lone', { kind: 'column', columnsId, column: 0, index: 0 })).toBe(false);
+        }
+
+        // Los widgets sí siguen entrando en las columnas, también en las de un contenedor ya anidado.
+        expect(canInsertAt(blocks, { kind: 'column', columnsId: 'd4', column: 0, index: 0 }, shapeOfType('button'))).toBe(true);
     });
 
     it('CA-038-4: a full column rejects a block from another column but still lets its own blocks reorder', () => {
@@ -303,7 +275,7 @@ describe('moving blocks (plan 038, F3)', () => {
 });
 
 describe('inserting new blocks (plan 038, F3)', () => {
-    it('CA-038-7: a new widget dropped on a gap or in a column goes there; a new container respects the depth', () => {
+    it('CA-038-7: a new widget dropped on a gap or in a column goes there; a new container only goes on the page', () => {
         const blocks = page();
 
         expect(ids(insertBlockAt(blocks, { kind: 'top', index: 1 }, spacer('n')))).toEqual(['hd', 'n', 'a', 'k', 'b', 'ft']);
@@ -311,7 +283,8 @@ describe('inserting new blocks (plan 038, F3)', () => {
         const inColumn = insertBlockAt(blocks, { kind: 'column', columnsId: 'k', column: 1, index: 0 }, spacer('n'));
 
         expect(locateBlock(inColumn, 'n')?.parent?.id).toBe('k');
-        expect(canInsertAt(blocks, { kind: 'column', columnsId: 'k', column: 0, index: 0 }, shapeOfContainer())).toBe(true);
+        // Una estructura nueva tampoco entra en una columna (el editor no anida contenedores).
+        expect(canInsertAt(blocks, { kind: 'column', columnsId: 'k', column: 0, index: 0 }, shapeOfContainer())).toBe(false);
     });
 
     it('CA-038-16: a new block does not pass the limit of blocks per landing or of the column', () => {

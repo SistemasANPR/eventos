@@ -286,6 +286,8 @@ final class LandingBlockRules
             LandingBlockType::Columns => [
                 // Contenedor de 1 a 4 columnas, cada una un hueco donde se agregan bloques (plan 033, DA-12): relación de anchos (solo con
                 // dos columnas), alineación vertical y espacio entre ellas.
+                // Nombre de la sección en el navegador de estructura del editor (plan 038): solo del editor, no sale a la página pública.
+                'name' => ['kind' => 'text', 'max' => 60],
                 'ratio' => ['kind' => 'enum', 'values' => LandingColumns::RATIOS, 'default' => '50-50'],
                 'valign' => ['kind' => 'enum', 'values' => LandingColumns::ALIGNS, 'default' => 'start'],
                 'gap' => ['kind' => 'enum', 'values' => LandingColumns::GAPS, 'default' => 'md'],

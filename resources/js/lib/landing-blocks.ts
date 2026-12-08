@@ -743,11 +743,18 @@ export function canDuplicateBlock(blocks: LandingBlockDraft[], block: LandingBlo
     );
 }
 
-/** `true` si otro contenedor cabe dentro de las columnas del contenedor `columnsId` sin pasar de `LANDING_LIMITS.maxNesting` niveles. */
+/**
+ * El editor ya NO anida contenedores (plan 038, simplificación: Sección → Columnas → Widgets). Lo que ya está guardado con contenedores
+ * dentro de contenedores se sigue leyendo, mostrando y guardando sin pérdida; `LANDING_LIMITS.maxNesting` queda como tope de lectura del
+ * servidor, no como algo que el editor ofrezca.
+ */
+export const EDITOR_NESTS_CONTAINERS = false;
+
+/** `true` si el editor ofrece poner otro contenedor dentro de las columnas del contenedor `columnsId` (hoy nunca: ver `EDITOR_NESTS_CONTAINERS`). */
 export function canNestContainer(blocks: LandingBlockDraft[], columnsId: string): boolean {
     const location = locateBlock(blocks, columnsId);
 
-    return location?.block.type === 'columns' && location.level + 1 < LANDING_LIMITS.maxNesting;
+    return EDITOR_NESTS_CONTAINERS && location?.block.type === 'columns' && location.level + 1 < LANDING_LIMITS.maxNesting;
 }
 
 /** Estructura de un contenedor nuevo: cuántas columnas y, con dos, la relación de anchos. */

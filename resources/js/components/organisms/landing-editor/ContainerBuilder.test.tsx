@@ -54,6 +54,7 @@ const hero: LandingBlockDraft = {
 };
 
 const spacer: LandingBlockDraft = { id: 's1', type: 'spacer', size: 'md' };
+const spacer2: LandingBlockDraft = { id: 's2', type: 'spacer', size: 'md' };
 
 function makeApi(): LandingEditorApi {
     return {
@@ -80,107 +81,162 @@ function setup(blocks: LandingBlockDraft[]) {
     );
 }
 
-describe('container builder (plan 038, F1)', () => {
-    it('CA-038-3: an empty column is a dotted slot with round icon buttons, not a text button', () => {
+describe('container builder (plan 038, F1 y simplificación)', () => {
+    it('CA-038-27: an empty column has ONE insertion zone («Agregar widget»), not a row of round buttons', () => {
         setup([hero, box('k', [[], []])]);
 
-        const slot = screen.getByTestId('column-slot-1-0');
+        const zone = screen.getByTestId('column-add-1-0');
 
-        expect(slot).toHaveTextContent('landing_editor.canvas.slot_hint');
-        expect(screen.getByTestId('column-add-1-0')).toBeEnabled();
-        expect(screen.getByTestId('column-nest-1-0')).toBeEnabled();
-        // Los botones redondos llevan nombre accesible aunque solo muestren un icono.
-        expect(screen.getByTestId('column-nest-1-0')).toHaveTextContent('landing_editor.container.nest');
+        expect(zone).toBeEnabled();
+        expect(zone).toHaveTextContent('landing_editor.canvas.add_widget');
+        // Ya no hay botón de anidar contenedores ni el botón rápido «Botón» dentro de la zona.
+        expect(screen.queryByTestId('column-nest-1-0')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('column-button-1-0')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('column-slot-1-0')).not.toBeInTheDocument();
     });
 
-    it('CA-038-3: the structure picker creates a container with that many empty columns', () => {
+    it('CA-038-27: the «Agregar sección» button at the end creates one simple section: a single container with one column', () => {
         setup([hero]);
 
-        fireEvent.click(screen.getByTestId('add-container-structures-zone'));
-        fireEvent.click(screen.getByTestId('structure-three'));
+        fireEvent.click(screen.getByTestId('add-section-end'));
+        fireEvent.click(screen.getByTestId('structure-one'));
 
-        expect(screen.getByTestId('canvas-column-1-0')).toBeInTheDocument();
-        expect(screen.getByTestId('canvas-column-1-1')).toBeInTheDocument();
-        expect(screen.getByTestId('canvas-column-1-2')).toBeInTheDocument();
-        expect(screen.queryByTestId('canvas-column-1-3')).not.toBeInTheDocument();
-        // Queda seleccionado y listo para llenarse.
-        expect(screen.getByRole('button', { name: 'landing_editor.action.remove' })).toBeInTheDocument();
-    });
-
-    it('CA-038-3: the 30/70 structure keeps its two columns and their widths', () => {
-        setup([hero]);
-
-        fireEvent.click(screen.getByTestId('add-container-structures-zone'));
-        fireEvent.click(screen.getByTestId('structure-thirty_seventy'));
-
-        expect(screen.getByTestId('canvas-column-1-1')).toBeInTheDocument();
-        expect(screen.queryByTestId('canvas-column-1-2')).not.toBeInTheDocument();
-        expect(screen.getByTestId('canvas-column-1-0').parentElement).toHaveClass('sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]');
-    });
-
-    it('CA-038-5: «add container» below the last section, between two sections and in an empty landing', () => {
-        setup([hero, spacer]);
-
-        // Entre la portada y el espacio hay una línea fina; bajo el último, el área punteada.
-        expect(screen.getAllByTestId('add-container-bar-area')).toHaveLength(1);
-        expect(screen.getAllByTestId('add-container-zone-area')).toHaveLength(1);
-
-        fireEvent.click(screen.getByTestId('add-container-bar'));
-
-        // El contenedor nuevo entra ENTRE las dos secciones (posición 1) con una columna.
-        expect(screen.getByTestId('canvas-block-1')).toHaveTextContent('Columnas');
         expect(screen.getByTestId('canvas-column-1-0')).toBeInTheDocument();
         expect(screen.queryByTestId('canvas-column-1-1')).not.toBeInTheDocument();
-        expect(screen.getByTestId('canvas-block-2')).toBeInTheDocument();
+        // Una sola capa: no se crean contenedores dentro del contenedor.
+        expect(screen.queryByTestId('canvas-block-1-0-0')).not.toBeInTheDocument();
+        expect(screen.getByTestId('column-add-1-0')).toHaveTextContent('landing_editor.canvas.add_widget');
     });
 
-    it('CA-038-5: an empty landing offers to add the first container', () => {
+    it('CA-038-28: two columns and three columns create exactly those columns, with one zone each', () => {
+        setup([hero]);
+
+        fireEvent.click(screen.getByTestId('add-section-end'));
+        fireEvent.click(screen.getByTestId('structure-two'));
+
+        expect(screen.getByTestId('canvas-column-1-0')).toBeInTheDocument();
+        expect(screen.getByTestId('canvas-column-1-1')).toBeInTheDocument();
+        expect(screen.queryByTestId('canvas-column-1-2')).not.toBeInTheDocument();
+        expect(screen.getByTestId('column-add-1-0')).toBeInTheDocument();
+        expect(screen.getByTestId('column-add-1-1')).toBeInTheDocument();
+
+        fireEvent.click(screen.getAllByTestId('add-section-end')[0] as HTMLElement);
+        fireEvent.click(screen.getByTestId('structure-three'));
+
+        expect(screen.getByTestId('canvas-column-2-2')).toBeInTheDocument();
+        expect(screen.queryByTestId('canvas-column-2-3')).not.toBeInTheDocument();
+    });
+
+    it('CA-038-31: the section menu offers one area, two columns, three columns and a disabled «saved template» without a false action', () => {
+        setup([hero]);
+
+        fireEvent.click(screen.getByTestId('add-section-end'));
+
+        expect(screen.getByTestId('structure-one')).toBeEnabled();
+        expect(screen.getByTestId('structure-two')).toBeEnabled();
+        expect(screen.getByTestId('structure-three')).toBeEnabled();
+        expect(screen.getByTestId('structure-template')).toBeDisabled();
+        expect(screen.getByTestId('structure-template')).toHaveTextContent('landing_editor.library.soon');
+        // Las estructuras raras (4 columnas, 30/70) ya no se ofrecen aquí.
+        expect(screen.queryByTestId('structure-four')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('structure-thirty_seventy')).not.toBeInTheDocument();
+    });
+
+    it('CA-038-31: between two sections there is one «+» (the last has «Agregar sección»); only one insertion control is open at a time', () => {
+        setup([hero, spacer, spacer2]);
+
+        expect(screen.getAllByTestId('add-section-between')).toHaveLength(2);
+        expect(screen.getAllByTestId('add-section-end')).toHaveLength(1);
+
+        const [first, second] = screen.getAllByTestId('add-section-between') as [HTMLElement, HTMLElement];
+
+        fireEvent.click(first);
+        expect(first).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.click(second);
+        expect(first).toHaveAttribute('aria-expanded', 'false');
+        expect(second).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getAllByTestId('structure-one')).toHaveLength(1);
+
+        // El contenedor nuevo entra ENTRE las dos secciones elegidas.
+        fireEvent.click(screen.getByTestId('structure-one'));
+
+        expect(screen.getByTestId('canvas-block-2')).toHaveTextContent('landing_editor.structure.section_number');
+        expect(screen.getByTestId('canvas-column-2-0')).toBeInTheDocument();
+        expect(screen.getByTestId('canvas-block-3')).toBeInTheDocument();
+    });
+
+    it('CA-038-31: an empty landing offers to add the first section', () => {
         setup([]);
 
-        fireEvent.click(screen.getByTestId('add-container-zone'));
+        fireEvent.click(screen.getByTestId('add-section-end'));
+        fireEvent.click(screen.getByTestId('structure-two'));
 
-        expect(screen.getByTestId('canvas-block-0')).toHaveTextContent('Columnas');
+        expect(screen.getByTestId('canvas-block-0')).toBeInTheDocument();
+        expect(screen.getByTestId('canvas-column-0-1')).toBeInTheDocument();
     });
 
-    it('CA-038-4: the container button of an empty column nests a container inside it', () => {
-        setup([hero, box('k', [[], []])]);
+    it('CA-038-29: the editor offers no way to put a container inside a container', () => {
+        setup([hero, box('k', [[spacer], []])]);
 
-        fireEvent.click(screen.getByTestId('column-nest-1-0'));
+        expect(screen.queryByTestId(/^column-nest-/)).not.toBeInTheDocument();
 
-        expect(screen.getByTestId('canvas-block-1-0-0')).toHaveTextContent('Columnas');
+        // Con una columna elegida, la biblioteca solo ofrece widgets: sin la sección Disposición (Contenedor, Grid).
+        fireEvent.click(screen.getByTestId('column-add-1-1'));
+
+        expect(screen.queryByTestId('widget-container')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('widget-grid')).not.toBeInTheDocument();
+        expect(screen.getByTestId('widget-button')).toBeInTheDocument();
+    });
+
+    it('CA-038-36: a saved landing with a container inside a container is still shown, simplified, without losing anything', () => {
+        const inner = box('n', [[spacer], []]);
+
+        setup([hero, box('k', [[inner], []])]);
+
+        // El contenedor interior sigue en el lienzo (se puede seleccionar) y conserva sus columnas y su widget.
+        expect(screen.getByTestId('canvas-block-1-0-0')).toBeInTheDocument();
         expect(screen.getByTestId('canvas-column-1-0-0-0')).toBeInTheDocument();
+        expect(screen.getByTestId('canvas-column-1-0-0-1')).toBeInTheDocument();
+        expect(screen.getByTestId('canvas-block-1-0-0-0-0')).toBeInTheDocument();
+
+        // En el navegador de estructura no sale como capa propia: su widget aparece directo bajo la columna.
+        fireEvent.click(screen.getByRole('button', { name: 'landing_editor.side.layers' }));
+
+        expect(screen.getByTestId('layer-k')).toBeInTheDocument();
+        expect(screen.queryByTestId('layer-n')).not.toBeInTheDocument();
+        expect(screen.getByTestId('layer-s1')).toBeInTheDocument();
     });
 
-    it('CA-038-4: at the fourth level a column no longer offers to nest another container', () => {
-        const fourth = box('l4', [[]]);
-        const third = box('l3', [[fourth]]);
-        const second = box('l2', [[third]]);
-
-        setup([hero, box('l1', [[second]])]);
-
-        // «l4» es el cuarto nivel: su hueco vacío agrega widgets pero no otro contenedor.
-        expect(screen.getByTestId('column-add-1-0-0-0-0-0-0-0')).toBeEnabled();
-        expect(screen.getByTestId('column-nest-1-0-0-0-0-0-0-0')).toBeDisabled();
-    });
-
-    it('CA-038-4: at the third level a column still offers to nest a fourth container', () => {
-        setup([hero, box('l1', [[box('l2', [[box('l3', [[]])]])]])]);
-
-        expect(screen.getByTestId('column-nest-1-0-0-0-0-0')).toBeEnabled();
-    });
-
-    it('CA-038-4: the layers panel shows the tree and selecting a layer selects that block', () => {
+    it('CA-038-34: the structure navigator shows Section → Column → Widget and selecting a row selects that block', () => {
         setup([hero, box('k', [[spacer], []])]);
 
         fireEvent.click(screen.getByRole('button', { name: 'landing_editor.side.layers' }));
 
         expect(screen.getByTestId('layer-h1')).toBeInTheDocument();
-        expect(screen.getByTestId('layer-k')).toBeInTheDocument();
+        expect(screen.getByTestId('layer-k')).toHaveTextContent('landing_editor.structure.section_number');
+        expect(screen.getByTestId('structure-column-k-c0')).toHaveTextContent('landing_editor.structure.column.left');
+        expect(screen.getByTestId('structure-column-k-c1')).toHaveTextContent('landing_editor.structure.column.right');
         expect(screen.getByTestId('layer-s1')).toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId('layer-s1'));
 
         expect(screen.getByTestId('layer-s1')).toHaveAttribute('aria-current', 'true');
         expect(screen.getByTestId('layer-k')).not.toHaveAttribute('aria-current');
+        // Y el lienzo lo resalta.
+        expect(screen.getByTestId('canvas-block-1-0-0')).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('CA-038-34: a section can be renamed from the navigator and the new name shows in the list', () => {
+        setup([hero, box('k', [[spacer], []])]);
+
+        fireEvent.click(screen.getByRole('button', { name: 'landing_editor.side.layers' }));
+        fireEvent.click(screen.getByTestId('rename-k'));
+        fireEvent.change(screen.getByTestId('rename-input-k'), { target: { value: 'Portada' } });
+        fireEvent.click(screen.getByTestId('rename-save-k'));
+
+        // El texto traducido llega con el nombre propio (la clave de prueba devuelve su plantilla).
+        expect(screen.getByTestId('layer-k')).toHaveTextContent('landing_editor.structure.section');
+        expect(screen.queryByTestId('rename-input-k')).not.toBeInTheDocument();
     });
 });

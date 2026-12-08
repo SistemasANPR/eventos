@@ -2,6 +2,7 @@ import {
     addToColumn,
     allBlocks,
     canNestContainer,
+    EDITOR_NESTS_CONTAINERS,
     COLUMN_STRUCTURES,
     createContainer,
     duplicateInColumn,
@@ -71,15 +72,15 @@ describe('nested containers (plan 038, F1)', () => {
         expect(removed[0]).toBe(blocks[0]);
     });
 
-    it('CA-038-4: a container fits inside another only until the fourth level', () => {
+    it('CA-038-29: the editor does not nest containers (the server keeps the depth limit only to read saved landings)', () => {
         const blocks: LandingBlockDraft[] = [box('l1', [[box('l2', [[box('l3', [[box('l4', [[]])]])]])]])];
 
         expect(LANDING_LIMITS.maxNesting).toBe(4);
-        expect(canNestContainer(blocks, 'l1')).toBe(true);
-        expect(canNestContainer(blocks, 'l3')).toBe(true);
-        // «l4» ya es el cuarto nivel: dentro de él no cabe otro contenedor.
-        expect(canNestContainer(blocks, 'l4')).toBe(false);
-        expect(canNestContainer(blocks, 'nope')).toBe(false);
+        expect(EDITOR_NESTS_CONTAINERS).toBe(false);
+
+        for (const id of ['l1', 'l2', 'l3', 'l4', 'nope']) {
+            expect(canNestContainer(blocks, id)).toBe(false);
+        }
     });
 
     it('CA-038-3: every structure creates a container with that many EMPTY columns and its ratio', () => {

@@ -1,18 +1,10 @@
 import { useId, useState } from 'react';
 
-import { WidgetIcon, type WidgetIconName } from '@/components/atoms/WidgetIcon';
+import { WidgetIcon } from '@/components/atoms/WidgetIcon';
 import { FOCUS_RING } from '@/lib/classes';
 import { COLUMN_STRUCTURES, type ColumnStructure } from '@/lib/landing-blocks';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
-
-/** Botón redondo de un icono en el lienzo (agregar, estructuras, widgets rápidos): objetivo táctil de 44 px. */
-const CIRCLE_BUTTON =
-    'inline-flex size-11 items-center justify-center rounded-full border border-border-input bg-surface text-text transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60';
-
-/** Hueco punteado del lienzo (columna vacía, zona para agregar un contenedor). */
-const DASHED_SLOT =
-    'flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border-input bg-surface/60 p-4 text-center';
 
 /** Ancho relativo de cada columna de una estructura, para dibujar su vista en miniatura. */
 const STRUCTURE_WIDTHS: Record<ColumnStructure['id'], readonly number[]> = {
@@ -24,6 +16,13 @@ const STRUCTURE_WIDTHS: Record<ColumnStructure['id'], readonly number[]> = {
     seventy_thirty: [2, 1],
 };
 
+/** Las estructuras que ofrece el «+» entre secciones: una zona, dos columnas y tres columnas (la simplificación del plan 038). */
+const SECTION_STRUCTURES: readonly ColumnStructure['id'][] = ['one', 'two', 'three'];
+
+/** Botón redondo y pequeño del lienzo (el «+» entre secciones): objetivo táctil de 44 px en pantallas táctiles. */
+const ROUND_BUTTON =
+    'inline-flex size-8 items-center justify-center rounded-full border border-editor-line bg-surface text-primary shadow-sm transition hover:border-primary hover:bg-primary hover:text-primary-contrast pointer-coarse:size-11';
+
 /** Vista en miniatura de una estructura: tantas cajas como columnas, con sus anchos. */
 function StructureIcon({ structure }: { structure: ColumnStructure }) {
     const widths = STRUCTURE_WIDTHS[structure.id];
@@ -34,7 +33,11 @@ function StructureIcon({ structure }: { structure: ColumnStructure }) {
     const boxes = widths.map((width, position) => {
         const before = widths.slice(0, position).reduce((sum, previous) => sum + previous, 0);
 
-        return { position, x: space + (usable * before) / total + space * position, width: (usable * width) / total };
+        return {
+            position,
+            x: space + (usable * before) / total + space * position,
+            width: (usable * width) / total,
+        };
     });
 
     return (
@@ -46,157 +49,183 @@ function StructureIcon({ structure }: { structure: ColumnStructure }) {
     );
 }
 
-interface StructurePickerProps {
+interface SectionOptionsProps {
     onPick: (structure: ColumnStructure) => void;
     t: Translate;
 }
 
 /**
- * Selector de estructura de un contenedor nuevo (como en Elementor): una columna, dos iguales, tres, cuatro, 30/70 y 70/30, cada una
- * con su vista en miniatura. Usar en: `AddContainerControl`.
+ * Las opciones de una sección nueva: una zona, dos columnas, tres columnas y, más adelante, una plantilla guardada (hoy deshabilitada con
+ * «Próximamente»: no hay plantillas guardadas todavía, así que no ofrece una acción falsa). Usar en: `AddSectionControl`.
  */
-export function StructurePicker({ onPick, t }: StructurePickerProps) {
+function SectionOptions({ onPick, t }: SectionOptionsProps) {
     return (
-        <ul className="grid grid-cols-3 gap-2" aria-label={t('landing_editor.container.structures')}>
-            {COLUMN_STRUCTURES.map((structure) => (
-                <li key={structure.id}>
-                    <button
-                        type="button"
-                        onClick={() => onPick(structure)}
-                        data-testid={`structure-${structure.id}`}
-                        className={cn(
-                            'flex w-full flex-col items-center gap-1 rounded-md border border-border-input bg-surface p-2 text-xs font-medium text-text hover:border-primary',
-                            FOCUS_RING,
-                        )}
-                    >
-                        <StructureIcon structure={structure} />
-                        <span>{t(`landing_editor.container.structure.${structure.id}`)}</span>
-                    </button>
-                </li>
-            ))}
+        <ul className="flex flex-wrap items-stretch justify-center gap-2" aria-label={t('landing_editor.container.structures')}>
+            {SECTION_STRUCTURES.map((id) => {
+                const structure = COLUMN_STRUCTURES.find((candidate) => candidate.id === id);
+
+                return structure === undefined ? null : (
+                    <li key={id}>
+                        <button
+                            type="button"
+                            onClick={() => onPick(structure)}
+                            data-testid={`structure-${id}`}
+                            className={cn(
+                                'flex h-full min-w-24 flex-col items-center gap-1 rounded-md border border-editor-line bg-surface p-2 text-xs font-medium text-text hover:border-primary',
+                                FOCUS_RING,
+                            )}
+                        >
+                            <StructureIcon structure={structure} />
+                            <span>{t(`landing_editor.container.option.${id}`)}</span>
+                        </button>
+                    </li>
+                );
+            })}
+            <li>
+                <button
+                    type="button"
+                    disabled
+                    data-testid="structure-template"
+                    className="flex h-full min-w-24 cursor-not-allowed flex-col items-center gap-1 rounded-md border border-dashed border-editor-line bg-surface/60 p-2 text-xs font-medium text-text-muted"
+                >
+                    <WidgetIcon name="folder" className="h-8 w-12" />
+                    <span>{t('landing_editor.container.option.template')}</span>
+                    <span className="text-[0.7rem] font-normal">{t('landing_editor.library.soon')}</span>
+                </button>
+            </li>
         </ul>
     );
 }
 
-interface AddContainerControlProps {
-    /** `zone`: el área punteada grande bajo la última sección; `bar`: la línea fina entre dos secciones. */
-    variant: 'zone' | 'bar';
-    /** Agrega un contenedor con la estructura elegida (una columna con el «+»). */
+interface AddSectionControlProps {
+    /** `between`: el «+» que aparece al pasar el cursor entre dos secciones; `end`: el botón claro «Agregar sección» al final de la landing. */
+    variant: 'between' | 'end';
+    /** Agrega una sección con la estructura elegida. */
     onAdd: (structure: ColumnStructure) => void;
     isDisabled: boolean;
+    /** Con estos dos el padre controla cuál control está abierto (solo hay una zona de inserción activa); sin ellos el control lo decide solo. */
+    isOpen?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
     t: Translate;
 }
 
 /**
- * Control para agregar un contenedor en el lienzo: el «+» agrega uno de una columna y la carpeta abre el selector de estructuras.
- * Se ofrece debajo de cada sección (línea fina) y, bajo la última, como un área punteada con los dos botones redondos.
- * Usar en: `EditorCanvas`, `LandingEditor` (landing vacía).
+ * Control para agregar una sección en el lienzo: entre dos secciones, un «+» discreto que aparece al pasar el cursor (siempre visible
+ * en pantallas táctiles); al final de la landing, un botón claro «Agregar sección». Ambos abren las mismas opciones (una zona, dos
+ * columnas, tres columnas). Usar en: `EditorCanvas`, `LandingEditor` (landing vacía).
  */
-export function AddContainerControl({ variant, onAdd, isDisabled, t }: AddContainerControlProps) {
-    const [isOpen, setIsOpen] = useState(false);
+export function AddSectionControl({ variant, onAdd, isDisabled, isOpen, onOpenChange, t }: AddSectionControlProps) {
+    const [ownOpen, setOwnOpen] = useState(false);
     const panelId = useId();
-    const single = COLUMN_STRUCTURES[0];
+    const open = isOpen ?? ownOpen;
+    const setOpen = (next: boolean): void => (onOpenChange === undefined ? setOwnOpen(next) : onOpenChange(next));
 
     const handlePick = (structure: ColumnStructure): void => {
-        setIsOpen(false);
+        setOpen(false);
         onAdd(structure);
     };
 
-    const buttons = (
-        <div className="flex items-center justify-center gap-3">
-            <button
-                type="button"
-                disabled={isDisabled || single === undefined}
-                onClick={() => single !== undefined && handlePick(single)}
-                data-testid={`add-container-${variant}`}
-                className={cn(CIRCLE_BUTTON, FOCUS_RING)}
-            >
-                <WidgetIcon name="plus" />
-                <span className="sr-only">{t('landing_editor.container.add')}</span>
-            </button>
-            <button
-                type="button"
-                disabled={isDisabled}
-                aria-expanded={isOpen}
-                aria-controls={panelId}
-                onClick={() => setIsOpen((open) => !open)}
-                data-testid={`add-container-structures-${variant}`}
-                className={cn(CIRCLE_BUTTON, FOCUS_RING)}
-            >
-                <WidgetIcon name="folder" />
-                <span className="sr-only">{t('landing_editor.container.choose_structure')}</span>
-            </button>
+    const panel = (
+        <div id={panelId} hidden={!open} className="w-full max-w-lg self-center">
+            {open && <SectionOptions onPick={handlePick} t={t} />}
         </div>
     );
 
-    const picker = (
-        <div id={panelId} hidden={!isOpen} className="w-full max-w-md">
-            {isOpen && <StructurePicker onPick={handlePick} t={t} />}
-        </div>
-    );
-
-    if (variant === 'bar') {
+    if (variant === 'between') {
         return (
-            <div className="flex flex-col items-center gap-2 py-2" data-testid="add-container-bar-area">
-                <div className="flex w-full items-center gap-3 text-text-muted">
-                    <span className="h-px flex-1 border-t border-dashed border-border-input" aria-hidden="true" />
-                    {buttons}
-                    <span className="h-px flex-1 border-t border-dashed border-border-input" aria-hidden="true" />
+            <div className="group/insert flex flex-col gap-2 py-1" data-testid="add-section-between-area">
+                <div className="flex items-center gap-3">
+                    <span
+                        className={cn(
+                            'h-px flex-1 bg-editor-line opacity-0 transition group-focus-within/insert:opacity-100 group-hover/insert:opacity-100 pointer-coarse:opacity-100',
+                            open && 'opacity-100',
+                        )}
+                        aria-hidden="true"
+                    />
+                    <button
+                        type="button"
+                        disabled={isDisabled}
+                        aria-expanded={open}
+                        aria-controls={panelId}
+                        onClick={() => setOpen(!open)}
+                        data-testid="add-section-between"
+                        className={cn(
+                            ROUND_BUTTON,
+                            'opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:cursor-not-allowed disabled:opacity-60',
+                            open && 'opacity-100',
+                            FOCUS_RING,
+                        )}
+                    >
+                        <WidgetIcon name="plus" className="size-4" />
+                        <span className="sr-only">{t('landing_editor.container.add_section')}</span>
+                    </button>
+                    <span
+                        className={cn(
+                            'h-px flex-1 bg-editor-line opacity-0 transition group-focus-within/insert:opacity-100 group-hover/insert:opacity-100 pointer-coarse:opacity-100',
+                            open && 'opacity-100',
+                        )}
+                        aria-hidden="true"
+                    />
                 </div>
-                {picker}
+                {panel}
             </div>
         );
     }
 
     return (
-        <div className={cn(DASHED_SLOT, 'min-h-32')} data-testid="add-container-zone-area">
-            <p className="text-sm font-medium text-text-muted">{t('landing_editor.container.zone_hint')}</p>
-            {buttons}
-            {picker}
+        <div className="flex flex-col gap-3 py-3" data-testid="add-section-end-area">
+            <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-editor-line" aria-hidden="true" />
+                <button
+                    type="button"
+                    disabled={isDisabled}
+                    aria-expanded={open}
+                    aria-controls={panelId}
+                    onClick={() => setOpen(!open)}
+                    data-testid="add-section-end"
+                    className={cn(
+                        'inline-flex min-h-11 items-center gap-2 rounded-full border border-editor-line bg-surface px-4 text-sm font-semibold text-primary shadow-sm transition hover:border-primary disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-9',
+                        FOCUS_RING,
+                    )}
+                >
+                    <WidgetIcon name="plus" className="size-4" />
+                    {t('landing_editor.container.add_section')}
+                </button>
+                <span className="h-px flex-1 bg-editor-line" aria-hidden="true" />
+            </div>
+            {panel}
         </div>
     );
 }
 
-/** Una acción redonda del hueco vacío de una columna. */
-export interface SlotAction {
-    key: string;
+interface AddWidgetZoneProps {
     label: string;
-    icon: WidgetIconName;
-    onClick: () => void;
+    /** Texto solo para lectores de pantalla (a qué columna se agrega). */
+    description?: string;
     isDisabled?: boolean;
     testId?: string;
-}
-
-interface ContainerSlotProps {
-    actions: readonly SlotAction[];
-    hint: string;
-    testId?: string;
+    onClick: () => void;
 }
 
 /**
- * Hueco vacío de una columna, como el de Elementor: un área punteada con botones redondos de icono (agregar un widget, un botón, un
- * contenedor) y una línea de ayuda.
- * Usar en: `EditorCanvas`, dentro de cada columna sin bloques.
+ * La única zona de inserción de una columna vacía: un «+ Agregar widget» (como en Elementor) que abre la biblioteca y que también recibe
+ * un widget arrastrado desde ella. Cuando la columna ya tiene un widget esta zona desaparece. Usar en: `EditorCanvas`, columnas sin bloques.
  */
-export function ContainerSlot({ actions, hint, testId }: ContainerSlotProps) {
+export function AddWidgetZone({ label, description, isDisabled, testId, onClick }: AddWidgetZoneProps) {
     return (
-        <div className={cn(DASHED_SLOT, 'min-h-28')} data-testid={testId}>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-                {actions.map((action) => (
-                    <button
-                        key={action.key}
-                        type="button"
-                        disabled={action.isDisabled}
-                        onClick={action.onClick}
-                        data-testid={action.testId}
-                        className={cn(CIRCLE_BUTTON, FOCUS_RING)}
-                    >
-                        <WidgetIcon name={action.icon} />
-                        <span className="sr-only">{action.label}</span>
-                    </button>
-                ))}
-            </div>
-            <p className="text-xs text-text-muted">{hint}</p>
-        </div>
+        <button
+            type="button"
+            disabled={isDisabled}
+            onClick={onClick}
+            data-testid={testId}
+            className={cn(
+                'flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-editor-line bg-surface/70 p-4 text-sm font-medium text-text-muted transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
+                FOCUS_RING,
+            )}
+        >
+            <WidgetIcon name="plus" className="size-5" />
+            <span>{label}</span>
+            {description !== undefined && <span className="sr-only">{description}</span>}
+        </button>
     );
 }

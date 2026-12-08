@@ -1,19 +1,22 @@
-import { type DragEvent, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { type DragEvent, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
+import { WidgetIcon } from '@/components/atoms/WidgetIcon';
 import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFrame';
 import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
 import { Footer, TopBar } from '@/components/organisms/call-landing/LandingParts';
-import { AddContainerControl, ContainerSlot } from '@/components/organisms/landing-editor/ContainerControls';
+import { CanvasToolbar } from '@/components/organisms/landing-editor/CanvasToolbar';
+import { AddSectionControl, AddWidgetZone } from '@/components/organisms/landing-editor/ContainerControls';
 import { LandingRenderer, renderNestedBlock } from '@/components/organisms/LandingRenderer';
 import { columnsGridClass, COLUMN_STACK_CLASS } from '@/components/organisms/landing/LandingColumnsBlock';
 import { buildLandingContent } from '@/lib/call-landing-content';
-import { BUTTON_SECONDARY, FOCUS_RING } from '@/lib/classes';
-import { canAddToColumn, canNestContainer, chromeBounds, type ColumnStructure, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
+import { FOCUS_RING, PILL_LINK_ACTIVE } from '@/lib/classes';
+import { canAddToColumn, chromeBounds, type ColumnStructure, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
 import { type DragSource, type DropTarget, sameTarget } from '@/lib/landing-moves';
+import { sectionLabel } from '@/lib/landing-structure';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
-import type { DraftColumnsBlock, LandingBlockDraft, LandingBlockType, LandingPreviewData, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
+import type { DraftColumnsBlock, LandingBlockDraft, LandingPreviewData, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
 
 /** Pide llevar el foco a un bloque; `nonce` distingue dos peticiones seguidas al mismo bloque. */
 export interface FocusRequest {
@@ -31,17 +34,17 @@ interface EditorCanvasProps {
     viewport: Viewport;
     focusRequest: FocusRequest | null;
     canDuplicate: boolean;
+    /** Modo vista previa: la landing sin ningún control (ni contornos, ni barras, ni zonas de inserción). */
+    isPreview: boolean;
     onSelect: (blockId: string) => void;
+    /** «Editar» de la barra flotante: abre los ajustes del elemento. */
+    onEdit: (blockId: string) => void;
     onMove: (blockId: string, direction: -1 | 1) => void;
     onDuplicate: (blockId: string) => void;
     onRemove: (blockId: string) => void;
     /** «Agregar» de una columna del contenedor: abre el panel de widgets para agregar a ese hueco. */
     onAddToColumn: (columnsId: string, column: number) => void;
-    /** Agrega un contenedor de una columna dentro de la columna de otro (el botón de contenedor del hueco vacío). */
-    onNestContainer: (columnsId: string, column: number) => void;
-    /** Agrega un widget directo a una columna vacía (el botón redondo «Botón» del hueco). */
-    onAddWidget: (columnsId: string, column: number, type: LandingBlockType) => void;
-    /** Agrega un contenedor con esa estructura tras la sección `afterIndex` (en el nivel superior). */
+    /** Agrega una sección con esa estructura tras la sección `afterIndex` (en el nivel superior). */
     onAddContainer: (structure: ColumnStructure, afterIndex: number) => void;
     /** Lo que se está arrastrando (un bloque, un widget o una estructura del panel), o `null` sin arrastre. */
     drag: DragSource | null;
@@ -74,13 +77,12 @@ const DROP_AFTER = 'shadow-[0_4px_0_0_var(--color-primary)]';
 /** Atajos de un bloque del lienzo enfocado. */
 const BLOCK_SHORTCUTS = 'Alt+ArrowUp Alt+ArrowDown D M Delete Shift+F10';
 
-const ACTION_BUTTON = 'min-h-11 px-3 text-sm sm:min-h-9';
-
 /**
  * Lienzo del editor: la landing tal como la verá el visitante (el mismo `LandingRenderer`) con cada
- * bloque envuelto para seleccionarlo con clic o Enter, con contorno visible. El bloque
- * seleccionado muestra su barra de acciones (subir, bajar, duplicar, quitar). Con el bloque
- * enfocado: Alt + flecha arriba o abajo lo mueve, D lo duplica y Suprimir lo quita.
+ * bloque envuelto para seleccionarlo con clic o Enter. Limpio sin selección; con el cursor encima, un borde suave; el elemento
+ * seleccionado lleva UN borde azul y una barra flotante compacta de iconos (mover, editar, duplicar, eliminar, más). Con el bloque
+ * enfocado: M lo mueve, Alt + flecha arriba o abajo lo sube o baja, D lo duplica y Suprimir lo quita. En modo vista previa no
+ * muestra ningún control.
  * Usar en: `LandingEditor`.
  */
 export function EditorCanvas({
@@ -92,13 +94,13 @@ export function EditorCanvas({
     viewport,
     focusRequest,
     canDuplicate,
+    isPreview,
     onSelect,
+    onEdit,
     onMove,
     onDuplicate,
     onRemove,
     onAddToColumn,
-    onNestContainer,
-    onAddWidget,
     onAddContainer,
     drag,
     activeDrop,
@@ -116,6 +118,8 @@ export function EditorCanvas({
     t,
 }: EditorCanvasProps) {
     const elements = useRef(new Map<string, HTMLElement>());
+    /** El control de agregar sección que está abierto (solo hay una zona de inserción activa a la vez). */
+    const [openInsert, setOpenInsert] = useState<string | null>(null);
 
     const resolved = useMemo(
         () => blocks.map((block) => resolveDraftBlock(block, locale, defaultLocale, preview)),
@@ -247,7 +251,14 @@ export function EditorCanvas({
     /* ---- Arrastrar y soltar (plan 038, F3): HTML5 nativo, con la misma lógica que el modo «mover» del teclado ---- */
 
     const makeTarget = (list: ListRef, index: number): DropTarget =>
-        list.kind === 'top' ? { kind: 'top', index } : { kind: 'column', columnsId: list.columnsId, column: list.column, index };
+        list.kind === 'top'
+            ? { kind: 'top', index }
+            : {
+                  kind: 'column',
+                  columnsId: list.columnsId,
+                  column: list.column,
+                  index,
+              };
 
     /** Con un arrastre en curso, marca el hueco como destino si cabe lo arrastrado; si no, no deja soltar. */
     const acceptDrag = (event: DragEvent<HTMLElement>, target: DropTarget): void => {
@@ -332,36 +343,33 @@ export function EditorCanvas({
         onOpenMenu(blockId, event.clientX, event.clientY);
     };
 
-    /** Barra de acciones del bloque seleccionado (subir, bajar, duplicar, quitar); las mismas arriba y dentro de una columna. */
-    const renderToolbar = (blockId: string, name: string, isFirst: boolean, isLast: boolean, isDuplicable: boolean): ReactNode => (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-primary p-2 text-primary-contrast">
-            <span className="px-2 text-sm font-semibold">{name}</span>
-            <div role="toolbar" aria-label={t('landing_editor.canvas.actions', { block: name })} className="flex flex-wrap gap-2">
-                <ActionButton label={t('landing_editor.action.move_up')} isDisabled={isFirst} onClick={() => onMove(blockId, -1)} />
-                <ActionButton label={t('landing_editor.action.move_down')} isDisabled={isLast} onClick={() => onMove(blockId, 1)} />
-                <ActionButton
-                    label={t('landing_editor.action.duplicate')}
-                    isDisabled={!isDuplicable}
-                    onClick={() => onDuplicate(blockId)}
-                />
-                <ActionButton label={t('landing_editor.action.remove')} onClick={() => onRemove(blockId)} />
-                <ActionButton
-                    label={t('landing_editor.action.more')}
-                    hasMenu
-                    onClick={(button) => {
-                        const rect = button.getBoundingClientRect();
+    /** Barra flotante del elemento seleccionado: las mismas acciones reales arriba y dentro de una columna. */
+    const renderToolbar = (blockId: string, name: string, isDuplicable: boolean): ReactNode => (
+        <CanvasToolbar
+            name={name}
+            canDuplicate={isDuplicable}
+            onMove={() => onStartMove(blockId)}
+            onEdit={() => onEdit(blockId)}
+            onDuplicate={() => onDuplicate(blockId)}
+            onRemove={() => onRemove(blockId)}
+            onMore={(button) => {
+                const rect = button.getBoundingClientRect();
 
-                        onOpenMenu(blockId, rect.left, rect.bottom + 4);
-                    }}
-                />
-            </div>
-        </div>
+                onOpenMenu(blockId, rect.left, rect.bottom + 4);
+            }}
+            t={t}
+        />
     );
 
+    /** Contorno de un elemento del lienzo: nada sin seleccionar, un borde suave al pasar el cursor y UN borde azul institucional al seleccionarlo. */
+    const outlineClass = (isSelected: boolean): string =>
+        cn('rounded-lg outline-2 outline-offset-2', isSelected ? 'outline-primary' : 'outline-transparent hover:outline-editor-line');
+
     /**
-     * Un bloque de columna: seleccionable con clic o Enter, con su barra de acciones cuando está seleccionado. Si es otro contenedor
-     * (plan 038, F1) se dibuja con el mismo `renderContainer`, a cualquier profundidad. `path` es su lugar: el índice de nivel
-     * superior seguido de columna y posición por cada nivel (`1-0-2`), que da los `data-testid`.
+     * Un widget de columna: seleccionable con clic o Enter, con su barra flotante cuando está seleccionado. Si es un contenedor guardado
+     * dentro de la columna (landings anteriores a la simplificación; el editor ya no los crea) se dibuja con el mismo `renderContainer`,
+     * sin capas ni etiquetas extra. `path` es su lugar: el índice de nivel superior seguido de columna y posición por cada nivel
+     * (`1-0-2`), que da los `data-testid`.
      */
     const renderNested = (
         child: PublicLandingBlock,
@@ -391,8 +399,8 @@ export function EditorCanvas({
         const mark = dropMark(list, position, total);
 
         return (
-            <div key={child.id} data-drop={mark ?? undefined} {...itemDrop(list, position)} className={cn('flex flex-col gap-2', markClass(mark))}>
-                {isSelected && renderToolbar(child.id, name, position === 0, position === total - 1, canDuplicateHere)}
+            <div key={child.id} data-drop={mark ?? undefined} {...itemDrop(list, position)} className={cn('relative', markClass(mark))}>
+                {isSelected && renderToolbar(child.id, name, canDuplicateHere)}
                 <div
                     ref={register(child.id)}
                     role="button"
@@ -410,12 +418,7 @@ export function EditorCanvas({
                     onKeyDown={(event) => handleKeyDown(event, child.id)}
                     onContextMenu={(event) => handleContextMenu(event, child.id)}
                     {...dragSource(child.id)}
-                    className={cn(
-                        'cursor-pointer rounded-lg outline-2 outline-offset-4',
-                        FOCUS_RING,
-                        isSelected ? 'outline-primary' : 'outline-transparent hover:outline-border-input',
-                        isBeingMoved(child.id) && 'opacity-50',
-                    )}
+                    className={cn('cursor-pointer', outlineClass(isSelected), FOCUS_RING, isBeingMoved(child.id) && 'opacity-50')}
                 >
                     <div inert>{renderNestedBlock(child, locale, t, call)}</div>
                 </div>
@@ -424,10 +427,11 @@ export function EditorCanvas({
     };
 
     /**
-     * Un contenedor en el lienzo (de nivel superior o dentro de la columna de otro): la misma rejilla que la página pública, pero cada
-     * columna es un hueco con sus bloques seleccionables. Una columna sin bloques es el hueco punteado con botones redondos
-     * (agregar un widget o un contenedor); con bloques, un «Agregar bloque aquí». El contenido NO va dentro de un `inert` global: hay
-     * botones en las columnas. Con el bloque enfocado valen las mismas teclas que en los demás.
+     * Un contenedor (sección con columnas) en el lienzo: la misma rejilla que la página pública. Sin seleccionar se ve como la página
+     * publicada: sin etiquetas, barras ni punteados. Con el cursor encima, un borde suave, el control pequeño con su nombre y las
+     * divisiones de las columnas; seleccionado, UN borde azul y la barra flotante. Una columna vacía es la única zona de inserción
+     * («+ Agregar widget»); con widgets, un «+» pequeño al pie. El contenido NO va dentro de un `inert` global: hay botones en las
+     * columnas.
      */
     const renderContainer = (
         block: PublicColumnsBlock,
@@ -441,24 +445,25 @@ export function EditorCanvas({
     ): ReactNode => {
         const isSelected = block.id === selectedId;
         const name = t(blockLabelKey('columns'));
-        const canNest = canNestContainer(blocks, draft.id);
         const mark = dropMark(list, position, total);
+        const chipLabel = sectionLabel(draft, list.kind === 'top' ? position : 0, t, locale, defaultLocale);
 
         return (
-            <div key={block.id} data-drop={mark ?? undefined} {...itemDrop(list, position)} className={cn('flex flex-col gap-2', markClass(mark))}>
-                {isSelected && renderToolbar(block.id, name, position === 0, position === total - 1, canDuplicateHere)}
+            <div
+                key={block.id}
+                data-drop={mark ?? undefined}
+                {...itemDrop(list, position)}
+                className={cn('group/container relative', markClass(mark))}
+            >
+                {isSelected && renderToolbar(block.id, name, canDuplicateHere)}
                 <div
                     role="group"
                     aria-label={label}
                     onContextMenu={(event) => handleContextMenu(event, block.id)}
-                    className={cn(
-                        'flex flex-col gap-2 rounded-lg outline-2 outline-offset-4',
-                        isSelected ? 'outline-primary' : 'outline-transparent',
-                        isBeingMoved(block.id) && 'opacity-50',
-                    )}
+                    className={cn('relative', outlineClass(isSelected), isBeingMoved(block.id) && 'opacity-50')}
                 >
-                    {/* El asa para arrastrar es el rótulo del contenedor (el `div` es el que se arrastra: Firefox no arrastra botones). */}
-                    <div {...dragSource(block.id)} className="self-start">
+                    {/* El control pequeño para seleccionar: aparece al pasar el cursor o con el foco y se queda al seleccionar. El `div` es el que se arrastra (Firefox no arrastra botones). */}
+                    <div {...dragSource(block.id)} className="absolute left-2 top-0 z-10 -translate-y-1/2">
                         <button
                             ref={register(block.id)}
                             type="button"
@@ -468,11 +473,14 @@ export function EditorCanvas({
                             onClick={() => onSelect(block.id)}
                             onKeyDown={(event) => handleKeyDown(event, block.id)}
                             className={cn(
-                                'rounded-md border border-border-input bg-surface px-3 py-1 text-sm font-semibold text-text hover:border-primary',
+                                'rounded px-2 py-0.5 text-xs font-semibold shadow-sm transition pointer-coarse:min-h-11',
+                                isSelected
+                                    ? PILL_LINK_ACTIVE
+                                    : 'border border-editor-line bg-surface text-text-muted opacity-0 hover:text-primary group-hover/container:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
                                 FOCUS_RING,
                             )}
                         >
-                            {name}
+                            {chipLabel}
                         </button>
                     </div>
                     <div className={columnsGridClass(block)}>
@@ -482,7 +490,11 @@ export function EditorCanvas({
                             const isFull = children.length >= LANDING_LIMITS.columnBlocks;
                             const canAddHere = canAddToColumn(blocks, draft.id, side);
                             const number = String(side + 1);
-                            const columnList: ListRef = { kind: 'column', columnsId: draft.id, column: side };
+                            const columnList: ListRef = {
+                                kind: 'column',
+                                columnsId: draft.id,
+                                column: side,
+                            };
                             // Una columna vacía que recibe el arrastre se resalta entera.
                             const isEmptyTarget = children.length === 0 && sameTarget(activeDrop, makeTarget(columnList, 0));
 
@@ -490,13 +502,16 @@ export function EditorCanvas({
                                 <div
                                     key={draftColumn?.id ?? side}
                                     role="group"
-                                    aria-label={t('landing_editor.canvas.column_label', { number })}
+                                    aria-label={t('landing_editor.canvas.column_label', {
+                                        number,
+                                    })}
                                     data-testid={`canvas-column-${path}-${side}`}
                                     data-drop={isEmptyTarget ? 'inside' : undefined}
                                     {...listEndDrop(columnList, children.length)}
                                     className={cn(
                                         COLUMN_STACK_CLASS,
-                                        'rounded-md border border-dashed border-border-input p-2',
+                                        'rounded-md outline-1 outline-dashed',
+                                        isSelected ? 'outline-editor-line' : 'outline-transparent group-hover/container:outline-editor-line',
                                         isEmptyTarget && 'bg-primary/10 outline-2 outline-primary',
                                     )}
                                 >
@@ -508,50 +523,37 @@ export function EditorCanvas({
                                             : renderNested(child, childDraft, `${path}-${side}-${k}`, side, k, children.length, draft.id);
                                     })}
                                     {children.length === 0 ? (
-                                        <ContainerSlot
-                                            testId={`column-slot-${path}-${side}`}
-                                            hint={t('landing_editor.canvas.slot_hint')}
-                                            actions={[
-                                                {
-                                                    key: 'widget',
-                                                    label: `${t('landing_editor.canvas.column_add')} ${t('landing_editor.field.column', { number })}`,
-                                                    icon: 'plus',
-                                                    isDisabled: !canAddHere,
-                                                    testId: `column-add-${path}-${side}`,
-                                                    onClick: () => onAddToColumn(draft.id, side),
-                                                },
-                                                {
-                                                    key: 'button',
-                                                    label: t('landing_editor.container.quick_button'),
-                                                    icon: 'button',
-                                                    isDisabled: !canAddHere,
-                                                    testId: `column-button-${path}-${side}`,
-                                                    onClick: () => onAddWidget(draft.id, side, 'button'),
-                                                },
-                                                {
-                                                    key: 'container',
-                                                    label: t('landing_editor.container.nest'),
-                                                    icon: 'container',
-                                                    isDisabled: !canAddHere || !canNest,
-                                                    testId: `column-nest-${path}-${side}`,
-                                                    onClick: () => onNestContainer(draft.id, side),
-                                                },
-                                            ]}
+                                        <AddWidgetZone
+                                            label={t('landing_editor.canvas.add_widget')}
+                                            description={t('landing_editor.field.column', { number })}
+                                            isDisabled={!canAddHere}
+                                            testId={`column-add-${path}-${side}`}
+                                            onClick={() => onAddToColumn(draft.id, side)}
                                         />
                                     ) : (
-                                        <button
-                                            type="button"
-                                            disabled={!canAddHere}
-                                            data-testid={`column-add-${path}-${side}`}
-                                            onClick={() => onAddToColumn(draft.id, side)}
-                                            className={cn(
-                                                'flex w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border-input bg-surface/50 p-3 text-sm font-medium text-text-muted transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
-                                                FOCUS_RING,
-                                            )}
-                                        >
-                                            <span>{isFull ? t('landing_editor.canvas.column_full') : t('landing_editor.canvas.column_add')}</span>
-                                            <span className="sr-only"> {t('landing_editor.field.column', { number })}</span>
-                                        </button>
+                                        (
+                                            <button
+                                                type="button"
+                                                disabled={!canAddHere}
+                                                data-testid={`column-add-${path}-${side}`}
+                                                onClick={() => onAddToColumn(draft.id, side)}
+                                                className={cn(
+                                                    'inline-flex size-8 items-center justify-center self-center rounded-full border border-editor-line bg-surface text-primary shadow-sm transition hover:border-primary disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:size-11',
+                                                    isSelected
+                                                        ? 'opacity-100'
+                                                        : 'opacity-0 group-hover/container:opacity-100 pointer-coarse:opacity-100',
+                                                    'focus-visible:opacity-100',
+                                                    FOCUS_RING,
+                                                )}
+                                            >
+                                                <WidgetIcon name="plus" className="size-4" />
+                                                <span className="sr-only">
+                                                    {isFull
+                                                        ? t('landing_editor.canvas.column_full')
+                                                        : `${t('landing_editor.canvas.add_widget')} ${t('landing_editor.field.column', { number })}`}
+                                                </span>
+                                            </button>
+                                        )
                                     )}
                                 </div>
                             );
@@ -567,16 +569,18 @@ export function EditorCanvas({
     // La última posición editable: antes del pie fijo, que siempre queda abajo.
     const lastEditable = blocks.length - 1 - chromeBounds(blocks).bottom;
 
-    /** Tras cada sección, el control para agregar un contenedor (línea fina; bajo la última, el área punteada). */
+    /** Tras cada sección, el «+» para agregar otra (aparece al pasar el cursor); bajo la última, el botón claro «Agregar sección». */
     const withInsert = (node: ReactNode, index: number, draft: LandingBlockDraft): ReactNode => (
         <>
             {node}
             {draft.type !== 'site_footer' && (
-                // Soltar sobre el control de agregar contenedor deja el bloque justo debajo de esta sección.
+                // Soltar sobre el control de agregar sección deja el bloque justo debajo de esta sección.
                 <div {...listEndDrop({ kind: 'top' }, index + 1)}>
-                    <AddContainerControl
-                        variant={index === lastEditable ? 'zone' : 'bar'}
+                    <AddSectionControl
+                        variant={index === lastEditable ? 'end' : 'between'}
                         isDisabled={!canDuplicate}
+                        isOpen={openInsert === draft.id}
+                        onOpenChange={(isOpen) => setOpenInsert(isOpen ? draft.id : null)}
                         onAdd={(structure) => onAddContainer(structure, index)}
                         t={t}
                     />
@@ -584,7 +588,6 @@ export function EditorCanvas({
             )}
         </>
     );
-
 
     const wrapBlock = (block: PublicLandingBlock, index: number, content: ReactNode): ReactNode => {
         const draft = blocks[index];
@@ -616,13 +619,13 @@ export function EditorCanvas({
               });
 
         return withInsert(
-            <div data-drop={mark ?? undefined} {...itemDrop(topList, index)} className={cn('flex flex-col gap-2', markClass(mark))}>
+            <div data-drop={mark ?? undefined} {...itemDrop(topList, index)} className={cn('relative', markClass(mark))}>
                 {isSelected && isFixed && (
-                    <div className="rounded-md bg-primary p-2 px-4 text-sm font-semibold text-primary-contrast">
+                    <p className="absolute right-2 top-2 z-20 max-w-xs rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-contrast shadow-md">
                         {t('landing_editor.canvas.fixed_note', { block: name })}
-                    </div>
+                    </p>
                 )}
-                {isSelected && !isFixed && renderToolbar(block.id, name, index === 0, index === blocks.length - 1, canDuplicate)}
+                {isSelected && !isFixed && renderToolbar(block.id, name, canDuplicate)}
                 {/* `inert`: los enlaces y botones del bloque no se activan en el editor; el clic llega al contorno. */}
                 <div
                     ref={register(block.id)}
@@ -636,12 +639,7 @@ export function EditorCanvas({
                     onKeyDown={(event) => handleKeyDown(event, block.id)}
                     onContextMenu={isFixed ? undefined : (event) => handleContextMenu(event, block.id)}
                     {...(isFixed ? {} : dragSource(block.id))}
-                    className={cn(
-                        'cursor-pointer rounded-lg outline-2 outline-offset-4',
-                        FOCUS_RING,
-                        isSelected ? 'outline-primary' : 'outline-transparent hover:outline-border-input',
-                        isBeingMoved(block.id) && 'opacity-50',
-                    )}
+                    className={cn('cursor-pointer', outlineClass(isSelected), FOCUS_RING, isBeingMoved(block.id) && 'opacity-50')}
                 >
                     <div inert>{content}</div>
                 </div>
@@ -654,33 +652,9 @@ export function EditorCanvas({
     return (
         <ViewportFrame viewport={viewport} title={t(`landing_editor.viewport.frame_${viewport}`)}>
             {topBar}
-            <LandingRenderer blocks={resolved} locale={locale} t={t} call={call} wrapBlock={wrapBlock} />
+            {/* Vista previa: la landing sin envolturas ni controles. */}
+            <LandingRenderer blocks={resolved} locale={locale} t={t} call={call} wrapBlock={isPreview ? undefined : wrapBlock} />
             {footer}
         </ViewportFrame>
-    );
-}
-
-interface ActionButtonProps {
-    label: string;
-    onClick: (button: HTMLButtonElement) => void;
-    isDisabled?: boolean;
-    /** El botón abre un menú (lo anuncia a los lectores de pantalla). */
-    hasMenu?: boolean;
-}
-
-function ActionButton({ label, onClick, isDisabled = false, hasMenu = false }: ActionButtonProps) {
-    return (
-        <button
-            type="button"
-            disabled={isDisabled}
-            aria-haspopup={hasMenu ? 'menu' : undefined}
-            onClick={(event) => {
-                event.stopPropagation();
-                onClick(event.currentTarget);
-            }}
-            className={cn(BUTTON_SECONDARY, ACTION_BUTTON)}
-        >
-            {label}
-        </button>
     );
 }
