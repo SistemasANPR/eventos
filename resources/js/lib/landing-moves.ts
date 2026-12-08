@@ -1,6 +1,7 @@
 import {
     type ColumnStructure,
     chromeBounds,
+    EDITOR_NESTS_CONTAINERS,
     isChromeBlock,
     isColumnChild,
     LANDING_LIMITS,
@@ -120,10 +121,12 @@ export function canInsertAt(blocks: LandingBlockDraft[], target: DropTarget, sha
         return false;
     }
 
-    const isAllowedInColumn = shape.type === 'columns' || NESTABLE_BLOCK_TYPES.includes(shape.type);
+    // El editor no anida contenedores (`EDITOR_NESTS_CONTAINERS`): en una columna solo entran widgets.
+    if (shape.type === 'columns') {
+        return EDITOR_NESTS_CONTAINERS && container.level + 1 + shape.containerDepth <= LANDING_LIMITS.maxNesting;
+    }
 
-    // Un contenedor dentro de la columna de otro ocupa un nivel más que el que lo envuelve.
-    return isAllowedInColumn && container.level + 1 + shape.containerDepth <= LANDING_LIMITS.maxNesting;
+    return NESTABLE_BLOCK_TYPES.includes(shape.type);
 }
 
 /** Inserta sin comprobar nada: el bloque entra en el hueco `target.index`. */

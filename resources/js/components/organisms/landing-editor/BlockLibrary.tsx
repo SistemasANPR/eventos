@@ -1,7 +1,15 @@
 import { useId, useState } from 'react';
 
 import { WidgetIcon } from '@/components/atoms/WidgetIcon';
-import { COLUMN_STRUCTURES, type ColumnStructure, blockTypesFor, CALL_BLOCK_TYPES, LANDING_LIMITS, nestableTypesFor, TYPE_LIMITS } from '@/lib/landing-blocks';
+import {
+    COLUMN_STRUCTURES,
+    type ColumnStructure,
+    blockTypesFor,
+    CALL_BLOCK_TYPES,
+    LANDING_LIMITS,
+    nestableTypesFor,
+    TYPE_LIMITS,
+} from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
 import type { DragSource } from '@/lib/landing-moves';
 import { BASIC_WIDGETS, LAYOUT_WIDGETS, type WidgetCard, widgetIconFor } from '@/lib/landing-widgets';
@@ -25,7 +33,7 @@ interface BlockLibraryProps {
      * Con un hueco elegido («Agregar bloque aquí» de una columna de un contenedor), el panel ofrece solo lo que cabe en una columna y
      * avisa a cuál se agregará. `column` es el número (desde 1).
      */
-    target?: { column: number; canNestContainer: boolean } | null;
+    target?: { column: number } | null;
     onCancelTarget?: () => void;
     /** Empieza a arrastrar una tarjeta (un widget o una estructura) hacia el lienzo; sin él las tarjetas no se arrastran. */
     onDragStart?: (source: DragSource) => void;
@@ -39,17 +47,14 @@ interface BlockLibraryProps {
  */
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-editor-accent';
 const CARD =
-    'flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-md border border-editor-border bg-editor-surface p-2 text-center text-sm font-medium text-editor-text transition enabled:hover:border-editor-accent enabled:hover:text-editor-accent disabled:cursor-not-allowed disabled:opacity-60';
+    'flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-md border border-editor-border bg-editor-surface p-3 text-center text-sm font-medium text-editor-text transition enabled:hover:border-editor-accent enabled:hover:bg-editor-bg enabled:hover:text-editor-accent enabled:active:border-editor-accent disabled:cursor-not-allowed disabled:opacity-60';
 const TAB = 'min-h-11 flex-1 border-b-2 px-3 text-sm font-semibold transition sm:min-h-9';
 const SMALL_BUTTON =
     'inline-flex min-h-11 items-center justify-center rounded-md border border-editor-border bg-editor-surface px-3 text-sm font-semibold text-editor-text hover:border-editor-accent sm:min-h-9';
 
 /** Sin tildes y en minúsculas, para que «grid» encuentre «Grid» y «categoria» encuentre «Categoría». */
 function normalize(value: string): string {
-    return value
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase();
+    return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 interface Section {
@@ -79,14 +84,32 @@ export function BlockLibrary({
     const searchId = useId();
     const [tab, setTab] = useState<'widgets' | 'globals'>('widgets');
     const [query, setQuery] = useState('');
-    const types = target === null ? blockTypesFor(kind) : nestableTypesFor(kind, target.canNestContainer);
-    const showLayout = onAddStructure !== undefined && (target === null || target.canNestContainer);
+    const types = target === null ? blockTypesFor(kind) : nestableTypesFor(kind);
+    // El editor no anida contenedores: con un hueco elegido solo se ofrecen widgets, sin la sección Disposición.
+    const showLayout = onAddStructure !== undefined && target === null;
     const basicTypes = BASIC_WIDGETS.flatMap((card) => (card.type === undefined ? [] : [card.type]));
-    const cardOf = (type: LandingBlockType): WidgetCard => ({ id: type, icon: widgetIconFor(type), labelKey: blockLabelKey(type), type });
+    const cardOf = (type: LandingBlockType): WidgetCard => ({
+        id: type,
+        icon: widgetIconFor(type),
+        labelKey: blockLabelKey(type),
+        type,
+    });
 
     const sections: Section[] = [
-        ...(showLayout ? [{ id: 'layout', titleKey: 'landing_editor.library.section.layout', cards: LAYOUT_WIDGETS }] : []),
-        { id: 'basic', titleKey: 'landing_editor.library.section.basic', cards: BASIC_WIDGETS.filter((card) => card.type === undefined || types.includes(card.type)) },
+        ...(showLayout
+            ? [
+                  {
+                      id: 'layout',
+                      titleKey: 'landing_editor.library.section.layout',
+                      cards: LAYOUT_WIDGETS,
+                  },
+              ]
+            : []),
+        {
+            id: 'basic',
+            titleKey: 'landing_editor.library.section.basic',
+            cards: BASIC_WIDGETS.filter((card) => card.type === undefined || types.includes(card.type)),
+        },
         {
             id: 'event',
             titleKey: 'landing_editor.library.section.event',
@@ -100,11 +123,16 @@ export function BlockLibrary({
     ];
     const needle = normalize(query.trim());
     const visible = sections
-        .map((section) => ({ ...section, cards: section.cards.filter((card) => needle === '' || normalize(t(card.labelKey)).includes(needle)) }))
+        .map((section) => ({
+            ...section,
+            cards: section.cards.filter((card) => needle === '' || normalize(t(card.labelKey)).includes(needle)),
+        }))
         .filter((section) => section.cards.length > 0);
 
     const structureOf = (card: WidgetCard): ColumnStructure | undefined =>
-        card.structure === undefined ? undefined : COLUMN_STRUCTURES.find((candidate) => candidate.id === (card.structure === 'one' ? 'one' : 'three'));
+        card.structure === undefined
+            ? undefined
+            : COLUMN_STRUCTURES.find((candidate) => candidate.id === (card.structure === 'one' ? 'one' : 'three'));
 
     const pick = (card: WidgetCard): void => {
         const structure = structureOf(card);
@@ -163,7 +191,9 @@ export function BlockLibrary({
                         className={cn(
                             TAB,
                             FOCUS,
-                            tab === option ? 'border-editor-accent text-editor-accent' : 'border-transparent text-editor-muted hover:text-editor-text',
+                            tab === option
+                                ? 'border-editor-accent text-editor-accent'
+                                : 'border-transparent text-editor-muted hover:text-editor-text',
                         )}
                     >
                         {t(`landing_editor.library.tab.${option}`)}
@@ -172,7 +202,11 @@ export function BlockLibrary({
             </div>
             {target !== null && (
                 <div role="status" className="flex flex-col gap-2 rounded-md border border-editor-accent p-3 text-sm text-editor-text">
-                    <p>{t('landing_editor.library.target', { column: String(target.column) })}</p>
+                    <p>
+                        {t('landing_editor.library.target', {
+                            column: String(target.column),
+                        })}
+                    </p>
                     {onCancelTarget !== undefined && (
                         <button type="button" onClick={onCancelTarget} className={cn(SMALL_BUTTON, FOCUS, 'self-start')}>
                             {t('landing_editor.library.target_cancel')}
@@ -187,7 +221,11 @@ export function BlockLibrary({
             ) : (
                 <>
                     <p className="text-sm text-editor-muted">
-                        {canAdd ? t('landing_editor.library.hint') : t('landing_editor.library.full', { max: String(LANDING_LIMITS.blocks) })}
+                        {canAdd
+                            ? t('landing_editor.library.hint')
+                            : t('landing_editor.library.full', {
+                                  max: String(LANDING_LIMITS.blocks),
+                              })}
                     </p>
                     {onApplyTemplate !== undefined && target === null && (
                         <div className="flex flex-col gap-1">
@@ -205,7 +243,7 @@ export function BlockLibrary({
                     {visible.map((section) => (
                         <section key={section.id} aria-label={t(section.titleKey)} className="flex flex-col gap-2">
                             <h3 className="text-sm font-semibold uppercase tracking-wide text-editor-muted">{t(section.titleKey)}</h3>
-                            <ul className="grid grid-cols-2 gap-2 @xs:grid-cols-3">
+                            <ul className="grid grid-cols-2 gap-2">
                                 {section.cards.map((card) => {
                                     const isSoon = card.type === undefined && card.structure === undefined;
                                     const atLimit = card.type !== undefined && disabledTypes.includes(card.type);
@@ -213,7 +251,9 @@ export function BlockLibrary({
                                         card.type === undefined
                                             ? null
                                             : atLimit
-                                              ? t('landing_editor.library.type_full', { max: String(TYPE_LIMITS[card.type] ?? LANDING_LIMITS.blocks) })
+                                              ? t('landing_editor.library.type_full', {
+                                                    max: String(TYPE_LIMITS[card.type] ?? LANDING_LIMITS.blocks),
+                                                })
                                               : t(`landing_editor.library.description.${card.type}`);
 
                                     const canDrag = onDragStart !== undefined && !isSoon && canAdd && !atLimit;
@@ -245,7 +285,9 @@ export function BlockLibrary({
                                             >
                                                 <WidgetIcon name={card.icon} className="size-7" />
                                                 <span>{t(card.labelKey)}</span>
-                                                {isSoon && <span className="text-xs font-normal text-editor-muted">{t('landing_editor.library.soon')}</span>}
+                                                {isSoon && (
+                                                    <span className="text-xs font-normal text-editor-muted">{t('landing_editor.library.soon')}</span>
+                                                )}
                                                 {description !== null && <span className="sr-only">{description}</span>}
                                             </button>
                                         </li>

@@ -156,3 +156,38 @@ it('CA-038-4: the resolver of the public page leaves out a nested container that
     expect($resolved[0]['columns'][0]['blocks'])->toHaveCount(1)
         ->and($resolved[0]['columns'][0]['blocks'][0]['type'])->toBe('spacer');
 });
+
+it('CA-038-34: the name an organizer gives to a section survives saving and comes back in the editor draft, but never reaches the public page', function (): void {
+    $event = nestEvent();
+    $section = ['type' => 'columns', 'name' => ['es' => 'Portada', 'en' => 'Cover'], 'columns' => [['blocks' => [['type' => 'spacer', 'size' => 'sm']]]]];
+
+    $clean = CurrentOrganization::run($event->organization, fn (): array => LandingBlocks::validate($event, [$section]));
+    $draft = LandingBlocks::forEditor($clean, ['es', 'en'], static fn (string $id): ?string => null);
+
+    expect($draft[0]['name'])->toBe(['es' => 'Portada', 'en' => 'Cover']);
+
+    $resolved = CurrentOrganization::run($event->organization, fn (): array => app(ResolveLandingBlocks::class)->handle(
+        $event,
+        $event->organization,
+        $clean,
+        'es',
+        static fn (string $id): ?string => null,
+    ));
+
+    expect($resolved[0])->not->toHaveKey('name');
+});
+
+it('CA-038-34: a section name longer than sixty characters is rejected with the path of the field', function (): void {
+    $event = nestEvent();
+    $section = ['type' => 'columns', 'name' => ['es' => str_repeat('a', 61)], 'columns' => [['blocks' => []]]];
+
+    expect(nestErrors($event, [$section]))->toHaveKey('blocks.0.name.es');
+});
+
+it('CA-038-36: a landing saved with containers inside containers still reads, saves again and shows in the editor draft without losing anything', function (): void {
+    $event = nestEvent();
+    $first = CurrentOrganization::run($event->organization, fn (): array => LandingBlocks::validate($event, [nestChain(2)]));
+    $again = CurrentOrganization::run($event->organization, fn (): array => LandingBlocks::validate($event, $first, LandingBlocks::ids($first)));
+
+    expect(LandingBlocks::ids($again))->toBe(LandingBlocks::ids($first))->toHaveCount(3);
+});

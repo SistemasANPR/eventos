@@ -6,7 +6,7 @@ import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { BlockLibrary } from '@/components/organisms/landing-editor/BlockLibrary';
 import { BlockContextMenu, type BlockMenuItem } from '@/components/organisms/landing-editor/BlockContextMenu';
 import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockSettingsPanel';
-import { AddContainerControl } from '@/components/organisms/landing-editor/ContainerControls';
+import { AddSectionControl } from '@/components/organisms/landing-editor/ContainerControls';
 import { CallSettingsForm } from '@/components/organisms/landing-editor/CallSettingsForm';
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
 import { LayersPanel } from '@/components/organisms/landing-editor/LayersPanel';
@@ -17,8 +17,6 @@ import {
     canAddBlock,
     canAddToColumn,
     canDuplicateBlock,
-    canNestContainer,
-    COLUMN_STRUCTURES,
     type ColumnStructure,
     createBlock,
     createContainer,
@@ -125,16 +123,29 @@ export function LandingEditor({
     const [announcement, setAnnouncement] = useState('');
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     /** Hueco de «Dos columnas» al que se agregará el próximo bloque de la biblioteca (plan 033, DA-12). */
-    const [addTarget, setAddTarget] = useState<{ columnsId: string; column: number } | null>(null);
+    const [addTarget, setAddTarget] = useState<{
+        columnsId: string;
+        column: number;
+    } | null>(null);
     /** Estilos copiados de un bloque, para pegarlos en otro del mismo tipo (plan 038, F3). */
     const [styleClipboard, setStyleClipboard] = useState<StyleClipboard | null>(null);
     /** Lo que se arrastra y el hueco sobre el que va (plan 038, F3). */
     const [drag, setDrag] = useState<DragSource | null>(null);
     const [dropHint, setDropHint] = useState<DropTarget | null>(null);
     /** Modo «mover» con teclado: el bloque, los destinos posibles en orden de página y el elegido (alternativa al arrastre). */
-    const [moveMode, setMoveMode] = useState<{ blockId: string; targets: DropTarget[]; position: number } | null>(null);
+    const [moveMode, setMoveMode] = useState<{
+        blockId: string;
+        targets: DropTarget[];
+        position: number;
+    } | null>(null);
+    /** Modo vista previa: la landing sin controles ni panel lateral. */
+    const [isPreview, setIsPreview] = useState(false);
     /** Menú de acciones de un bloque, abierto en esa posición de la pantalla. */
-    const [menu, setMenu] = useState<{ blockId: string; x: number; y: number } | null>(null);
+    const [menu, setMenu] = useState<{
+        blockId: string;
+        x: number;
+        y: number;
+    } | null>(null);
 
     const isDirty = useMemo(() => JSON.stringify(blocks) !== savedSnapshot, [blocks, savedSnapshot]);
     const isBusy = status.kind === 'busy';
@@ -219,7 +230,10 @@ export function LandingEditor({
             }
 
             // Dentro de un campo de texto manda el deshacer del propio campo.
-            if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null) {
+            if (
+                event.target instanceof Element &&
+                event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null
+            ) {
                 return;
             }
 
@@ -402,27 +416,8 @@ export function LandingEditor({
         );
     };
 
-    /** Agrega un widget directamente a una columna vacía (los botones redondos del hueco, como «Botón»). */
-    const handleAddWidget = (columnsId: string, column: number, type: LandingBlockType): void => {
-        const created = createBlock(type, locales);
-
-        if (!canAddToColumn(blocks, columnsId, column) || !isColumnChild(created) || typesAtLimit(blocks).includes(type)) {
-            return;
-        }
-
-        insertIntoColumn(created, columnsId, column);
-    };
-
-    /** Elegir una estructura en el panel: con un hueco elegido entra anidada en él; sin hueco, como sección tras la seleccionada. */
-    const handleAddStructure = (structure: ColumnStructure): void => {
-        if (addTarget !== null) {
-            handleNestContainer(addTarget.columnsId, addTarget.column, structure);
-
-            return;
-        }
-
-        handleAddContainer(structure, selectedIndex === -1 ? null : selectedIndex);
-    };
+    /** Elegir una estructura en el panel: entra como sección nueva tras la seleccionada (o al final); el editor ya no anida contenedores. */
+    const handleAddStructure = (structure: ColumnStructure): void => handleAddContainer(structure, selectedIndex === -1 ? null : selectedIndex);
 
     /** Un bloque nuevo de ese tipo; el de categoría parte de la primera categoría activa del evento (el organizador la cambia en Ajustes). */
     const buildWidget = (type: LandingBlockType): LandingBlockDraft => {
@@ -444,7 +439,7 @@ export function LandingEditor({
 
         // Con un hueco elegido, el bloque entra al final de esa columna (solo lo que cabe en una columna).
         if (addTarget !== null) {
-            if (addTargetFull || !isColumnChild(created) || (created.type === 'columns' && !canNestContainer(blocks, addTarget.columnsId))) {
+            if (addTargetFull || !isColumnChild(created) || created.type === 'columns') {
                 return;
             }
 
@@ -480,20 +475,27 @@ export function LandingEditor({
         announcePosition('landing_editor.announce.added', created, at, blocks.length + 1);
     };
 
-    /** Agrega un contenedor de una columna dentro de la columna de otro (hasta 4 niveles). */
-    const handleNestContainer = (columnsId: string, column: number, structure: ColumnStructure | undefined = COLUMN_STRUCTURES[0]): void => {
-        if (structure === undefined || !canAddToColumn(blocks, columnsId, column) || !canNestContainer(blocks, columnsId)) {
+    /** «Editar» de la barra flotante: selecciona el elemento y abre sus ajustes. */
+    const handleEdit = (blockId: string): void => {
+        handleSelect(blockId);
+        setSidePanel('settings');
+    };
+
+    /** Cambia el nombre de una sección en el navegador de estructura (en el idioma de la vista; el resto de idiomas se conserva). */
+    const handleRename = (blockId: string, name: string): void => {
+        const block = locateBlock(blocks, blockId)?.block;
+
+        if (block === undefined || block.type !== 'columns') {
             return;
         }
 
-        const created = createContainer(structure);
-
-        commit(addToColumn(blocks, columnsId, column, created));
-        setAddTarget(null);
-        setSelectedId(created.id);
-        setSidePanel('settings');
-        focusBlock(created.id);
-        announcePosition('landing_editor.announce.added', created, 0, 1);
+        commit(
+            replaceBlock(blocks, {
+                ...block,
+                name: { ...(block.name ?? {}), [locale]: name.trim() },
+            }),
+            `rename:${blockId}`,
+        );
     };
 
     /** Reemplaza los bloques por la plantilla de convocatoria; queda como cambio sin guardar y «Descartar» lo revierte. */
@@ -534,12 +536,19 @@ export function LandingEditor({
 
     /** Anuncia dónde quedó un bloque movido o agregado, en el nivel superior o en una columna. */
     const announcePlace = (key: 'moved' | 'added', block: LandingBlockDraft, place: ReturnType<typeof targetPlace>): void => {
-        const replacements = { block: blockName(block), position: String(place.position), total: String(place.total) };
+        const replacements = {
+            block: blockName(block),
+            position: String(place.position),
+            total: String(place.total),
+        };
 
         setAnnouncement(
             place.column === null
                 ? t(`landing_editor.announce.${key}`, replacements)
-                : t(`landing_editor.announce.${key === 'moved' ? 'moved_to_column' : 'added_to_column'}`, { ...replacements, column: String(place.column) }),
+                : t(`landing_editor.announce.${key === 'moved' ? 'moved_to_column' : 'added_to_column'}`, {
+                      ...replacements,
+                      column: String(place.column),
+                  }),
         );
     };
 
@@ -620,11 +629,17 @@ export function LandingEditor({
 
     const describeTarget = (blockId: string, target: DropTarget): string => {
         const place = targetPlace(blocks, blockId, target);
-        const replacements = { position: String(place.position), total: String(place.total) };
+        const replacements = {
+            position: String(place.position),
+            total: String(place.total),
+        };
 
         return place.column === null
             ? t('landing_editor.place.top', replacements)
-            : t('landing_editor.place.column', { ...replacements, column: String(place.column) });
+            : t('landing_editor.place.column', {
+                  ...replacements,
+                  column: String(place.column),
+              });
     };
 
     const announceMoveTarget = (mode: NonNullable<typeof moveMode>, position: number, prefix = ''): void => {
@@ -825,8 +840,7 @@ export function LandingEditor({
         setErrors({});
 
         try {
-            const result: LandingSaveResult =
-                operation === 'publish' ? await api.publish(blocks, version) : await api.saveDraft(blocks, version);
+            const result: LandingSaveResult = operation === 'publish' ? await api.publish(blocks, version) : await api.saveDraft(blocks, version);
 
             if (result.ok) {
                 adoptServerState(result.blocks, result.version);
@@ -902,6 +916,15 @@ export function LandingEditor({
                         className={cn(BUTTON_SECONDARY, FOCUS_RING)}
                     >
                         {t('landing_editor.action.redo')}
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={isPreview}
+                        onClick={() => setIsPreview((previous) => !previous)}
+                        data-testid="preview-toggle"
+                        className={cn(isPreview ? BUTTON_PRIMARY : BUTTON_SECONDARY, FOCUS_RING)}
+                    >
+                        {isPreview ? t('landing_editor.mode.edit') : t('landing_editor.mode.preview')}
                     </button>
                     <button
                         type="button"
@@ -991,7 +1014,7 @@ export function LandingEditor({
                 />
             )}
 
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className={cn('grid gap-6', !isPreview && 'lg:grid-cols-[minmax(0,1fr)_24rem]')}>
                 <section aria-labelledby="landing-canvas-title" className="flex min-w-0 flex-col gap-3">
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
                         <h2 id="landing-canvas-title" className={HEADING_LG}>
@@ -1017,11 +1040,7 @@ export function LandingEditor({
                                         type="button"
                                         aria-pressed={viewport === option}
                                         onClick={() => setViewport(option)}
-                                        className={cn(
-                                            viewport === option ? BUTTON_PRIMARY : BUTTON_SECONDARY,
-                                            FOCUS_RING,
-                                            'px-3 text-sm sm:min-h-9',
-                                        )}
+                                        className={cn(viewport === option ? BUTTON_PRIMARY : BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}
                                     >
                                         {t(`landing_editor.viewport.${option}`)}
                                     </button>
@@ -1029,8 +1048,13 @@ export function LandingEditor({
                             </div>
                         </div>
                     </div>
-                    <p className="text-sm text-text-muted">{t('landing_editor.canvas.help')}</p>
-                    {kind === 'call' && eventEditorUrl !== null && (
+                    {!isPreview && <p className="text-sm text-text-muted">{t('landing_editor.canvas.help')}</p>}
+                    {isPreview && (
+                        <p role="status" data-testid="preview-note" className="text-sm text-text-muted">
+                            {t('landing_editor.mode.preview_note')}
+                        </p>
+                    )}
+                    {!isPreview && kind === 'call' && eventEditorUrl !== null && (
                         <p className="rounded-md border border-border bg-surface p-3 text-sm text-text">
                             {t('landing_editor.canvas.chrome_notice')}{' '}
                             <a href={eventEditorUrl} className={cn('font-semibold text-primary underline underline-offset-4', FOCUS_RING)}>
@@ -1038,31 +1062,55 @@ export function LandingEditor({
                             </a>
                         </p>
                     )}
-                    {moveMode !== null && movingBlock !== null && (
+                    {!isPreview && moveMode !== null && movingBlock !== null && (
                         <div
                             role="group"
                             aria-label={t('landing_editor.move.label')}
                             data-testid="move-bar"
                             className="flex flex-col gap-3 rounded-md border border-primary bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                         >
-                            <p className="text-sm text-text">{t('landing_editor.move.hint', { block: blockName(movingBlock) })}</p>
+                            <p className="text-sm text-text">
+                                {t('landing_editor.move.hint', {
+                                    block: blockName(movingBlock),
+                                })}
+                            </p>
                             <div className="flex flex-col gap-2 sm:flex-row">
-                                <button type="button" onClick={() => handleMoveStep(-1)} data-testid="move-prev" className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                <button
+                                    type="button"
+                                    onClick={() => handleMoveStep(-1)}
+                                    data-testid="move-prev"
+                                    className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}
+                                >
                                     {t('landing_editor.move.prev')}
                                 </button>
-                                <button type="button" onClick={() => handleMoveStep(1)} data-testid="move-next" className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                <button
+                                    type="button"
+                                    onClick={() => handleMoveStep(1)}
+                                    data-testid="move-next"
+                                    className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}
+                                >
                                     {t('landing_editor.move.next')}
                                 </button>
-                                <button type="button" onClick={handleMoveDrop} data-testid="move-drop" className={cn(BUTTON_PRIMARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                <button
+                                    type="button"
+                                    onClick={handleMoveDrop}
+                                    data-testid="move-drop"
+                                    className={cn(BUTTON_PRIMARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}
+                                >
                                     {t('landing_editor.move.drop')}
                                 </button>
-                                <button type="button" onClick={handleMoveCancel} data-testid="move-cancel" className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                <button
+                                    type="button"
+                                    onClick={handleMoveCancel}
+                                    data-testid="move-cancel"
+                                    className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}
+                                >
                                     {t('landing_editor.move.cancel')}
                                 </button>
                             </div>
                         </div>
                     )}
-                    <div className="min-w-0 rounded-lg border border-border bg-bg p-3 sm:p-6">
+                    <div className="min-w-0 rounded-lg border border-editor-line bg-editor-canvas p-3 sm:p-6">
                         {blocks.length === 0 ? (
                             <div className="flex flex-col gap-3">
                                 <p className="text-base text-text-muted">{t('landing_editor.canvas.empty')}</p>
@@ -1079,7 +1127,12 @@ export function LandingEditor({
                                         handleDropAt({ kind: 'top', index: 0 });
                                     }}
                                 >
-                                    <AddContainerControl variant="zone" isDisabled={!canAdd} onAdd={(structure) => handleAddContainer(structure, null)} t={t} />
+                                    <AddSectionControl
+                                        variant="end"
+                                        isDisabled={!canAdd}
+                                        onAdd={(structure) => handleAddContainer(structure, null)}
+                                        t={t}
+                                    />
                                 </div>
                             </div>
                         ) : (
@@ -1092,13 +1145,13 @@ export function LandingEditor({
                                 viewport={viewport}
                                 focusRequest={focusRequest}
                                 canDuplicate={canAdd}
+                                isPreview={isPreview}
                                 onSelect={handleSelect}
+                                onEdit={handleEdit}
                                 onMove={handleMove}
                                 onDuplicate={handleDuplicate}
                                 onRemove={(blockId) => setConfirmation({ kind: 'remove', blockId })}
                                 onAddToColumn={handleAddToColumn}
-                                onNestContainer={handleNestContainer}
-                                onAddWidget={handleAddWidget}
                                 onAddContainer={handleAddContainer}
                                 drag={drag}
                                 activeDrop={activeDrop}
@@ -1121,7 +1174,7 @@ export function LandingEditor({
 
                 <aside
                     aria-label={t('landing_editor.side.label')}
-                    className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+                    className={cn('flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4', isPreview && 'hidden')}
                 >
                     <div role="group" aria-label={t('landing_editor.side.switch')} className="flex gap-2">
                         {(['settings', 'library', 'layers'] as const).map((option) => (
@@ -1150,11 +1203,7 @@ export function LandingEditor({
                         </div>
                     )}
                     {callSettings !== null && sidePanel === 'settings' && selectedBlock !== null && (
-                        <button
-                            type="button"
-                            onClick={() => setSelectedId(null)}
-                            className={cn(BUTTON_SECONDARY, FOCUS_RING, 'self-start')}
-                        >
+                        <button type="button" onClick={() => setSelectedId(null)} className={cn(BUTTON_SECONDARY, FOCUS_RING, 'self-start')}>
                             {t('landing_editor.call_settings.back')}
                         </button>
                     )}
@@ -1162,6 +1211,9 @@ export function LandingEditor({
                         <LayersPanel
                             blocks={blocks}
                             selectedId={selectedId}
+                            locale={locale}
+                            defaultLocale={defaultLocale}
+                            onRename={handleRename}
                             onSelect={(blockId) => {
                                 setSelectedId(blockId);
                                 setAddTarget(null);
@@ -1175,7 +1227,7 @@ export function LandingEditor({
                             disabledTypes={typesAtLimit(blocks)}
                             onAdd={handleAdd}
                             onAddStructure={handleAddStructure}
-                            target={addTarget === null ? null : { column: addTarget.column + 1, canNestContainer: canNestContainer(blocks, addTarget.columnsId) }}
+                            target={addTarget === null ? null : { column: addTarget.column + 1 }}
                             onCancelTarget={() => setAddTarget(null)}
                             onDragStart={setDrag}
                             onDragEnd={handleDragEnd}
@@ -1209,7 +1261,9 @@ export function LandingEditor({
 
             {menu !== null && menuBlock !== null && (
                 <BlockContextMenu
-                    label={t('landing_editor.menu.label', { block: blockName(menuBlock) })}
+                    label={t('landing_editor.menu.label', {
+                        block: blockName(menuBlock),
+                    })}
                     items={menuItems(menu.blockId)}
                     x={menu.x}
                     y={menu.y}

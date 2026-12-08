@@ -249,11 +249,13 @@ describe('LandingEditor', () => {
         expect(screen.getByRole('tab', { name: /English/ })).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('CA-022-37: moves a block with the buttons, keeps the focus on it and announces the position', async () => {
+    it('CA-022-37: moves a block with the toolbar «Mover» button, keeps the focus on it and announces the position', async () => {
         const { user } = setup([hero('h1', 'Uno'), spacer('s1'), text('t1', '<p>Tres</p>')]);
 
         await user.click(block(0));
-        await user.click(screen.getByRole('button', { name: 'landing_editor.action.move_down' }));
+        await user.click(screen.getByRole('button', { name: 'landing_editor.action.move' }));
+        // El primer destino de la portada es justo tras el espacio.
+        await user.click(screen.getByTestId('move-drop'));
 
         expect(block(1)).toHaveAttribute('aria-current', 'true');
         await waitFor(() => expect(block(1)).toHaveFocus());
@@ -573,7 +575,7 @@ describe('LandingEditor: fixed header and footer (plan 033, DA-10)', () => {
         const { user } = setup([header(), hero('h1', 'Uno'), spacer('s1'), footer()]);
 
         await user.click(block(2));
-        await user.click(screen.getByRole('button', { name: 'landing_editor.action.move_down' }));
+        await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
 
         // El espaciador ya era el último de los del medio: el pie sigue abajo y el orden no cambió.
         expect(block(2)).toHaveAttribute('aria-label', expect.stringContaining('Espacio'));

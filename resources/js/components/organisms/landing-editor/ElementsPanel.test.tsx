@@ -116,10 +116,11 @@ describe('Elements panel (plan 038, F2)', () => {
         expect(onAddStructure).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: 'three' }));
     });
 
-    it('CA-038-24: the round Botón icon of an empty slot adds a button to that column', () => {
+    it('CA-038-24: the «Agregar widget» zone of an empty column opens the library and the Botón card adds a button to that column', () => {
         setup([emptyBox]);
 
-        fireEvent.click(screen.getByTestId('column-button-0-0'));
+        fireEvent.click(screen.getByTestId('column-add-0-0'));
+        fireEvent.click(screen.getByTestId('widget-button'));
 
         const column = screen.getByTestId('canvas-column-0-0');
 
