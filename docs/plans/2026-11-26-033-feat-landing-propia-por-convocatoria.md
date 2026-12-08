@@ -5,7 +5,7 @@
 > Amplía el plan 022 (landing del evento y su editor de bloques) y reutiliza su editor, su guardado, su publicación y sus imágenes.
 
 - **Fecha:** 2026-11-26
-- **Estado:** En curso (2026-11-27: F0 a F2 construidas y la plantilla alineada con la página; falta la verificación en navegador, CA-033-16, y registrar la suite completa)
+- **Estado:** Terminado en código (2026-12-08: F0 a F6 en staging con sus commits en §9; la verificación en navegador a ~375 y ~1280 px, CA-033-16, sigue pendiente y consta como `Manual:`; la suite completa de Pest la ejecuta el CI)
 - **Esfuerzo:** L
 - **Deuda relacionada:** ninguna
 
@@ -166,9 +166,9 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-033-n: ...`) o decla
 
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
-| F0 | pendiente | 2026-11-26 | Construida; ver el resultado de las pruebas al cerrar la fase. |
-| F1 | pendiente | 2026-11-26 | Construida; ver el resultado de las pruebas al cerrar la fase. |
-| F5 | pendiente | 2026-12-03 | «Columnas / Contenedor» con huecos (DA-12, CA-033-33 a 41): 1 a 4 columnas, cada una con su lista de bloques (lista blanca única, máximo 6 por columna, cuentan contra los 30 de la landing), formato anterior normalizado al leer y sin migración. Validaciones reales (2026-12-03, una suite a la vez en `testing_c`): Pint limpio, Larastan completo sin errores, Pest Landings 153, Public 145, Calls 217, Privacy 221, LangParity 51, Arch 42 en verde; `check:criteria` 0 errores; `tsc` y ESLint sin errores, Vitest 485 en 57 archivos. NO ejecutado: suite completa de Pest ni cobertura global (≥ 94 %), y la comprobación en navegador a 375 y 1280 px (CA-033-41 «Manual»). |
-| F6 | pendiente | 2026-12-04 | Bloque «Patrocinadores» por categoría (DA-13, CA-033-42 a 48): patrocinadores agrupados por su categoría («Nivel») leídos al mostrar la página, en la landing del evento, en las de convocatoria y dentro de «Columnas / Contenedor»; ruta pública del logotipo `public.sponsors.logo`; sin migración. Validaciones reales (2026-12-04): ver más abajo, se completan al cerrar la fase. |
-| F4 | pendiente | 2026-12-03 | Bloque de categoría de propuesta (DA-11, CA-033-26 a 32): bloque `category` en la biblioteca del evento y de las convocatorias, selector por id, datos leídos de la categoría al mostrar; sin migración. Ver el resultado de las pruebas al cerrar la fase. |
-| F3 | pendiente | 2026-11-30 | Encabezado y pie fijos del sitio (DA-10, CA-033-19 a 25) y biblioteca de bloques en tarjetas; ver el resultado de las pruebas al cerrar la fase. |
+| F0 | fb5fb06 | 2026-11-26 | Construida; ver el resultado de las pruebas al cerrar la fase. |
+| F1 | fb5fb06 | 2026-11-26 | Construida; ver el resultado de las pruebas al cerrar la fase. |
+| F5 | 97b3c94 | 2026-12-03 | «Columnas / Contenedor» con huecos (DA-12, CA-033-33 a 41): 1 a 4 columnas, cada una con su lista de bloques (lista blanca única, máximo 6 por columna, cuentan contra los 30 de la landing), formato anterior normalizado al leer y sin migración. Validaciones reales (2026-12-03, una suite a la vez en `testing_c`): Pint limpio, Larastan completo sin errores, Pest Landings 153, Public 145, Calls 217, Privacy 221, LangParity 51, Arch 42 en verde; `check:criteria` 0 errores; `tsc` y ESLint sin errores, Vitest 485 en 57 archivos. NO ejecutado: suite completa de Pest ni cobertura global (≥ 94 %), y la comprobación en navegador a 375 y 1280 px (CA-033-41 «Manual»). |
+| F6 | 906fda4 | 2026-12-04 | Bloque «Patrocinadores» por categoría (DA-13, CA-033-42 a 48): patrocinadores agrupados por su categoría («Nivel») leídos al mostrar la página, en la landing del evento, en las de convocatoria y dentro de «Columnas / Contenedor»; ruta pública del logotipo `public.sponsors.logo`; sin migración. Validaciones reales (2026-12-04): ver más abajo, se completan al cerrar la fase. |
+| F4 | 39460b8 | 2026-12-03 | Bloque de categoría de propuesta (DA-11, CA-033-26 a 32): bloque `category` en la biblioteca del evento y de las convocatorias, selector por id, datos leídos de la categoría al mostrar; sin migración. Ver el resultado de las pruebas al cerrar la fase. |
+| F3 | 8c42d6b | 2026-11-30 | Encabezado y pie fijos del sitio (DA-10, CA-033-19 a 25) y biblioteca de bloques en tarjetas; ver el resultado de las pruebas al cerrar la fase. |

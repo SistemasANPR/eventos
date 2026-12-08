@@ -303,7 +303,7 @@ it('the detail shows every data of the participants with its label and the photo
         ->assertSee('<img src="'.route('submission-files.preview', ['organization' => $organization->slug, 'file' => $photo->id]).'"', false);
 });
 
-it('the detail shows the initials and "Archivo no disponible" when the photo of a participant is gone from the disk', function (): void {
+it('CA-037-16: the detail shows the initials and "Archivo no disponible" when the photo of a participant is gone from the disk', function (): void {
     [$organization, $event, $user] = formScenario(OrganizationRole::Organizer);
     Storage::fake(config('filesystems.private_uploads_disk'));
     $submission = detailedSubmission($organization, $event);
@@ -332,7 +332,7 @@ it('the detail shows the initials and "Archivo no disponible" when the photo of 
         ->assertDontSee('Archivo no disponible');
 });
 
-it('the detail names an answer file that is gone from the disk without offering a broken download', function (): void {
+it('CA-037-17: the detail names an answer file that is gone from the disk without offering a broken download', function (): void {
     [$organization, $event, $user] = formScenario(OrganizationRole::Organizer);
     Storage::fake(config('filesystems.private_uploads_disk'));
     $submission = detailedSubmission($organization, $event);
