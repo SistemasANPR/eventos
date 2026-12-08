@@ -3,7 +3,7 @@
 > Plan 022. Especificación (SDD, ADR-0001). El nombre del archivo conserva «landing-de-convocatoria» para no romper referencias; desde la revisión del 2026-11-19 la landing es **del evento**.
 
 - **Fecha:** 2026-11-18 (revisado el 2026-11-19)
-- **Estado:** En curso (2026-11-23: F0 a F4 construidas y registradas; F5 y F6 pendientes: editor visual, segunda parte, y cierre)
+- **Estado:** Terminado en código (2026-12-08: F0 a F4 registradas; F5 entregada con el plan 038, que sustituyó el editor visual; F6 pasa al plan 038: accesibilidad y verificación en navegador siguen pendientes y la copia al duplicar el evento depende del plan 019, aún en borrador)
 - **Esfuerzo:** L
 - **Deuda relacionada:** ninguna directa. Se apoya en la excepción de React dentro del panel (ADR-0010) y en el disco `media` del plan 021 (DA-11).
 
@@ -236,7 +236,7 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-022-n: ...`) o decla
   Manual: comparar el lienzo con la página publicada a ~375 px y ~1280 px y comprobar que son iguales.
 - **CA-022-36:** *Dado* el lienzo, *cuando* el organizador hace clic (o activa con Enter) un bloque, *entonces* queda seleccionado con un contorno visible, su formulario aparece en el panel de ajustes y un cambio se refleja en el lienzo sin guardar.
   Manual: seleccionar cada tipo de bloque, cambiar un texto y comprobar que el lienzo cambia al instante, a ~375 px y ~1280 px.
-- **CA-022-37:** *Dado* un bloque seleccionado, *cuando* se usan «subir», «bajar», «duplicar» y «quitar» o sus atajos de teclado, *entonces* el orden y la lista cambian, el foco se queda en el bloque movido, un lector de pantalla anuncia la posición y quitar pide confirmación.
+- **CA-022-37:** *Dado* un bloque seleccionado, *cuando* se usan «mover» (Alt + flechas o modo Mover), «duplicar» y «quitar» o sus atajos de teclado (desde el plan 038 ya no hay botones «Subir» y «Bajar»), *entonces* el orden y la lista cambian, el foco se queda en el bloque movido, un lector de pantalla anuncia la posición y quitar pide confirmación.
 - **CA-022-38:** *Dado* el editor, *cuando* el organizador añade bloques desde la biblioteca, los ajusta, pulsa «Actualizar» y abre la página pública, *entonces* ve ahí los cambios; con «Guardar borrador» los conserva al recargar el editor sin que el público los vea.
   Manual: crear un evento, abrir su landing, añadir un bloque de cada tipo, pulsar «Guardar borrador», recargar, «Actualizar» y comprobar la página pública.
 - **CA-022-39:** *Dado* el editor y la landing publicada, *cuando* se usan solo con teclado y un lector de pantalla, *entonces* los controles tienen nombre, el foco es visible, los errores se asocian a su campo, la jerarquía de encabezados es correcta, el contraste cumple AA y no hay errores en la consola.
@@ -269,3 +269,5 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-022-n: ...`) o decla
 | F2 | e5a0faa | 2026-11-19 | `LandingActionsTest`: atomicidad al crear el evento y al actualizar, conflicto de versión, auditoría sin contenido, imágenes (contenido real, 5 MB, límite de 20, borrado al actualizar). Tipo `landing` añadido a `ProgramImageType`. Los ids que manda el cliente se ignoran salvo los ya presentes en el borrador (identidad estable entre guardados). |
 | F3 | 2bcbac5 | 2026-11-19 | `PublicLandingPageTest`: CA-022-21 a 28 y 32. Conjunto `Landings` + `TenantIsolationTest`: 171 pruebas, 641 aserciones, verde. Las props llevan `landing: {blocks, meta}` o `null`. |
 | F4 | 81d93c2 | 2026-11-19 | `LandingEditorPageTest`: 15 pruebas, 69 aserciones, verde (permisos, 404 entre organizaciones, creación perezosa, guardar, actualizar, descartar, conflicto, subida). Larastan sobre `app/` y `tests/Feature/Landings`: sin errores propios. **No ejecutado:** suite completa de Pest, `composer check`, verificación en navegador a 375 y 1280 px (CA-022-35, 36, 38 y 39 son manuales). La entrada «Diseñar landing» de la fila de convocatoria está en su menú «⋮». |
+| F5 | 8edcd00 y e70c725 | 2026-12-08 | Entregada con el plan 038: biblioteca y panel «Elementos» (F2), mover, duplicar y quitar con teclado y deshacer (F3), interruptor de dispositivo, guardar, actualizar y descartar (F4 de este plan) y la simplificación Sección → Columnas → Widgets (e70c725). CA-022-35 a 40 citados en `LandingEditor.test.tsx`, `LandingRenderer.test.tsx` y `landing-blocks.test.ts`. |
+| F6 | pendiente | — | Accesibilidad AA y verificación en navegador a ~375 y ~1280 px: pasan al plan 038 (no se han hecho). La copia al duplicar el evento depende del plan 019 (borrador). |

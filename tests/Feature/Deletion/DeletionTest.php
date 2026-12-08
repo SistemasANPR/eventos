@@ -131,7 +131,7 @@ function submissionRows(string $submissionId): array
     ];
 }
 
-it('DeleteSubmission removes the submission with everything under it and its files', function (): void {
+it('CA-037-1: DeleteSubmission removes the submission with everything under it and its files', function (): void {
     [$organization, $event, , $admin] = formScenario();
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     ['submission' => $submission, 'files' => $files] = fullSubmission($organization, $event, $call);
@@ -155,7 +155,7 @@ it('DeleteSubmission removes the submission with everything under it and its fil
     privateDisk()->assertExists($other['files'][0]->storage_path);
 });
 
-it('a wrong confirmation deletes nothing, and a long title is confirmed with the word ELIMINAR', function (): void {
+it('CA-037-2: a wrong confirmation deletes nothing, and a long title is confirmed with the word ELIMINAR', function (): void {
     [$organization, $event, , $admin] = formScenario();
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     $long = str_repeat('Título larguísimo ', 6);
@@ -175,7 +175,7 @@ it('a wrong confirmation deletes nothing, and a long title is confirmed with the
     expect(submissionRows($submission->id)['submissions'])->toBe(0);
 });
 
-it('only an org_admin may delete: the organizer, a reviewer and an admin of another organization may not', function (): void {
+it('CA-037-3: only an org_admin may delete: the organizer, a reviewer and an admin of another organization may not', function (): void {
     [$organization, $event, $organizer] = formScenario(OrganizationRole::Organizer);
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     ['submission' => $submission] = fullSubmission($organization, $event, $call);
@@ -194,7 +194,7 @@ it('only an org_admin may delete: the organizer, a reviewer and an admin of anot
         ->and(DB::table('events')->where('id', $event->id)->count())->toBe(1);
 });
 
-it('DeleteSubmissions deletes the chosen submissions in one go and ignores ids that are not of the organization', function (): void {
+it('CA-037-4: DeleteSubmissions deletes the chosen submissions in one go and ignores ids that are not of the organization', function (): void {
     [$organization, $event, , $admin] = formScenario();
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     $a = fullSubmission($organization, $event, $call, 'A');
@@ -217,7 +217,7 @@ it('DeleteSubmissions deletes the chosen submissions in one go and ignores ids t
         ->toThrow(ValidationException::class);
 });
 
-it('DeleteCall removes the call, its submissions, its landing and its files, and keeps what the event shares', function (): void {
+it('CA-037-5: DeleteCall removes the call, its submissions, its landing and its files, and keeps what the event shares', function (): void {
     [$organization, $event, , $admin] = formScenario();
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     $otherCall = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
@@ -289,7 +289,7 @@ function fullEvent(Organization $organization, Event $event): array
     return ['call' => $call, 'submission' => $submission, 'media' => $media];
 }
 
-it('DeleteEvent empties every table of the event, deletes its files and leaves an audit entry without personal data', function (): void {
+it('CA-037-6, CA-037-7: DeleteEvent empties every table of the event, deletes its files and leaves an audit entry without personal data', function (): void {
     [$organization, $event, , $admin] = formScenario();
     ['submission' => $submission, 'media' => $media] = fullEvent($organization, $event);
     $other = Event::factory()->create(['organization_id' => $organization->id]);
@@ -333,7 +333,7 @@ it('DeleteEvent empties every table of the event, deletes its files and leaves a
         ->and($properties)->not->toContain('Congreso');
 });
 
-it('an event with a published privacy notice is deleted together with it once its submissions are gone (plan 039)', function (): void {
+it('CA-037-8: an event with a published privacy notice is deleted together with it once its submissions are gone (plan 039)', function (): void {
     [$organization, $event, , $admin] = formScenario();
     fullEvent($organization, $event);
     PrivacyNotice::factory()->published()->create(['organization_id' => $organization->id, 'event_id' => $event->id, 'version' => 2]);
@@ -345,7 +345,7 @@ it('an event with a published privacy notice is deleted together with it once it
         ->and(DB::table('submissions')->where('event_id', $event->id)->count())->toBe(0);
 });
 
-it('a failure half way deletes nothing: the database is rolled back and the files stay', function (): void {
+it('CA-037-9: a failure half way deletes nothing: the database is rolled back and the files stay', function (): void {
     [$organization, $event, , $admin] = formScenario();
     ['submission' => $submission, 'media' => $media] = fullEvent($organization, $event);
 
@@ -368,7 +368,7 @@ it('a failure half way deletes nothing: the database is rolled back and the file
     expect(Activity::query()->where('event', 'event_deleted')->count())->toBe(0);
 });
 
-it('files that are already gone from the disk do not stop the deletion', function (): void {
+it('CA-037-10: files that are already gone from the disk do not stop the deletion', function (): void {
     [$organization, $event, , $admin] = formScenario();
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     ['submission' => $submission, 'files' => $files] = fullSubmission($organization, $event, $call);
@@ -382,7 +382,7 @@ it('files that are already gone from the disk do not stop the deletion', functio
     expect(submissionRows($submission->id)['submissions'])->toBe(0);
 });
 
-it('the deletion of an event covers every table that has an event_id column', function (): void {
+it('CA-037-11: the deletion of an event covers every table that has an event_id column', function (): void {
     $tables = array_map(
         fn (object $row): string => $row->table_name,
         DB::select("select distinct table_name from information_schema.columns where column_name = 'event_id' and table_schema = 'public' and table_name <> 'events'"),
@@ -396,7 +396,7 @@ it('the deletion of an event covers every table that has an event_id column', fu
         ->and(array_values(array_diff($listed, $tables)))->toBe([], 'EventEraser::TABLES nombra una tabla que no tiene event_id.');
 });
 
-it('a submission created from an activity or a speaker leaves them without the reference instead of deleting them', function (): void {
+it('CA-037-12: a submission created from an activity or a speaker leaves them without the reference instead of deleting them', function (): void {
     [$organization, $event, , $admin] = formScenario();
     $call = CallForSubmissions::factory()->create(['organization_id' => $organization->id, 'event_id' => $event->id]);
     ['submission' => $submission] = fullSubmission($organization, $event, $call);

@@ -1,7 +1,7 @@
 # feat: eliminar eventos, convocatorias y propuestas de forma definitiva, y avatar de respaldo cuando falta una foto
 
 - **Fecha:** 2026-12-04
-- **Estado:** En construcción (2026-12-04: F0 y F1 construidas; sin commit; ver §9)
+- **Estado:** Terminado (2026-12-08: F0 y F1 en staging, commit 1978a51; DA-5 resuelta por el plan 039, commit 38d6b06; el CA-037-15 se comprueba a mano en navegador y esa comprobación sigue pendiente, ver §9)
 - **Esfuerzo:** M
 - **Deuda relacionada:** ninguna
 
@@ -108,7 +108,7 @@ Un trabajo pendiente que mencione una propuesta eliminada fallará con «modelo 
 |---|---|---|
 | F0 | Permisos, migración de roles, Policies, `Deletion*` de soporte, las cuatro Actions y sus pruebas (H-037-1) | M |
 | F1 | Acciones del panel (lista y detalle de eventos, convocatorias y propuestas; masiva), textos es y en, avatar de respaldo y nota de operación (H-037-1, H-037-2) | M |
-| F2 | Verificación en navegador y decisión abierta de DA-5 con el equipo | S |
+| F2 | Verificación en navegador y decisión de DA-5 (resuelta por el plan 039) | S |
 
 ## 7. Criterios de aceptación
 
@@ -123,7 +123,7 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita o declara su comprobació
 - **CA-037-5:** *Dado* una convocatoria con propuestas y landing, *cuando* se elimina, *entonces* se van la convocatoria, sus propuestas, su landing con imágenes y sus archivos, y se conservan las demás convocatorias, sus propuestas y lo compartido del evento. Prueba: `DeleteCall removes the call…`.
 - **CA-037-6:** *Dado* un evento con convocatorias, propuestas, landing, ponentes, hospedaje, patrocinadores y salas, *cuando* se elimina, *entonces* ninguna tabla con `event_id` conserva filas suyas, se borran sus archivos de los dos discos y otro evento de la organización queda entero. Prueba: `DeleteEvent empties every table of the event…`.
 - **CA-037-7:** *Dado* un evento eliminado, *cuando* se consulta la auditoría, *entonces* hay una entrada con quién, el evento y los conteos, y no contiene nombres, correos ni títulos. Prueba: la misma de CA-037-6.
-- **CA-037-8:** *Dado* un evento con un aviso de privacidad publicado, *cuando* se intenta eliminar, *entonces* se rechaza con una explicación y no se borra nada. Prueba: `an event with a published privacy notice cannot be deleted…`.
+- **CA-037-8:** *Dado* un evento con un aviso de privacidad publicado y sin propuestas, *cuando* se elimina, *entonces* se borra junto con sus avisos (el plan 039 reemplazó el rechazo original: DA-5). Prueba: `an event with a published privacy notice is deleted together with it once its submissions are gone (plan 039)`.
 - **CA-037-9:** *Dado* un fallo a mitad de la eliminación, *cuando* ocurre, *entonces* la base queda como estaba, los archivos siguen en el disco y no hay entrada de auditoría. Prueba: `a failure half way deletes nothing…`.
 - **CA-037-10:** *Dado* archivos que ya no están en el disco, *cuando* se elimina la propuesta, *entonces* la eliminación termina bien. Prueba: `files that are already gone from the disk do not stop the deletion`.
 - **CA-037-11:** *Dado* una tabla nueva con `event_id`, *cuando* no está en `EventEraser::TABLES`, *entonces* una prueba falla. Prueba: `the deletion of an event covers every table that has an event_id column`.
@@ -155,6 +155,6 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita o declara su comprobació
 
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
-| F0 | pendiente de commit | 2026-12-04 | Permisos, migración de roles, Policies, `Deletion*` de soporte y cuatro Actions. `tests/Feature/Deletion/DeletionTest.php` (11 pruebas) en verde; el borrado usa solo modelos de Eloquent (la guardiana `TenantBypassTest` prohíbe `DB::table`). |
-| F1 | pendiente de commit | 2026-12-04 | Acciones del panel (`DeletionActions`), textos es y en, avatar de respaldo y nota de operación. `DeletionPanelTest.php` (4 pruebas) y `SubmissionDetailTest.php` (16). |
-| F2 | pendiente | — | Verificación en navegador a 375 y 1280 px. DA-5 resuelta por el plan 039: el evento con aviso publicado ya se puede eliminar. |
+| F0 | 1978a51 | 2026-12-04 | Permisos, migración de roles, Policies, `Deletion*` de soporte y cuatro Actions. `tests/Feature/Deletion/DeletionTest.php` (11 pruebas) en verde; el borrado usa solo modelos de Eloquent (la guardiana `TenantBypassTest` prohíbe `DB::table`). |
+| F1 | 1978a51 | 2026-12-04 | Acciones del panel (`DeletionActions`), textos es y en, avatar de respaldo y nota de operación. `DeletionPanelTest.php` (4 pruebas) y `SubmissionDetailTest.php` (16). |
+| F2 | 38d6b06 | 2026-12-08 | DA-5 resuelta por el plan 039: el evento con aviso publicado se elimina junto con sus avisos (CA-037-8 reescrito). Los 17 criterios citan su prueba por nombre. La verificación en navegador a 375 y 1280 px (CA-037-15, `Manual:`) **no se ha hecho**: queda para quien abra «Eliminar» en esos anchos. |

@@ -49,7 +49,7 @@ function deletionPanel(OrganizationRole $role = OrganizationRole::OrgAdmin): arr
     return [$organization, $event, $user];
 }
 
-it('the delete action of an event is for administrators only, asks for the name and shows what will be lost', function (): void {
+it('CA-037-13: the delete action of an event is for administrators only, asks for the name and shows what will be lost', function (): void {
     [$organization, $event] = deletionPanel(OrganizationRole::Organizer);
 
     Livewire::test(ListEvents::class)->assertActionHidden(TestAction::make('deleteEvent')->table($event));
