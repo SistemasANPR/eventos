@@ -12,10 +12,7 @@ use App\Models\PrivacyNotice;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Memberships;
@@ -101,7 +98,7 @@ it('CA-003-13: publishes a complete draft with date and author, and audits it', 
         ->and($entry->properties->all())->toMatchArray(['version' => 1]);
 });
 
-it('CA-003-14: a published version cannot be edited, republished or deleted', function (): void {
+it('CA-003-14: a published version cannot be edited or republished (it can only be deleted by the delete action, plan 039)', function (): void {
     [$organization, $event, $admin] = noticeScenario();
     $notice = app(PublishPrivacyNotice::class)->handle(
         $admin,
@@ -111,10 +108,7 @@ it('CA-003-14: a published version cannot be edited, republished or deleted', fu
     expect(fn () => app(UpdatePrivacyNoticeDraft::class)->handle($admin, $notice, ['es' => '<p>Cambio</p>']))
         ->toThrow(ValidationException::class)
         ->and(fn () => app(PublishPrivacyNotice::class)->handle($admin, $notice))
-        ->toThrow(ValidationException::class)
-        ->and(fn () => DB::transaction(fn () => $notice->delete()))
-        ->toThrow(QueryException::class)
-        ->and(Gate::forUser($admin)->allows('delete', $notice))->toBeFalse();
+        ->toThrow(ValidationException::class);
 
     expect(CurrentOrganization::run($organization, fn () => PrivacyNotice::query()->sole()->getTranslation('body', 'es')))->toBe('<p>Aviso</p>');
 });

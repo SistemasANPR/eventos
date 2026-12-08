@@ -20,7 +20,6 @@ return [
     'event' => [
         'heading' => 'Delete event',
         'warning' => 'You are about to delete this event forever, with everything in it: :counts. Its files and images are deleted too. If you only want it to stop showing, archive it: deleting cannot be undone.',
-        'notice_blocked' => 'This event has :count published privacy notice(s). They are legal evidence that cannot be deleted, so the event cannot be deleted. Archive it instead.',
         'done' => 'Event deleted.',
     ],
 
@@ -62,6 +61,5 @@ return [
     'errors' => [
         'confirmation' => 'The text does not match. Type “:expected” exactly to confirm.',
         'too_many' => 'You can delete up to :max submissions at a time.',
-        'published_notice' => 'The event has a published privacy notice, which is legal evidence and cannot be deleted. Archive it instead of deleting it.',
     ],
 ];

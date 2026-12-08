@@ -20,7 +20,6 @@ return [
     'event' => [
         'heading' => 'Eliminar evento',
         'warning' => 'Vas a eliminar este evento para siempre, con todo lo que contiene: :counts. También se borran sus archivos y imágenes. Si solo quieres que deje de verse, archívalo: eliminar no se puede deshacer.',
-        'notice_blocked' => 'Este evento tiene :count aviso(s) de privacidad publicado(s). Es evidencia legal que no se puede borrar, así que el evento no se puede eliminar. Archívalo en su lugar.',
         'done' => 'Evento eliminado.',
     ],
 
@@ -62,6 +61,5 @@ return [
     'errors' => [
         'confirmation' => 'El texto no coincide. Escribe «:expected» tal cual para confirmar.',
         'too_many' => 'Solo se pueden eliminar hasta :max propuestas a la vez.',
-        'published_notice' => 'El evento tiene un aviso de privacidad publicado, que es evidencia legal y no se puede borrar. Archívalo en lugar de eliminarlo.',
     ],
 ];

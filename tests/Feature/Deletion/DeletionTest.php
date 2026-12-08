@@ -333,16 +333,16 @@ it('DeleteEvent empties every table of the event, deletes its files and leaves a
         ->and($properties)->not->toContain('Congreso');
 });
 
-it('an event with a published privacy notice cannot be deleted: it is legal evidence', function (): void {
+it('an event with a published privacy notice is deleted together with it once its submissions are gone (plan 039)', function (): void {
     [$organization, $event, , $admin] = formScenario();
     fullEvent($organization, $event);
     PrivacyNotice::factory()->published()->create(['organization_id' => $organization->id, 'event_id' => $event->id, 'version' => 2]);
 
-    expect(CurrentOrganization::run($organization, fn () => EventEraser::publishedNotices($event)))->toBe(1)
-        ->and(fn () => app(DeleteEvent::class)->handle($admin, $event, DeletionConfirmation::forEvent($event)[0]))->toThrow(ValidationException::class);
+    app(DeleteEvent::class)->handle($admin, $event, DeletionConfirmation::forEvent($event)[0]);
 
-    expect(DB::table('events')->where('id', $event->id)->count())->toBe(1)
-        ->and(DB::table('submissions')->where('event_id', $event->id)->count())->toBeGreaterThanOrEqual(1);
+    expect(DB::table('events')->where('id', $event->id)->count())->toBe(0)
+        ->and(DB::table('privacy_notices')->where('event_id', $event->id)->count())->toBe(0)
+        ->and(DB::table('submissions')->where('event_id', $event->id)->count())->toBe(0);
 });
 
 it('a failure half way deletes nothing: the database is rolled back and the files stay', function (): void {

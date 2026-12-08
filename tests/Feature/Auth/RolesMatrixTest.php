@@ -38,7 +38,7 @@ function expectedMatrix(): array
     return [
         'org_admin' => [
             ...$organizer,
-            'events.publish', 'event_assignments.manage', 'privacy_notices.manage', 'team.manage',
+            'events.publish', 'event_assignments.manage', 'privacy_notices.manage', 'privacy_notices.delete', 'team.manage',
             'mail-templates.manage', 'personal_data.manage', 'speakers.delete', 'activities.delete', 'lodgings.delete', 'sponsors.delete',
             'events.delete', 'calls.delete', 'submissions.delete',
             'two_factor.reset',

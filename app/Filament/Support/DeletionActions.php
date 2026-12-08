@@ -13,7 +13,6 @@ use App\Models\Event;
 use App\Models\Submission;
 use App\Support\Deletion\DeletionConfirmation;
 use App\Support\Deletion\DeletionSummary;
-use App\Support\Deletion\EventEraser;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
 use Filament\Actions\Action;
@@ -37,13 +36,7 @@ final class DeletionActions
     public static function event(string|Closure|null $redirectTo = null): Action
     {
         return self::base(Action::make('deleteEvent'), 'event')
-            ->modalDescription(function (Event $record): string {
-                $notices = EventEraser::publishedNotices($record);
-
-                return $notices > 0
-                    ? __('deletion.event.notice_blocked', ['count' => $notices])
-                    : __('deletion.event.warning', ['counts' => self::counts(DeletionSummary::forEvent($record))]);
-            })
+            ->modalDescription(fn (Event $record): string => __('deletion.event.warning', ['counts' => self::counts(DeletionSummary::forEvent($record))]))
             ->schema(fn (Event $record): array => [self::field(DeletionConfirmation::forEvent($record)[0])])
             ->visible(fn (Event $record): bool => Gate::allows('delete', $record))
             ->successRedirectUrl($redirectTo)

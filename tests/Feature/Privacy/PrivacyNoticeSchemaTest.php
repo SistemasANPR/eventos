@@ -52,14 +52,13 @@ it('CA-003-14: the database refuses to edit a published notice', function (): vo
         ->toThrow(QueryException::class, 'publicado');
 });
 
-it('CA-003-14: the database refuses to delete a published notice', function (): void {
+it('CA-039-6: the database allows deleting a published notice that nobody accepted, but still refuses to edit it', function (): void {
     $event = Event::factory()->create();
     $id = publishedNoticeRow($event);
 
-    expect(fn () => DB::transaction(fn () => DB::table('privacy_notices')->where('id', $id)->delete()))
-        ->toThrow(QueryException::class, 'publicado');
+    DB::transaction(fn () => DB::table('privacy_notices')->where('id', $id)->delete());
 
-    expect(DB::table('privacy_notices')->where('id', $id)->exists())->toBeTrue();
+    expect(DB::table('privacy_notices')->where('id', $id)->exists())->toBeFalse();
 });
 
 it('CA-003-11: a draft can be edited and deleted', function (): void {
