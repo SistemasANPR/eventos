@@ -1,7 +1,7 @@
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { SettingsTabs } from '@/components/molecules/SettingsTabs';
 import { HtmlTextEditor } from '@/components/organisms/landing-editor/HtmlTextEditor';
-import { FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
+import { CHECKBOX_ROW, FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type { DraftHtmlTextBlock, HtmlTextOptions, HtmlTextSpace, HtmlTextToggle } from '@/types/landing';
@@ -145,7 +145,7 @@ export function HtmlTextBlockForm({ block, onChange, locale, defaultLocale, fiel
     );
 
     const hide = (key: 'hideMobile' | 'hideTablet' | 'hideDesktop', label: string) => (
-        <label key={key} className="flex min-h-11 items-center gap-3 text-base text-text sm:min-h-9">
+        <label key={key} className={CHECKBOX_ROW}>
             <input
                 type="checkbox"
                 checked={block[key] === 'on'}

@@ -91,3 +91,6 @@ export const TAB_BUTTON = 'min-h-11 rounded-t-md border-b-2 px-4 text-base font-
 /** Barra de herramientas de un campo de texto enriquecido: caja con borde, en columna en móvil y en fila desde `sm`. */
 export const TOOLBAR_PANEL = 'flex flex-col gap-2 rounded-md border border-border bg-bg p-3 sm:flex-row sm:items-end';
 
+
+/** Casilla con su texto en los ajustes de un bloque del editor de landings: objetivo táctil de 44 px. */
+export const CHECKBOX_ROW = 'flex min-h-11 items-center gap-3 text-base text-text sm:min-h-9';

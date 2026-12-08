@@ -4,11 +4,13 @@ import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { ConfirmBar } from '@/components/molecules/ConfirmBar';
 import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { BlockLibrary } from '@/components/organisms/landing-editor/BlockLibrary';
+import { BlockContextMenu, type BlockMenuItem } from '@/components/organisms/landing-editor/BlockContextMenu';
 import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockSettingsPanel';
 import { AddContainerControl } from '@/components/organisms/landing-editor/ContainerControls';
 import { CallSettingsForm } from '@/components/organisms/landing-editor/CallSettingsForm';
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
 import { LayersPanel } from '@/components/organisms/landing-editor/LayersPanel';
+import { useLandingHistory } from '@/hooks/useLandingHistory';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
 import {
     addToColumn,
@@ -38,6 +40,20 @@ import {
     typesAtLimit,
 } from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
+import {
+    canInsertAt,
+    canMoveBlock,
+    type DragSource,
+    type DropTarget,
+    dropTargets,
+    insertBlockAt,
+    moveBlockTo,
+    sameTarget,
+    shapeOfContainer,
+    shapeOfType,
+    targetPlace,
+} from '@/lib/landing-moves';
+import { canPasteStyle, copyStyle, hasStyles, pasteStyle, type StyleClipboard } from '@/lib/landing-styles';
 import { createTranslate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type {
@@ -95,7 +111,7 @@ export function LandingEditor({
 }: LandingEditorComponentProps) {
     const t = useMemo(() => createTranslate(translations), [translations]);
 
-    const [blocks, setBlocks] = useState(initialBlocks);
+    const { blocks, commit, undo, redo, reset, canUndo, canRedo } = useLandingHistory(initialBlocks);
     const [version, setVersion] = useState(initialVersion);
     const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initialBlocks));
     const [hasUnpublished, setHasUnpublished] = useState(hasUnpublishedChanges);
@@ -110,6 +126,15 @@ export function LandingEditor({
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     /** Hueco de «Dos columnas» al que se agregará el próximo bloque de la biblioteca (plan 033, DA-12). */
     const [addTarget, setAddTarget] = useState<{ columnsId: string; column: number } | null>(null);
+    /** Estilos copiados de un bloque, para pegarlos en otro del mismo tipo (plan 038, F3). */
+    const [styleClipboard, setStyleClipboard] = useState<StyleClipboard | null>(null);
+    /** Lo que se arrastra y el hueco sobre el que va (plan 038, F3). */
+    const [drag, setDrag] = useState<DragSource | null>(null);
+    const [dropHint, setDropHint] = useState<DropTarget | null>(null);
+    /** Modo «mover» con teclado: el bloque, los destinos posibles en orden de página y el elegido (alternativa al arrastre). */
+    const [moveMode, setMoveMode] = useState<{ blockId: string; targets: DropTarget[]; position: number } | null>(null);
+    /** Menú de acciones de un bloque, abierto en esa posición de la pantalla. */
+    const [menu, setMenu] = useState<{ blockId: string; x: number; y: number } | null>(null);
 
     const isDirty = useMemo(() => JSON.stringify(blocks) !== savedSnapshot, [blocks, savedSnapshot]);
     const isBusy = status.kind === 'busy';
@@ -157,7 +182,62 @@ export function LandingEditor({
         setSelectedId(blockId);
         setSidePanel('settings');
         setAddTarget(null);
+        setMoveMode(null);
+        setMenu(null);
     };
+
+    /* ---- Deshacer y rehacer (plan 038, F3) ---- */
+
+    const handleUndo = useCallback((): void => {
+        if (!canUndo) {
+            return;
+        }
+
+        setMoveMode(null);
+        setMenu(null);
+        setAddTarget(null);
+        undo();
+        setAnnouncement(t('landing_editor.announce.undone'));
+    }, [canUndo, undo, t]);
+
+    const handleRedo = useCallback((): void => {
+        if (!canRedo) {
+            return;
+        }
+
+        setMoveMode(null);
+        setMenu(null);
+        setAddTarget(null);
+        redo();
+        setAnnouncement(t('landing_editor.announce.redone'));
+    }, [canRedo, redo, t]);
+
+    useEffect(() => {
+        const handleShortcut = (event: KeyboardEvent): void => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+                return;
+            }
+
+            // Dentro de un campo de texto manda el deshacer del propio campo.
+            if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null) {
+                return;
+            }
+
+            const key = event.key.toLowerCase();
+
+            if (key === 'z' && !event.shiftKey) {
+                event.preventDefault();
+                handleUndo();
+            } else if ((key === 'z' && event.shiftKey) || key === 'y') {
+                event.preventDefault();
+                handleRedo();
+            }
+        };
+
+        document.addEventListener('keydown', handleShortcut);
+
+        return () => document.removeEventListener('keydown', handleShortcut);
+    }, [handleUndo, handleRedo]);
 
     const handleMove = (blockId: string, direction: -1 | 1): void => {
         const location = locateBlock(blocks, blockId);
@@ -170,7 +250,7 @@ export function LandingEditor({
                 return;
             }
 
-            setBlocks(moveInColumn(blocks, blockId, direction));
+            commit(moveInColumn(blocks, blockId, direction));
             setSelectedId(blockId);
             focusBlock(blockId);
             announcePosition('landing_editor.announce.moved', location.block, target, location.siblings);
@@ -189,7 +269,7 @@ export function LandingEditor({
             return;
         }
 
-        setBlocks(moveBlock(blocks, index, direction));
+        commit(moveBlock(blocks, index, direction));
         setSelectedId(blockId);
         focusBlock(blockId);
         announcePosition('landing_editor.announce.moved', block, target, blocks.length);
@@ -208,7 +288,7 @@ export function LandingEditor({
             const parent = locateBlock(next, location.parent.id)?.block;
             const copy = parent?.type === 'columns' ? parent.columns[location.column]?.blocks[location.index + 1] : undefined;
 
-            setBlocks(next);
+            commit(next);
 
             if (copy !== undefined) {
                 setSelectedId(copy.id);
@@ -229,7 +309,7 @@ export function LandingEditor({
         const next = duplicateBlock(blocks, index);
         const copy = next[index + 1];
 
-        setBlocks(next);
+        commit(next);
 
         if (copy !== undefined) {
             setSelectedId(copy.id);
@@ -250,7 +330,7 @@ export function LandingEditor({
             const neighbourId = siblings[Math.min(location.index, siblings.length - 1)]?.id ?? parentId;
 
             setConfirmation(null);
-            setBlocks(next);
+            commit(next);
             setSelectedId(neighbourId);
             focusBlock(neighbourId);
             setAnnouncement(
@@ -278,7 +358,7 @@ export function LandingEditor({
         const neighbour = next[Math.min(index, next.length - 1)];
 
         setConfirmation(null);
-        setBlocks(next);
+        commit(next);
         setSelectedId(neighbour?.id ?? null);
 
         if (neighbour !== undefined) {
@@ -307,7 +387,7 @@ export function LandingEditor({
         const parent = locateBlock(blocks, columnsId)?.block;
         const position = parent?.type === 'columns' ? (parent.columns[column]?.blocks.length ?? 0) : 0;
 
-        setBlocks(addToColumn(blocks, columnsId, column, created));
+        commit(addToColumn(blocks, columnsId, column, created));
         setAddTarget(null);
         setSelectedId(created.id);
         setSidePanel('settings');
@@ -344,17 +424,23 @@ export function LandingEditor({
         handleAddContainer(structure, selectedIndex === -1 ? null : selectedIndex);
     };
 
+    /** Un bloque nuevo de ese tipo; el de categoría parte de la primera categoría activa del evento (el organizador la cambia en Ajustes). */
+    const buildWidget = (type: LandingBlockType): LandingBlockDraft => {
+        const created = createBlock(type, locales);
+
+        if (created.type === 'category') {
+            created.submissionTypeId = preview.categories?.find((category) => !category.archived)?.id ?? '';
+        }
+
+        return created;
+    };
+
     const handleAdd = (type: LandingBlockType): void => {
         if (!canAdd || typesAtLimit(blocks).includes(type)) {
             return;
         }
 
-        const created = createBlock(type, locales);
-
-        // Un bloque de categoría nuevo parte de la primera categoría activa del evento (el organizador la cambia en Ajustes).
-        if (created.type === 'category') {
-            created.submissionTypeId = preview.categories?.find((category) => !category.archived)?.id ?? '';
-        }
+        const created = buildWidget(type);
 
         // Con un hueco elegido, el bloque entra al final de esa columna (solo lo que cabe en una columna).
         if (addTarget !== null) {
@@ -370,7 +456,7 @@ export function LandingEditor({
         // Tras el seleccionado o al final, pero siempre entre el encabezado (arriba) y el pie (abajo), que son fijos.
         const at = insertIndexAfter(blocks, selectedIndex === -1 ? null : selectedIndex);
 
-        setBlocks([...blocks.slice(0, at), created, ...blocks.slice(at)]);
+        commit([...blocks.slice(0, at), created, ...blocks.slice(at)]);
         setSelectedId(created.id);
         setSidePanel('settings');
         focusBlock(created.id);
@@ -386,7 +472,7 @@ export function LandingEditor({
         const created = createContainer(structure);
         const at = insertIndexAfter(blocks, afterIndex);
 
-        setBlocks([...blocks.slice(0, at), created, ...blocks.slice(at)]);
+        commit([...blocks.slice(0, at), created, ...blocks.slice(at)]);
         setSelectedId(created.id);
         setSidePanel('settings');
         setAddTarget(null);
@@ -402,7 +488,7 @@ export function LandingEditor({
 
         const created = createContainer(structure);
 
-        setBlocks(addToColumn(blocks, columnsId, column, created));
+        commit(addToColumn(blocks, columnsId, column, created));
         setAddTarget(null);
         setSelectedId(created.id);
         setSidePanel('settings');
@@ -421,7 +507,7 @@ export function LandingEditor({
 
         setConfirmation(null);
         setAddTarget(null);
-        setBlocks(fresh);
+        commit(fresh);
         setSelectedId(fresh[0]?.id ?? null);
         setAnnouncement(
             t('landing_editor.announce.template_applied', {
@@ -430,7 +516,8 @@ export function LandingEditor({
         );
     };
 
-    const handleChangeBlock = (changed: LandingBlockDraft): void => setBlocks((current) => replaceBlock(current, changed));
+    // Los cambios seguidos de un mismo bloque (teclear en un campo) cuentan como un solo paso del historial.
+    const handleChangeBlock = (changed: LandingBlockDraft): void => commit((current) => replaceBlock(current, changed), `edit:${changed.id}`);
 
     /** «Agregar bloque aquí» de una columna: abre la biblioteca para agregar a ese hueco. */
     const handleAddToColumn = (columnsId: string, column: number): void => {
@@ -443,6 +530,283 @@ export function LandingEditor({
         setSidePanel('library');
     };
 
+    /* ---- Arrastrar y soltar, mover con teclado, estilos y menú de un bloque (plan 038, F3) ---- */
+
+    /** Anuncia dónde quedó un bloque movido o agregado, en el nivel superior o en una columna. */
+    const announcePlace = (key: 'moved' | 'added', block: LandingBlockDraft, place: ReturnType<typeof targetPlace>): void => {
+        const replacements = { block: blockName(block), position: String(place.position), total: String(place.total) };
+
+        setAnnouncement(
+            place.column === null
+                ? t(`landing_editor.announce.${key}`, replacements)
+                : t(`landing_editor.announce.${key === 'moved' ? 'moved_to_column' : 'added_to_column'}`, { ...replacements, column: String(place.column) }),
+        );
+    };
+
+    /** `true` si lo que se arrastra (un bloque del lienzo, un widget o una estructura del panel) cabe en el hueco. */
+    const canDrop = (source: DragSource, target: DropTarget): boolean => {
+        if (source.kind === 'block') {
+            return canMoveBlock(blocks, source.id, target);
+        }
+
+        const hasRoom = target.kind === 'top' || canAddToColumn(blocks, target.columnsId, target.column);
+
+        if (!canAdd || !hasRoom) {
+            return false;
+        }
+
+        if (source.kind === 'widget') {
+            return !typesAtLimit(blocks).includes(source.type) && canInsertAt(blocks, target, shapeOfType(source.type));
+        }
+
+        return canInsertAt(blocks, target, shapeOfContainer());
+    };
+
+    const handleDragHover = (target: DropTarget | null): void => setDropHint((previous) => (sameTarget(previous, target) ? previous : target));
+
+    const handleDragEnd = (): void => {
+        setDrag(null);
+        setDropHint(null);
+    };
+
+    /** Mueve un bloque ya existente al destino y anuncia dónde quedó. */
+    const moveBlockHere = (blockId: string, target: DropTarget): void => {
+        const block = locateBlock(blocks, blockId)?.block;
+
+        if (block === undefined || !canMoveBlock(blocks, blockId, target)) {
+            return;
+        }
+
+        const place = targetPlace(blocks, blockId, target);
+
+        commit(moveBlockTo(blocks, blockId, target));
+        setSelectedId(blockId);
+        focusBlock(blockId);
+        announcePlace('moved', block, place);
+    };
+
+    /** Suelta lo que se arrastra en el hueco: mueve el bloque, o crea el widget o contenedor nuevo ahí. */
+    const handleDropAt = (target: DropTarget): void => {
+        const source = drag;
+
+        handleDragEnd();
+
+        if (source === null || !canDrop(source, target)) {
+            return;
+        }
+
+        if (source.kind === 'block') {
+            moveBlockHere(source.id, target);
+
+            return;
+        }
+
+        const created = source.kind === 'widget' ? buildWidget(source.type) : createContainer(source.structure);
+        const next = insertBlockAt(blocks, target, created);
+
+        if (next === blocks) {
+            return;
+        }
+
+        const place = targetPlace(blocks, created.id, target);
+
+        commit(next);
+        setSelectedId(created.id);
+        setSidePanel('settings');
+        setAddTarget(null);
+        focusBlock(created.id);
+        announcePlace('added', created, place);
+    };
+
+    const describeTarget = (blockId: string, target: DropTarget): string => {
+        const place = targetPlace(blocks, blockId, target);
+        const replacements = { position: String(place.position), total: String(place.total) };
+
+        return place.column === null
+            ? t('landing_editor.place.top', replacements)
+            : t('landing_editor.place.column', { ...replacements, column: String(place.column) });
+    };
+
+    const announceMoveTarget = (mode: NonNullable<typeof moveMode>, position: number, prefix = ''): void => {
+        const target = mode.targets[position];
+
+        if (target !== undefined) {
+            setAnnouncement(
+                prefix +
+                    t('landing_editor.announce.move_target', {
+                        current: String(position + 1),
+                        total: String(mode.targets.length),
+                        place: describeTarget(mode.blockId, target),
+                    }),
+            );
+        }
+    };
+
+    /** Entra al modo «mover»: las flechas eligen el destino, Enter suelta y Escape cancela (la alternativa del teclado al arrastre). */
+    const handleStartMove = (blockId: string): void => {
+        const block = locateBlock(blocks, blockId)?.block;
+
+        setMenu(null);
+
+        if (block === undefined || isChromeBlock(block)) {
+            return;
+        }
+
+        const targets = dropTargets(blocks, blockId);
+
+        if (targets.length === 0) {
+            setAnnouncement(t('landing_editor.announce.move_none', { block: blockName(block) }));
+
+            return;
+        }
+
+        const mode = { blockId, targets, position: 0 };
+
+        setMoveMode(mode);
+        setSelectedId(blockId);
+        setSidePanel('settings');
+        focusBlock(blockId);
+        announceMoveTarget(mode, 0, `${t('landing_editor.announce.move_started', { block: blockName(block) })} `);
+    };
+
+    const handleMoveStep = (direction: -1 | 1): void => {
+        if (moveMode === null) {
+            return;
+        }
+
+        const total = moveMode.targets.length;
+        const position = (moveMode.position + direction + total) % total;
+
+        setMoveMode({ ...moveMode, position });
+        announceMoveTarget(moveMode, position);
+    };
+
+    const handleMoveDrop = (): void => {
+        const target = moveMode?.targets[moveMode.position];
+
+        if (moveMode === null || target === undefined) {
+            return;
+        }
+
+        setMoveMode(null);
+        moveBlockHere(moveMode.blockId, target);
+    };
+
+    const handleMoveCancel = (): void => {
+        if (moveMode === null) {
+            return;
+        }
+
+        setMoveMode(null);
+        focusBlock(moveMode.blockId);
+        setAnnouncement(t('landing_editor.announce.move_cancelled'));
+    };
+
+    const handleOpenMenu = (blockId: string, x: number, y: number): void => {
+        const location = locateBlock(blocks, blockId);
+
+        // El encabezado y el pie fijos no tienen menú.
+        if (location === null || isChromeBlock(location.block)) {
+            return;
+        }
+
+        setSelectedId(blockId);
+        setSidePanel('settings');
+        setAddTarget(null);
+        setMoveMode(null);
+        setMenu({ blockId, x, y });
+    };
+
+    const closeMenu = (restoreFocus: boolean): void => {
+        if (menu !== null && restoreFocus) {
+            focusBlock(menu.blockId);
+        }
+
+        setMenu(null);
+    };
+
+    const handleCopyStyle = (blockId: string): void => {
+        const block = locateBlock(blocks, blockId)?.block;
+        const copied = block === undefined ? null : copyStyle(block);
+
+        setMenu(null);
+
+        if (block !== undefined && copied !== null) {
+            setStyleClipboard(copied);
+            focusBlock(blockId);
+            setAnnouncement(t('landing_editor.announce.styles_copied', { block: blockName(block) }));
+        }
+    };
+
+    const handlePasteStyle = (blockId: string): void => {
+        const block = locateBlock(blocks, blockId)?.block;
+
+        setMenu(null);
+
+        if (block === undefined || !canPasteStyle(styleClipboard, block)) {
+            return;
+        }
+
+        commit(replaceBlock(blocks, pasteStyle(block, styleClipboard)));
+        focusBlock(blockId);
+        setAnnouncement(t('landing_editor.announce.styles_pasted', { block: blockName(block) }));
+    };
+
+    /** Las acciones del menú de un bloque; las que no se pueden ahora salen deshabilitadas. */
+    const menuItems = (blockId: string): BlockMenuItem[] => {
+        const location = locateBlock(blocks, blockId);
+
+        if (location === null) {
+            return [];
+        }
+
+        const { block } = location;
+        const canDuplicateHere =
+            canDuplicateBlock(blocks, block) && (location.parent === null ? canAdd : canAddToColumn(blocks, location.parent.id, location.column));
+
+        return [
+            {
+                key: 'move',
+                label: t('landing_editor.action.move'),
+                isDisabled: dropTargets(blocks, blockId).length === 0,
+                onSelect: () => handleStartMove(blockId),
+            },
+            {
+                key: 'duplicate',
+                label: t('landing_editor.action.duplicate'),
+                isDisabled: !canDuplicateHere,
+                onSelect: () => {
+                    setMenu(null);
+                    handleDuplicate(blockId);
+                },
+            },
+            {
+                key: 'copy_style',
+                label: t('landing_editor.action.copy_style'),
+                isDisabled: !hasStyles(block.type),
+                onSelect: () => handleCopyStyle(blockId),
+            },
+            {
+                key: 'paste_style',
+                label: t('landing_editor.action.paste_style'),
+                isDisabled: !canPasteStyle(styleClipboard, block),
+                onSelect: () => handlePasteStyle(blockId),
+            },
+            {
+                key: 'remove',
+                label: t('landing_editor.action.remove'),
+                onSelect: () => {
+                    setMenu(null);
+                    setConfirmation({ kind: 'remove', blockId });
+                },
+            },
+        ];
+    };
+
+    const activeDrop = moveMode === null ? dropHint : (moveMode.targets[moveMode.position] ?? null);
+    const movingBlock = moveMode === null ? null : (locateBlock(blocks, moveMode.blockId)?.block ?? null);
+    const menuBlock = menu === null ? null : (locateBlock(blocks, menu.blockId)?.block ?? null);
+
     /* ---- Persistencia ---- */
 
     /** Adopta lo que devuelve el servidor (ids definitivos y versión) conservando la selección por posición. */
@@ -450,7 +814,7 @@ export function LandingEditor({
         // La selección sigue al LUGAR del bloque (también dentro de una columna): los ids los fija el servidor.
         setSelectedId(idAtPath(serverBlocks, pathOf(blocks, selectedId)));
         setAddTarget(null);
-        setBlocks(serverBlocks);
+        reset(serverBlocks);
         setVersion(serverVersion);
         setSavedSnapshot(JSON.stringify(serverBlocks));
         setErrors({});
@@ -519,6 +883,26 @@ export function LandingEditor({
             <header className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <h1 className={HEADING_LG}>{t('landing_editor.title')}</h1>
                 <div role="toolbar" aria-label={t('landing_editor.toolbar')} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <button
+                        type="button"
+                        disabled={isBusy || !canUndo}
+                        onClick={handleUndo}
+                        aria-keyshortcuts="Control+Z"
+                        data-testid="undo"
+                        className={cn(BUTTON_SECONDARY, FOCUS_RING)}
+                    >
+                        {t('landing_editor.action.undo')}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={isBusy || !canRedo}
+                        onClick={handleRedo}
+                        aria-keyshortcuts="Control+Shift+Z Control+Y"
+                        data-testid="redo"
+                        className={cn(BUTTON_SECONDARY, FOCUS_RING)}
+                    >
+                        {t('landing_editor.action.redo')}
+                    </button>
                     <button
                         type="button"
                         disabled={isBusy || !isDirty}
@@ -654,11 +1038,49 @@ export function LandingEditor({
                             </a>
                         </p>
                     )}
+                    {moveMode !== null && movingBlock !== null && (
+                        <div
+                            role="group"
+                            aria-label={t('landing_editor.move.label')}
+                            data-testid="move-bar"
+                            className="flex flex-col gap-3 rounded-md border border-primary bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+                        >
+                            <p className="text-sm text-text">{t('landing_editor.move.hint', { block: blockName(movingBlock) })}</p>
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <button type="button" onClick={() => handleMoveStep(-1)} data-testid="move-prev" className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                    {t('landing_editor.move.prev')}
+                                </button>
+                                <button type="button" onClick={() => handleMoveStep(1)} data-testid="move-next" className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                    {t('landing_editor.move.next')}
+                                </button>
+                                <button type="button" onClick={handleMoveDrop} data-testid="move-drop" className={cn(BUTTON_PRIMARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                    {t('landing_editor.move.drop')}
+                                </button>
+                                <button type="button" onClick={handleMoveCancel} data-testid="move-cancel" className={cn(BUTTON_SECONDARY, FOCUS_RING, 'px-3 text-sm sm:min-h-9')}>
+                                    {t('landing_editor.move.cancel')}
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     <div className="min-w-0 rounded-lg border border-border bg-bg p-3 sm:p-6">
                         {blocks.length === 0 ? (
                             <div className="flex flex-col gap-3">
                                 <p className="text-base text-text-muted">{t('landing_editor.canvas.empty')}</p>
-                                <AddContainerControl variant="zone" isDisabled={!canAdd} onAdd={(structure) => handleAddContainer(structure, null)} t={t} />
+                                {/* En una landing vacía también se puede soltar un widget o una estructura del panel. */}
+                                <div
+                                    onDragOver={(event) => {
+                                        if (drag !== null && canDrop(drag, { kind: 'top', index: 0 })) {
+                                            event.preventDefault();
+                                            event.dataTransfer.dropEffect = 'copy';
+                                        }
+                                    }}
+                                    onDrop={(event) => {
+                                        event.preventDefault();
+                                        handleDropAt({ kind: 'top', index: 0 });
+                                    }}
+                                >
+                                    <AddContainerControl variant="zone" isDisabled={!canAdd} onAdd={(structure) => handleAddContainer(structure, null)} t={t} />
+                                </div>
                             </div>
                         ) : (
                             <EditorCanvas
@@ -678,6 +1100,19 @@ export function LandingEditor({
                                 onNestContainer={handleNestContainer}
                                 onAddWidget={handleAddWidget}
                                 onAddContainer={handleAddContainer}
+                                drag={drag}
+                                activeDrop={activeDrop}
+                                movingId={moveMode?.blockId ?? null}
+                                canDrop={(target) => drag !== null && canDrop(drag, target)}
+                                onDragHover={handleDragHover}
+                                onDropAt={handleDropAt}
+                                onBlockDragStart={(blockId) => setDrag({ kind: 'block', id: blockId })}
+                                onDragEnd={handleDragEnd}
+                                onStartMove={handleStartMove}
+                                onMoveStep={handleMoveStep}
+                                onMoveDrop={handleMoveDrop}
+                                onMoveCancel={handleMoveCancel}
+                                onOpenMenu={handleOpenMenu}
                                 t={t}
                             />
                         )}
@@ -742,6 +1177,8 @@ export function LandingEditor({
                             onAddStructure={handleAddStructure}
                             target={addTarget === null ? null : { column: addTarget.column + 1, canNestContainer: canNestContainer(blocks, addTarget.columnsId) }}
                             onCancelTarget={() => setAddTarget(null)}
+                            onDragStart={setDrag}
+                            onDragEnd={handleDragEnd}
                             onApplyTemplate={template === null ? undefined : () => setConfirmation({ kind: 'template' })}
                             t={t}
                         />
@@ -769,6 +1206,16 @@ export function LandingEditor({
                     )}
                 </aside>
             </div>
+
+            {menu !== null && menuBlock !== null && (
+                <BlockContextMenu
+                    label={t('landing_editor.menu.label', { block: blockName(menuBlock) })}
+                    items={menuItems(menu.blockId)}
+                    x={menu.x}
+                    y={menu.y}
+                    onClose={closeMenu}
+                />
+            )}
 
             <p role="status" aria-live="polite" className="sr-only" data-testid="announcer">
                 {announcement}

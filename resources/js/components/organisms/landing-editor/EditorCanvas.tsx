@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { type DragEvent, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFrame';
 import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
@@ -10,6 +10,7 @@ import { buildLandingContent } from '@/lib/call-landing-content';
 import { BUTTON_SECONDARY, FOCUS_RING } from '@/lib/classes';
 import { canAddToColumn, canNestContainer, chromeBounds, type ColumnStructure, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
+import { type DragSource, type DropTarget, sameTarget } from '@/lib/landing-moves';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type { DraftColumnsBlock, LandingBlockDraft, LandingBlockType, LandingPreviewData, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
@@ -42,8 +43,36 @@ interface EditorCanvasProps {
     onAddWidget: (columnsId: string, column: number, type: LandingBlockType) => void;
     /** Agrega un contenedor con esa estructura tras la sección `afterIndex` (en el nivel superior). */
     onAddContainer: (structure: ColumnStructure, afterIndex: number) => void;
+    /** Lo que se está arrastrando (un bloque, un widget o una estructura del panel), o `null` sin arrastre. */
+    drag: DragSource | null;
+    /** El destino resaltado: el hueco sobre el que va el arrastre o el que eligió el modo «mover». */
+    activeDrop: DropTarget | null;
+    /** Si el modo «mover» con teclado está activo, el bloque que se mueve. */
+    movingId: string | null;
+    /** `true` si lo arrastrado puede soltarse en ese hueco. */
+    canDrop: (target: DropTarget) => boolean;
+    onDragHover: (target: DropTarget | null) => void;
+    onDropAt: (target: DropTarget) => void;
+    onBlockDragStart: (blockId: string) => void;
+    onDragEnd: () => void;
+    onStartMove: (blockId: string) => void;
+    onMoveStep: (direction: -1 | 1) => void;
+    onMoveDrop: () => void;
+    onMoveCancel: () => void;
+    /** Abre el menú de acciones del bloque en esa posición de la pantalla. */
+    onOpenMenu: (blockId: string, x: number, y: number) => void;
     t: Translate;
 }
+
+/** Dónde se puede soltar: la lista de nivel superior o la de una columna de un contenedor. */
+type ListRef = { kind: 'top' } | { kind: 'column'; columnsId: string; column: number };
+
+/** Línea de destino sobre el borde superior o inferior de un bloque durante un arrastre. */
+const DROP_BEFORE = 'shadow-[0_-4px_0_0_var(--color-primary)]';
+const DROP_AFTER = 'shadow-[0_4px_0_0_var(--color-primary)]';
+
+/** Atajos de un bloque del lienzo enfocado. */
+const BLOCK_SHORTCUTS = 'Alt+ArrowUp Alt+ArrowDown D M Delete Shift+F10';
 
 const ACTION_BUTTON = 'min-h-11 px-3 text-sm sm:min-h-9';
 
@@ -71,6 +100,19 @@ export function EditorCanvas({
     onNestContainer,
     onAddWidget,
     onAddContainer,
+    drag,
+    activeDrop,
+    movingId,
+    canDrop,
+    onDragHover,
+    onDropAt,
+    onBlockDragStart,
+    onDragEnd,
+    onStartMove,
+    onMoveStep,
+    onMoveDrop,
+    onMoveCancel,
+    onOpenMenu,
     t,
 }: EditorCanvasProps) {
     const elements = useRef(new Map<string, HTMLElement>());
@@ -140,12 +182,39 @@ export function EditorCanvas({
             return;
         }
 
+        // Con el modo «mover» activo, el bloque que se mueve responde solo a sus teclas: flechas para elegir destino, Enter para soltar.
+        if (movingId === blockId) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                onMoveStep(1);
+            } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+                event.preventDefault();
+                onMoveStep(-1);
+            } else if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onMoveDrop();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                onMoveCancel();
+            }
+
+            return;
+        }
+
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             onSelect(blockId);
         } else if (blocks.some((block) => block.id === blockId && isChromeBlock(block))) {
             // El encabezado y el pie son fijos: no se mueven, duplican ni quitan.
             return;
+        } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault();
+            const rect = event.currentTarget.getBoundingClientRect();
+
+            onOpenMenu(blockId, rect.left + 16, rect.top + 16);
+        } else if (event.key === 'm' || event.key === 'M') {
+            event.preventDefault();
+            onStartMove(blockId);
         } else if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
             event.preventDefault();
             onMove(blockId, event.key === 'ArrowUp' ? -1 : 1);
@@ -168,6 +237,101 @@ export function EditorCanvas({
         }
     };
 
+    // Con el modo «mover» activo, el destino elegido se acerca a la vista.
+    useEffect(() => {
+        if (movingId !== null) {
+            document.querySelector('[data-drop]')?.scrollIntoView({ block: 'nearest' });
+        }
+    }, [movingId, activeDrop]);
+
+    /* ---- Arrastrar y soltar (plan 038, F3): HTML5 nativo, con la misma lógica que el modo «mover» del teclado ---- */
+
+    const makeTarget = (list: ListRef, index: number): DropTarget =>
+        list.kind === 'top' ? { kind: 'top', index } : { kind: 'column', columnsId: list.columnsId, column: list.column, index };
+
+    /** Con un arrastre en curso, marca el hueco como destino si cabe lo arrastrado; si no, no deja soltar. */
+    const acceptDrag = (event: DragEvent<HTMLElement>, target: DropTarget): void => {
+        if (drag === null) {
+            return;
+        }
+
+        event.stopPropagation();
+
+        if (canDrop(target)) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = drag.kind === 'block' ? 'move' : 'copy';
+            onDragHover(target);
+        } else {
+            onDragHover(null);
+        }
+    };
+
+    const acceptDrop = (event: DragEvent<HTMLElement>, target: DropTarget): void => {
+        if (drag === null) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (canDrop(target)) {
+            onDropAt(target);
+        }
+    };
+
+    /** El hueco de arriba o de abajo del bloque, según de qué mitad esté el puntero. */
+    const gapOf = (event: DragEvent<HTMLElement>, list: ListRef, index: number): DropTarget => {
+        const rect = event.currentTarget.getBoundingClientRect();
+
+        return makeTarget(list, event.clientY > rect.top + rect.height / 2 ? index + 1 : index);
+    };
+
+    /** Eventos para soltar antes o después de un bloque (el que está en `index` de su lista). */
+    const itemDrop = (list: ListRef, index: number) => ({
+        onDragOver: (event: DragEvent<HTMLElement>) => acceptDrag(event, gapOf(event, list, index)),
+        onDrop: (event: DragEvent<HTMLElement>) => acceptDrop(event, gapOf(event, list, index)),
+    });
+
+    /** Eventos para soltar al final de una lista (el espacio de una columna o la zona bajo la última sección). */
+    const listEndDrop = (list: ListRef, count: number) => ({
+        onDragOver: (event: DragEvent<HTMLElement>) => acceptDrag(event, makeTarget(list, count)),
+        onDrop: (event: DragEvent<HTMLElement>) => acceptDrop(event, makeTarget(list, count)),
+    });
+
+    /** Eventos para empezar a arrastrar un bloque del lienzo. */
+    const dragSource = (blockId: string) => ({
+        draggable: true,
+        onDragStart: (event: DragEvent<HTMLElement>) => {
+            event.stopPropagation();
+            event.dataTransfer.effectAllowed = 'copyMove';
+            // Firefox solo inicia el arrastre si hay datos.
+            event.dataTransfer.setData('text/plain', blockId);
+            onBlockDragStart(blockId);
+        },
+        onDragEnd: () => onDragEnd(),
+    });
+
+    /** Si el destino resaltado es el hueco antes (o, tras el último, después) del bloque en `index`. */
+    const dropMark = (list: ListRef, index: number, count: number): 'before' | 'after' | null => {
+        if (sameTarget(activeDrop, makeTarget(list, index))) {
+            return 'before';
+        }
+
+        return index === count - 1 && sameTarget(activeDrop, makeTarget(list, count)) ? 'after' : null;
+    };
+
+    const markClass = (mark: 'before' | 'after' | null): string => (mark === 'before' ? DROP_BEFORE : mark === 'after' ? DROP_AFTER : '');
+
+    /** El bloque que se arrastra o se mueve con el teclado se ve atenuado. */
+    const isBeingMoved = (blockId: string): boolean => (drag?.kind === 'block' && drag.id === blockId) || movingId === blockId;
+
+    /** Clic derecho sobre un bloque: abre su menú de acciones (el encabezado y el pie fijos no tienen). */
+    const handleContextMenu = (event: MouseEvent<HTMLElement>, blockId: string): void => {
+        event.preventDefault();
+        event.stopPropagation();
+        onOpenMenu(blockId, event.clientX, event.clientY);
+    };
+
     /** Barra de acciones del bloque seleccionado (subir, bajar, duplicar, quitar); las mismas arriba y dentro de una columna. */
     const renderToolbar = (blockId: string, name: string, isFirst: boolean, isLast: boolean, isDuplicable: boolean): ReactNode => (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-primary p-2 text-primary-contrast">
@@ -181,6 +345,15 @@ export function EditorCanvas({
                     onClick={() => onDuplicate(blockId)}
                 />
                 <ActionButton label={t('landing_editor.action.remove')} onClick={() => onRemove(blockId)} />
+                <ActionButton
+                    label={t('landing_editor.action.more')}
+                    hasMenu
+                    onClick={(button) => {
+                        const rect = button.getBoundingClientRect();
+
+                        onOpenMenu(blockId, rect.left, rect.bottom + 4);
+                    }}
+                />
             </div>
         </div>
     );
@@ -201,6 +374,7 @@ export function EditorCanvas({
     ): ReactNode => {
         const canDuplicateHere = canDuplicate && canAddToColumn(blocks, columnsId, column);
         const name = t(blockLabelKey(draft.type));
+        const list: ListRef = { kind: 'column', columnsId, column };
 
         if (draft.type === 'columns' && child.type === 'columns') {
             const label = t('landing_editor.canvas.nested_label', {
@@ -210,13 +384,14 @@ export function EditorCanvas({
                 column: String(column + 1),
             });
 
-            return renderContainer(child, draft, path, position, total, label, canDuplicateHere);
+            return renderContainer(child, draft, path, position, total, label, canDuplicateHere, list);
         }
 
         const isSelected = child.id === selectedId;
+        const mark = dropMark(list, position, total);
 
         return (
-            <div key={child.id} className="flex flex-col gap-2">
+            <div key={child.id} data-drop={mark ?? undefined} {...itemDrop(list, position)} className={cn('flex flex-col gap-2', markClass(mark))}>
                 {isSelected && renderToolbar(child.id, name, position === 0, position === total - 1, canDuplicateHere)}
                 <div
                     ref={register(child.id)}
@@ -229,14 +404,17 @@ export function EditorCanvas({
                         column: String(column + 1),
                     })}
                     aria-current={isSelected ? 'true' : undefined}
-                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
+                    aria-keyshortcuts={BLOCK_SHORTCUTS}
                     data-testid={`canvas-block-${path}`}
                     onClick={() => onSelect(child.id)}
                     onKeyDown={(event) => handleKeyDown(event, child.id)}
+                    onContextMenu={(event) => handleContextMenu(event, child.id)}
+                    {...dragSource(child.id)}
                     className={cn(
                         'cursor-pointer rounded-lg outline-2 outline-offset-4',
                         FOCUS_RING,
                         isSelected ? 'outline-primary' : 'outline-transparent hover:outline-border-input',
+                        isBeingMoved(child.id) && 'opacity-50',
                     )}
                 >
                     <div inert>{renderNestedBlock(child, locale, t, call)}</div>
@@ -259,37 +437,44 @@ export function EditorCanvas({
         total: number,
         label: string,
         canDuplicateHere: boolean,
+        list: ListRef,
     ): ReactNode => {
         const isSelected = block.id === selectedId;
         const name = t(blockLabelKey('columns'));
         const canNest = canNestContainer(blocks, draft.id);
+        const mark = dropMark(list, position, total);
 
         return (
-            <div key={block.id} className="flex flex-col gap-2">
+            <div key={block.id} data-drop={mark ?? undefined} {...itemDrop(list, position)} className={cn('flex flex-col gap-2', markClass(mark))}>
                 {isSelected && renderToolbar(block.id, name, position === 0, position === total - 1, canDuplicateHere)}
                 <div
                     role="group"
                     aria-label={label}
+                    onContextMenu={(event) => handleContextMenu(event, block.id)}
                     className={cn(
                         'flex flex-col gap-2 rounded-lg outline-2 outline-offset-4',
                         isSelected ? 'outline-primary' : 'outline-transparent',
+                        isBeingMoved(block.id) && 'opacity-50',
                     )}
                 >
-                    <button
-                        ref={register(block.id)}
-                        type="button"
-                        aria-current={isSelected ? 'true' : undefined}
-                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
-                        data-testid={`canvas-block-${path}`}
-                        onClick={() => onSelect(block.id)}
-                        onKeyDown={(event) => handleKeyDown(event, block.id)}
-                        className={cn(
-                            'self-start rounded-md border border-border-input bg-surface px-3 py-1 text-sm font-semibold text-text hover:border-primary',
-                            FOCUS_RING,
-                        )}
-                    >
-                        {name}
-                    </button>
+                    {/* El asa para arrastrar es el rótulo del contenedor (el `div` es el que se arrastra: Firefox no arrastra botones). */}
+                    <div {...dragSource(block.id)} className="self-start">
+                        <button
+                            ref={register(block.id)}
+                            type="button"
+                            aria-current={isSelected ? 'true' : undefined}
+                            aria-keyshortcuts={BLOCK_SHORTCUTS}
+                            data-testid={`canvas-block-${path}`}
+                            onClick={() => onSelect(block.id)}
+                            onKeyDown={(event) => handleKeyDown(event, block.id)}
+                            className={cn(
+                                'rounded-md border border-border-input bg-surface px-3 py-1 text-sm font-semibold text-text hover:border-primary',
+                                FOCUS_RING,
+                            )}
+                        >
+                            {name}
+                        </button>
+                    </div>
                     <div className={columnsGridClass(block)}>
                         {block.columns.map((column, side) => {
                             const draftColumn = draft.columns[side];
@@ -297,6 +482,9 @@ export function EditorCanvas({
                             const isFull = children.length >= LANDING_LIMITS.columnBlocks;
                             const canAddHere = canAddToColumn(blocks, draft.id, side);
                             const number = String(side + 1);
+                            const columnList: ListRef = { kind: 'column', columnsId: draft.id, column: side };
+                            // Una columna vacía que recibe el arrastre se resalta entera.
+                            const isEmptyTarget = children.length === 0 && sameTarget(activeDrop, makeTarget(columnList, 0));
 
                             return (
                                 <div
@@ -304,7 +492,13 @@ export function EditorCanvas({
                                     role="group"
                                     aria-label={t('landing_editor.canvas.column_label', { number })}
                                     data-testid={`canvas-column-${path}-${side}`}
-                                    className={cn(COLUMN_STACK_CLASS, 'rounded-md border border-dashed border-border-input p-2')}
+                                    data-drop={isEmptyTarget ? 'inside' : undefined}
+                                    {...listEndDrop(columnList, children.length)}
+                                    className={cn(
+                                        COLUMN_STACK_CLASS,
+                                        'rounded-md border border-dashed border-border-input p-2',
+                                        isEmptyTarget && 'bg-primary/10 outline-2 outline-primary',
+                                    )}
                                 >
                                     {column.blocks.map((child, k) => {
                                         const childDraft = children[k];
@@ -368,6 +562,8 @@ export function EditorCanvas({
         );
     };
 
+    const topList: ListRef = { kind: 'top' };
+
     // La última posición editable: antes del pie fijo, que siempre queda abajo.
     const lastEditable = blocks.length - 1 - chromeBounds(blocks).bottom;
 
@@ -376,12 +572,15 @@ export function EditorCanvas({
         <>
             {node}
             {draft.type !== 'site_footer' && (
-                <AddContainerControl
-                    variant={index === lastEditable ? 'zone' : 'bar'}
-                    isDisabled={!canDuplicate}
-                    onAdd={(structure) => onAddContainer(structure, index)}
-                    t={t}
-                />
+                // Soltar sobre el control de agregar contenedor deja el bloque justo debajo de esta sección.
+                <div {...listEndDrop({ kind: 'top' }, index + 1)}>
+                    <AddContainerControl
+                        variant={index === lastEditable ? 'zone' : 'bar'}
+                        isDisabled={!canDuplicate}
+                        onAdd={(structure) => onAddContainer(structure, index)}
+                        t={t}
+                    />
+                </div>
             )}
         </>
     );
@@ -401,10 +600,11 @@ export function EditorCanvas({
                 total: String(blocks.length),
             });
 
-            return withInsert(renderContainer(block, draft, String(index), index, blocks.length, label, canDuplicate), index, draft);
+            return withInsert(renderContainer(block, draft, String(index), index, blocks.length, label, canDuplicate, topList), index, draft);
         }
 
         const isSelected = block.id === selectedId;
+        const mark = dropMark(topList, index, blocks.length);
         const name = t(blockLabelKey(draft.type));
         const isFixed = isChromeBlock(draft);
         const label = isFixed
@@ -416,7 +616,7 @@ export function EditorCanvas({
               });
 
         return withInsert(
-            <div className="flex flex-col gap-2">
+            <div data-drop={mark ?? undefined} {...itemDrop(topList, index)} className={cn('flex flex-col gap-2', markClass(mark))}>
                 {isSelected && isFixed && (
                     <div className="rounded-md bg-primary p-2 px-4 text-sm font-semibold text-primary-contrast">
                         {t('landing_editor.canvas.fixed_note', { block: name })}
@@ -430,14 +630,17 @@ export function EditorCanvas({
                     tabIndex={0}
                     aria-label={label}
                     aria-current={isSelected ? 'true' : undefined}
-                    aria-keyshortcuts={isFixed ? undefined : 'Alt+ArrowUp Alt+ArrowDown D Delete'}
+                    aria-keyshortcuts={isFixed ? undefined : BLOCK_SHORTCUTS}
                     data-testid={`canvas-block-${index}`}
                     onClick={() => onSelect(block.id)}
                     onKeyDown={(event) => handleKeyDown(event, block.id)}
+                    onContextMenu={isFixed ? undefined : (event) => handleContextMenu(event, block.id)}
+                    {...(isFixed ? {} : dragSource(block.id))}
                     className={cn(
                         'cursor-pointer rounded-lg outline-2 outline-offset-4',
                         FOCUS_RING,
                         isSelected ? 'outline-primary' : 'outline-transparent hover:outline-border-input',
+                        isBeingMoved(block.id) && 'opacity-50',
                     )}
                 >
                     <div inert>{content}</div>
@@ -459,18 +662,21 @@ export function EditorCanvas({
 
 interface ActionButtonProps {
     label: string;
-    onClick: () => void;
+    onClick: (button: HTMLButtonElement) => void;
     isDisabled?: boolean;
+    /** El botón abre un menú (lo anuncia a los lectores de pantalla). */
+    hasMenu?: boolean;
 }
 
-function ActionButton({ label, onClick, isDisabled = false }: ActionButtonProps) {
+function ActionButton({ label, onClick, isDisabled = false, hasMenu = false }: ActionButtonProps) {
     return (
         <button
             type="button"
             disabled={isDisabled}
+            aria-haspopup={hasMenu ? 'menu' : undefined}
             onClick={(event) => {
                 event.stopPropagation();
-                onClick();
+                onClick(event.currentTarget);
             }}
             className={cn(BUTTON_SECONDARY, ACTION_BUTTON)}
         >

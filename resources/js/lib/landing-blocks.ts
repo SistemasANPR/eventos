@@ -618,7 +618,7 @@ export function blocksToMove(block: DraftColumnsBlock, count: number): number {
 }
 
 /** Aplica `update` a la lista de bloques de una columna del contenedor `columnsId` (a cualquier profundidad); el resto queda igual. */
-function updateColumn(
+export function updateColumn(
     blocks: LandingBlockDraft[],
     columnsId: string,
     column: number,
