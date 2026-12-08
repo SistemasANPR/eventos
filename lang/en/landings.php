@@ -36,7 +36,7 @@ return [
     'editor' => [
         'navigation' => 'Design landing',
         'title' => 'Landing of :name',
-        'call_title' => 'Landing of :call · :name',
+        'call_title' => 'Editor of :call · :name',
         'saved' => 'Draft saved.',
         'published' => 'Landing updated.',
         'discarded' => 'Changes discarded.',

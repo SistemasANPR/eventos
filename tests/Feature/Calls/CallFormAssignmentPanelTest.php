@@ -179,11 +179,6 @@ it('CA-025-3: the required field of the row action does not say it is optional, 
         ->mountAction(TestAction::make('assignForm')->table($call))
         ->assertSchemaComponentExists('form_definition_id', checkComponentUsing: fn ($field): bool => $field->isRequired()
             && ! str_contains((string) $field->getChildSchema($field::BELOW_CONTENT_SCHEMA_KEY)?->toHtmlString(), 'Opcional'));
-
-    assignmentManager($event)
-        ->mountAction(TestAction::make('createCall')->table())
-        ->assertSchemaComponentExists('form_definition_id', checkComponentUsing: fn ($field): bool => ! $field->isRequired()
-            && str_contains((string) $field->getChildSchema($field::BELOW_CONTENT_SCHEMA_KEY)?->toHtmlString(), 'Opcional'));
 });
 
 it('CA-025-4: the selector only offers forms of the same event', function (): void {
@@ -263,24 +258,23 @@ it('CA-025-10: changing the form warns that sent proposals keep their copy and l
         ->and($stored->form_snapshot)->toBe(['fields' => [['key' => 'titulo']]]);
 });
 
-it('CA-025-11: creating a call can assign a form of the event, and leaving it empty leaves the call without one', function (): void {
+it('CA-025-11: a call started from «Nueva convocatoria» has no form, and one of the event is assigned later with «Asignar formulario»', function (): void {
     [$organization, $event, $admin] = assignmentScenario();
     $form = draftFormOf($admin, $event);
-    $empty = createForm($admin, $event, [], 'Borrador vacio');
+    SubmissionTypes::for($event);
     CurrentOrganization::set($organization);
-    $create = TestAction::make('createCall')->table();
 
-    submitAction(assignmentManager($event), $create, [...assignmentCallData($event), 'form_definition_id' => $form->id])
+    assignmentManager($event)->callAction(TestAction::make('createCall')->table());
+
+    $call = CallForSubmissions::query()->sole();
+
+    expect($call->form_definition_id)->toBeNull();
+
+    assignmentManager($event)
+        ->callAction(TestAction::make('assignForm')->table($call), ['form_definition_id' => $form->id])
         ->assertHasNoFormErrors();
-    submitAction(assignmentManager($event), $create, assignmentCallData($event));
-    // Una asignación que falla no deshace el alta: la convocatoria se crea sin formulario.
-    submitAction(assignmentManager($event), $create, [...assignmentCallData($event), 'form_definition_id' => $empty->id]);
 
-    $calls = CallForSubmissions::query()->get();
-
-    expect($calls)->toHaveCount(3)
-        ->and($calls->where('form_definition_id', $form->id))->toHaveCount(1)
-        ->and($calls->whereNull('form_definition_id'))->toHaveCount(2)
+    expect(storedCallOf($organization, $call)->form_definition_id)->toBe($form->id)
         ->and(storedFormOf($organization, $form)->status)->toBe(FormDefinitionStatus::Published);
 });
 

@@ -334,6 +334,15 @@ export const registry: CatalogEntry[] = [
         preview: 'none',
     },
     {
+        name: 'CallSettingsForm',
+        path: 'organisms/landing-editor/CallSettingsForm',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'Los ajustes generales de la convocatoria (categoría, idiomas, textos, fechas y enlaces) en la pestaña Ajustes del editor, sin bloque seleccionado',
+        avoidFor: 'Usarlo fuera del editor de la landing de una convocatoria',
+        preview: 'none',
+    },
+    {
         name: 'CallBlockForm',
         path: 'organisms/landing-editor/CallBlockForm',
         level: 'organism',

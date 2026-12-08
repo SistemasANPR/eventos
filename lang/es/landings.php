@@ -36,7 +36,7 @@ return [
     'editor' => [
         'navigation' => 'Diseñar landing',
         'title' => 'Landing de :name',
-        'call_title' => 'Landing de :call · :name',
+        'call_title' => 'Editor de :call · :name',
         'saved' => 'Borrador guardado.',
         'published' => 'Landing actualizada.',
         'discarded' => 'Cambios descartados.',

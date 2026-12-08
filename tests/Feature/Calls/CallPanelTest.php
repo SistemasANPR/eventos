@@ -10,12 +10,15 @@ use App\Actions\Privacy\PublishPrivacyNotice;
 use App\Enums\CallStatus;
 use App\Enums\EventStatus;
 use App\Enums\OrganizationRole;
+use App\Filament\Resources\Events\EventResource;
+use App\Filament\Resources\Events\Pages\EditCallLanding;
 use App\Filament\Resources\Events\Pages\ViewEvent;
 use App\Filament\Resources\Events\RelationManagers\CallsRelationManager;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Landings\CallSettingsProps;
 use App\Support\Tenancy\CurrentOrganization;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
@@ -99,30 +102,145 @@ it('CA-004-5: an organizer, who has calls.manage, sees the calls manager', funct
     expect(CallsRelationManager::canViewForRecord($event, ViewEvent::class))->toBeTrue();
 });
 
-it('CA-004-1: an admin creates a draft call from the panel, with the dates in UTC', function (): void {
+it('CA-004-1: «Nueva convocatoria» creates a draft with initial values and opens the visual editor, with no form in between', function (): void {
     [$organization, $event] = callPanelScenario();
+    $type = SubmissionTypes::for($event);
 
     callManager($event)
-        ->callAction(TestAction::make('createCall')->table(), panelCallData($event))
-        ->assertHasNoFormErrors();
+        ->callAction(TestAction::make('createCall')->table())
+        ->assertHasNoActionErrors()
+        ->assertRedirect();
 
     CurrentOrganization::set($organization);
     $call = CallForSubmissions::query()->sole();
 
     expect($call->status)->toBe(CallStatus::Draft)
-        ->and($call->opens_at->utc()->format('Y-m-d H:i'))->toBe('2027-01-10 15:00')
-        ->and($call->getTranslation('title', 'en'))->toBe('Call for sessions');
+        ->and($call->submission_type_id)->toBe($type->id)
+        ->and($call->locales)->toBe(['es'])
+        ->and($call->getTranslation('title', 'es'))->toBe('Nueva convocatoria')
+        ->and($call->closes_at->greaterThan($call->opens_at))->toBeTrue();
 });
 
-it('CA-004-2: the panel saves nothing when the dates are invalid', function (): void {
+it('CA-004-1: «Nueva convocatoria» saves nothing and says why when the event has no active category', function (): void {
     [$organization, $event] = callPanelScenario();
 
-    callManager($event)->callAction(TestAction::make('createCall')->table(), [...panelCallData($event), 'closes_at' => '2027-01-09 09:00']);
+    callManager($event)->callAction(TestAction::make('createCall')->table())->assertNoRedirect();
 
     CurrentOrganization::set($organization);
 
     expect(CallForSubmissions::query()->count())->toBe(0);
 });
+
+it('CA-004-1: the row offers a single «Editar» that goes to the visual editor of the call', function (): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+
+    callManager($event)
+        ->assertTableActionHasUrl('editCall', EventResource::getUrl('call-landing', ['record' => $event, 'call' => $call->id]), $call)
+        ->assertTableActionDoesNotExist('designLanding');
+});
+
+it('CA-004-1: the editor offers the settings of the call with the dates in the local time of the event, not in UTC', function (): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+
+    $settings = CallSettingsProps::from($event, $call->fresh());
+
+    expect($settings['opensAt'])->toBe('2027-01-10T09:00')
+        ->and($settings['closesAt'])->toBe('2027-02-15T23:00')
+        ->and($settings['locales'])->toBe(['es', 'en']);
+});
+
+/**
+ * @param  array<string, mixed>  $data
+ * @return array<string, mixed>
+ */
+function saveCallSettingsFromEditor(Event $event, CallForSubmissions $call, array $data): array
+{
+    $page = Livewire::test(EditCallLanding::class, ['record' => $event->id, 'call' => $call->id])->instance();
+    assert($page instanceof EditCallLanding);
+
+    return $page->saveCallSettings($data);
+}
+
+it('CA-004-11: an admin edits the settings of a call from the editor and the new close is stored in UTC', function (): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+
+    $result = saveCallSettingsFromEditor($event, $call, [...panelCallData($event), 'closes_at' => '2027-02-20 23:00']);
+
+    expect($result['ok'])->toBeTrue()
+        ->and($call->fresh()->closes_at->utc()->format('Y-m-d H:i'))->toBe('2027-02-21 05:00');
+});
+
+it('CA-004-2: the editor saves nothing when the dates of the settings are invalid', function (): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+
+    $result = saveCallSettingsFromEditor($event, $call, [...panelCallData($event), 'closes_at' => '2027-01-09 09:00']);
+
+    expect($result['ok'])->toBeFalse()
+        ->and($result['errors'])->toHaveKey('closes_at')
+        ->and($call->fresh()->closes_at->utc()->format('Y-m-d H:i'))->toBe('2027-02-16 05:00');
+});
+
+it('an admin turns off the back link and adds custom links from the editor settings', function (): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+
+    expect($call->fresh()->show_back_link)->toBeTrue();
+
+    $result = saveCallSettingsFromEditor($event, $call, [
+        ...panelCallData($event),
+        'show_back_link' => false,
+        'extra_links' => [
+            ['label' => 'Sitio del congreso', 'url' => 'https://example.test/congreso'],
+            ['label' => 'Programa', 'url' => 'https://example.test/programa'],
+            ['label' => '', 'url' => ''],
+        ],
+    ]);
+
+    $call = $call->fresh();
+
+    // Varios enlaces, en su orden; la fila vacía se descarta.
+    expect($result['ok'])->toBeTrue()
+        ->and($call->show_back_link)->toBeFalse()
+        ->and($call->extra_links)->toBe([
+            ['label' => 'Sitio del congreso', 'url' => 'https://example.test/congreso'],
+            ['label' => 'Programa', 'url' => 'https://example.test/programa'],
+        ]);
+});
+
+it('a call accepts at most 10 custom links', function (int $count, bool $accepted): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+    $links = array_map(fn (int $n): array => ['label' => "Enlace {$n}", 'url' => "https://example.test/{$n}"], range(1, $count));
+
+    saveCallSettingsFromEditor($event, $call, [...panelCallData($event), 'extra_links' => $links]);
+
+    expect(count($call->fresh()->extra_links ?? []))->toBe($accepted ? $count : 0);
+})->with([[10, true], [11, false]]);
+
+it('every custom link needs both text and an https address', function (array $link): void {
+    [$organization, $event, $admin] = callPanelScenario();
+    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
+    CurrentOrganization::set($organization);
+
+    saveCallSettingsFromEditor($event, $call, [...panelCallData($event), 'extra_links' => [$link]]);
+
+    expect($call->fresh()->extra_links)->toBeNull();
+})->with([
+    'text without address' => [['label' => 'Sitio', 'url' => '']],
+    'address without text' => [['label' => '', 'url' => 'https://example.test']],
+    'insecure address' => [['label' => 'Sitio', 'url' => 'http://example.test']],
+    'script address' => [['label' => 'Sitio', 'url' => 'javascript:alert(1)']],
+]);
 
 it('CA-004-9: an admin publishes a call from the panel when the notice is published', function (): void {
     [$organization, $event, $admin] = callPanelScenario();
@@ -156,27 +274,6 @@ it('CA-004-9: a published call offers no publish action again', function (): voi
     CurrentOrganization::set($organization);
 
     callManager($event)->assertActionHidden(TestAction::make('publish')->table($published));
-});
-
-it('CA-004-1: the edit form shows the dates in the local time of the event, not in UTC', function (): void {
-    [$organization, $event, $admin] = callPanelScenario();
-    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
-    CurrentOrganization::set($organization);
-
-    $manager = callManager($event)->mountAction(TestAction::make('editCall')->table($call));
-
-    expect($manager->get('mountedActions.0.data.opens_at'))->toBe('2027-01-10 09:00')
-        ->and($manager->get('mountedActions.0.data.closes_at'))->toBe('2027-02-15 23:00');
-});
-
-it('CA-004-11: an admin edits a call from the panel and the new close is stored in UTC', function (): void {
-    [$organization, $event, $admin] = callPanelScenario();
-    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
-    CurrentOrganization::set($organization);
-
-    callManager($event)->callAction(TestAction::make('editCall')->table($call), [...panelCallData($event), 'closes_at' => '2027-02-20 23:00']);
-
-    expect($call->fresh()->closes_at->utc()->format('Y-m-d H:i'))->toBe('2027-02-21 05:00');
 });
 
 it('CA-004-6: the panel offers no way to delete a call', function (): void {
@@ -289,59 +386,6 @@ it('the calls list stacks the period in two short lines and shows a single statu
         ->assertSeeText('Abre 10 ene. 2027 · 9:00 a. m.')
         ->assertSeeText('Cierra 15 feb. 2027 · 11:00 p. m.');
 });
-
-it('an admin turns off the back link and adds a custom link from the edit form', function (): void {
-    [$organization, $event, $admin] = callPanelScenario();
-    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
-    CurrentOrganization::set($organization);
-
-    expect($call->fresh()->show_back_link)->toBeTrue();
-
-    callManager($event)->callAction(TestAction::make('editCall')->table($call), [
-        ...panelCallData($event),
-        'show_back_link' => false,
-        'extra_links' => [
-            ['label' => 'Sitio del congreso', 'url' => 'https://example.test/congreso'],
-            ['label' => 'Programa', 'url' => 'https://example.test/programa'],
-            ['label' => '', 'url' => ''],
-        ],
-    ])->assertHasNoActionErrors();
-
-    $call = $call->fresh();
-
-    // Varios enlaces, en su orden; la fila vacía se descarta.
-    expect($call->show_back_link)->toBeFalse()
-        ->and($call->extra_links)->toBe([
-            ['label' => 'Sitio del congreso', 'url' => 'https://example.test/congreso'],
-            ['label' => 'Programa', 'url' => 'https://example.test/programa'],
-        ]);
-});
-
-it('a call accepts at most 10 custom links', function (int $count, bool $accepted): void {
-    [$organization, $event, $admin] = callPanelScenario();
-    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
-    CurrentOrganization::set($organization);
-    $links = array_map(fn (int $n): array => ['label' => "Enlace {$n}", 'url' => "https://example.test/{$n}"], range(1, $count));
-
-    callManager($event)->callAction(TestAction::make('editCall')->table($call), [...panelCallData($event), 'extra_links' => $links]);
-
-    expect(count($call->fresh()->extra_links ?? []))->toBe($accepted ? $count : 0);
-})->with([[10, true], [11, false]]);
-
-it('every custom link needs both text and an https address', function (array $link): void {
-    [$organization, $event, $admin] = callPanelScenario();
-    $call = app(CreateCallForSubmissions::class)->handle($admin, $event, panelCallData($event));
-    CurrentOrganization::set($organization);
-
-    callManager($event)->callAction(TestAction::make('editCall')->table($call), [...panelCallData($event), 'extra_links' => [$link]]);
-
-    expect($call->fresh()->extra_links)->toBeNull();
-})->with([
-    'text without address' => [['label' => 'Sitio', 'url' => '']],
-    'address without text' => [['label' => '', 'url' => 'https://example.test']],
-    'insecure address' => [['label' => 'Sitio', 'url' => 'http://example.test']],
-    'script address' => [['label' => 'Sitio', 'url' => 'javascript:alert(1)']],
-]);
 
 /**
  * La acción de la fila, tal como la arma la tabla (con su tooltip y su estado deshabilitado).
