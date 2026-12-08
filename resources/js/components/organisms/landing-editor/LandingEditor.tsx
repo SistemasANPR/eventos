@@ -5,6 +5,7 @@ import { ConfirmBar } from '@/components/molecules/ConfirmBar';
 import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { BlockLibrary } from '@/components/organisms/landing-editor/BlockLibrary';
 import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockSettingsPanel';
+import { CallSettingsForm } from '@/components/organisms/landing-editor/CallSettingsForm';
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
 import {
@@ -81,6 +82,7 @@ export function LandingEditor({
     kind = 'event',
     template = null,
     eventEditorUrl = null,
+    callSettings = null,
     api,
 }: LandingEditorComponentProps) {
     const t = useMemo(() => createTranslate(translations), [translations]);
@@ -629,6 +631,28 @@ export function LandingEditor({
                             </button>
                         ))}
                     </div>
+                    {callSettings !== null && api.saveCallSettings !== undefined && sidePanel === 'settings' && (
+                        // Siempre montado (oculto con un bloque seleccionado) para no perder lo escrito al cambiar de selección.
+                        <div hidden={selectedBlock !== null}>
+                            <CallSettingsForm
+                                settings={callSettings}
+                                defaultLocale={defaultLocale}
+                                activeLocale={locale}
+                                onLocaleChange={setLocale}
+                                onSave={api.saveCallSettings}
+                                t={t}
+                            />
+                        </div>
+                    )}
+                    {callSettings !== null && sidePanel === 'settings' && selectedBlock !== null && (
+                        <button
+                            type="button"
+                            onClick={() => setSelectedId(null)}
+                            className={cn(BUTTON_SECONDARY, FOCUS_RING, 'self-start')}
+                        >
+                            {t('landing_editor.call_settings.back')}
+                        </button>
+                    )}
                     {sidePanel === 'library' ? (
                         <BlockLibrary
                             kind={kind}
@@ -640,7 +664,7 @@ export function LandingEditor({
                             onApplyTemplate={template === null ? undefined : () => setConfirmation({ kind: 'template' })}
                             t={t}
                         />
-                    ) : (
+                    ) : callSettings !== null && selectedBlock === null ? null : (
                         <BlockSettingsPanel
                             block={selectedBlock}
                             index={selectedIndex}

@@ -754,6 +754,8 @@ export interface LandingEditorProps {
     eventEditorUrl?: string | null;
     /** La plantilla de convocatoria, lista para aplicar; `null` en el editor del evento. */
     template?: LandingBlockDraft[] | null;
+    /** En el editor de una convocatoria: sus ajustes generales, que la pestaña «Ajustes» muestra sin bloque seleccionado. */
+    callSettings?: CallSettings | null;
 }
 
 /** Errores de validación del servidor, por ruta de campo (`blocks.2.title.es`). */
@@ -790,4 +792,39 @@ export interface LandingEditorApi {
     discard: () => Promise<LandingDiscardResult>;
     /** Sube una imagen (JPEG, PNG o WebP) y devuelve su identificador y la URL con que el editor la ve. */
     uploadImage: (file: File) => Promise<LandingUploadResult>;
+    /** Solo en el editor de una convocatoria: guarda sus ajustes generales (categoría, idiomas, textos, fechas y enlaces). */
+    saveCallSettings?: (data: CallSettingsPayload) => Promise<CallSettingsResult>;
+}
+
+/** Ajustes generales de una convocatoria (pestaña «Ajustes» del editor): fechas en la hora local del evento, `YYYY-MM-DDTHH:mm`. */
+export interface CallSettings {
+    submissionTypeId: string;
+    typeOptions: Array<{ id: string; label: string }>;
+    /** Idiomas del evento entre los que la convocatoria elige los suyos. */
+    eventLocales: string[];
+    locales: string[];
+    title: LocalizedText;
+    description: LocalizedText;
+    opensAt: string;
+    closesAt: string;
+    resultsAt: string | null;
+    showBackLink: boolean;
+    extraLinks: Array<{ label: string; url: string }>;
+    maxExtraLinks: number;
+    timezone: string;
+}
+
+export type CallSettingsResult = { ok: true; settings: CallSettings } | { ok: false; errors: LandingFieldErrors };
+
+/** Lo que recibe el servidor al guardar los ajustes: los mismos nombres que el Form Request de la convocatoria. */
+export interface CallSettingsPayload {
+    submission_type_id: string;
+    locales: string[];
+    title: LocalizedText;
+    description: LocalizedText;
+    opens_at: string;
+    closes_at: string;
+    results_at: string | null;
+    show_back_link: boolean;
+    extra_links: Array<{ label: string; url: string }>;
 }

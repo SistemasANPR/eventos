@@ -5,42 +5,29 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Events\RelationManagers;
 
 use App\Actions\Calls\ChangeCallStatus;
-use App\Actions\Calls\CreateCallForSubmissions;
-use App\Actions\Calls\CreateSubmissionType;
 use App\Actions\Calls\PublishCall;
+use App\Actions\Calls\StartCallDraft;
 use App\Actions\Calls\UnassignFormFromCall;
-use App\Actions\Calls\UpdateCallForSubmissions;
 use App\Actions\Forms\PublishFormDefinition;
 use App\Enums\CallState;
 use App\Enums\CallStatus;
 use App\Enums\FormDefinitionStatus;
 use App\Enums\PublicPageUnavailability;
-use App\Filament\Resources\Events\Actions\LandingActions;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Support\ActionErrors;
 use App\Filament\Support\DeletionActions;
-use App\Filament\Support\LocalizedFields;
-use App\Filament\Support\SubmissionTypeFields;
-use App\Http\Requests\Calls\StoreCallForSubmissionsRequest;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
 use App\Models\FormDefinition;
 use App\Models\Submission;
-use App\Models\SubmissionType;
 use App\Support\Calls\ResolveCallState;
 use App\Support\Events\EventTime;
 use App\Support\Events\PublicPageAvailability;
 use App\Support\Tenancy\CurrentOrganization;
-use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Actions;
@@ -139,7 +126,6 @@ class CallsRelationManager extends RelationManager
                     $this->statusAction('closeCall', 'close', 'closed', CallStatus::Closed, [CallStatus::Published, CallStatus::Paused], Heroicon::OutlinedLockClosed, 'danger', false, true),
                     $this->statusAction('reopenCall', 'reopen', 'reopened', CallStatus::Published, [CallStatus::Closed], Heroicon::OutlinedArrowPath, 'success', true),
                     $this->viewPublicPageAction(),
-                    LandingActions::designFor(fn (): Event => $this->owner()),
                     $this->copyPublicLinkAction(),
                     DeletionActions::call(),
                 ])->label(__('calls.actions.more'))->iconButton(),
@@ -148,31 +134,24 @@ class CallsRelationManager extends RelationManager
             ->emptyStateDescription(__('calls.empty_description'));
     }
 
+    /**
+     * «Nueva convocatoria»: crea el borrador con valores iniciales y abre directamente el editor visual, que es la
+     * única pantalla de alta y edición (los ajustes generales viven en su pestaña «Ajustes»).
+     */
     private function createAction(): Action
     {
         return Action::make('createCall')
             ->label(__('calls.new_call'))
             ->icon(Heroicon::OutlinedPlus)
-            ->schema(fn (): array => [...$this->formFields(), ...($this->canManageForms() ? [$this->formSelect()] : [])])
-            // Más de cuatro campos (tipo, idiomas, textos y fechas): panel lateral (plan 015, DA-5).
-            ->slideOver()
             ->visible(fn (): bool => Gate::allows('create', [CallForSubmissions::class, $this->owner()]))
-            ->action(function (array $data): void {
-                $formId = $data['form_definition_id'] ?? null;
-                unset($data['form_definition_id']);
-
+            ->action(function (): void {
                 $call = null;
-                $created = $this->run(function () use (&$call, $data): void {
-                    $call = app(CreateCallForSubmissions::class)->handle(ActionErrors::actor(), $this->owner(), $data);
+                $started = $this->run(function () use (&$call): void {
+                    $call = app(StartCallDraft::class)->handle(ActionErrors::actor(), $this->owner());
                 }, __('calls.actions.saved'));
 
-                // El alta ya está hecha: si la asignación falla, se avisa y la convocatoria queda sin formulario.
-                if ($created && $call instanceof CallForSubmissions && is_string($formId)) {
-                    $this->run(
-                        fn () => $this->assignForm($formId, $call),
-                        __('calls.form.assigned'),
-                        __('calls.form.assign_failed_on_create'),
-                    );
+                if ($started && $call instanceof CallForSubmissions) {
+                    $this->redirect(EventResource::getUrl('call-landing', ['record' => $this->owner(), 'call' => $call->id]));
                 }
             });
     }
@@ -274,29 +253,14 @@ class CallsRelationManager extends RelationManager
         app(PublishFormDefinition::class)->handle(ActionErrors::actor(), FormDefinition::query()->findOrFail($formId), $call);
     }
 
+    /** Una sola opción «Editar»: abre el editor visual de la convocatoria (diseño y ajustes generales). */
     private function editAction(): Action
     {
         return Action::make('editCall')
             ->label(__('calls.actions.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
-            ->schema(fn (): array => $this->formFields())
-            ->slideOver()
-            ->fillForm(fn (CallForSubmissions $record): array => [
-                'submission_type_id' => $record->submission_type_id,
-                'title' => $record->getTranslations('title'),
-                'description' => $record->getTranslations('description'),
-                'locales' => $record->locales,
-                'opens_at' => $this->localTime($record->opens_at, 'Y-m-d H:i'),
-                'closes_at' => $this->localTime($record->closes_at, 'Y-m-d H:i'),
-                'results_at' => $record->results_at === null ? null : $this->localTime($record->results_at, 'Y-m-d H:i'),
-                'show_back_link' => $record->show_back_link,
-                'extra_links' => $record->extra_links ?? [],
-            ])
-            ->visible(fn (CallForSubmissions $record): bool => Gate::allows('update', $record))
-            ->action(fn (CallForSubmissions $record, array $data) => $this->run(
-                fn () => app(UpdateCallForSubmissions::class)->handle(ActionErrors::actor(), $record, $data),
-                __('calls.actions.saved'),
-            ));
+            ->url(fn (CallForSubmissions $record): string => EventResource::getUrl('call-landing', ['record' => $this->owner(), 'call' => $record->id]))
+            ->visible(fn (): bool => Gate::allows('updateLanding', $this->owner()));
     }
 
     private function publishAction(): Action
@@ -429,98 +393,6 @@ class CallsRelationManager extends RelationManager
         return $action;
     }
 
-    /**
-     * El formulario trabaja en la hora local del evento; el servidor valida de nuevo todo.
-     *
-     * @return list<mixed>
-     */
-    private function formFields(): array
-    {
-        $fields = [
-            Select::make('submission_type_id')
-                ->label(__('calls.fields.submission_type'))
-                ->options(fn (mixed $state): array => $this->typeOptions(is_string($state) ? $state : null))
-                ->required()
-                ->createOptionForm(fn (): array => SubmissionTypeFields::names($this->owner()))
-                ->createOptionModalHeading(__('calls.type_create_heading'))
-                ->createOptionUsing(fn (array $data): string => app(CreateSubmissionType::class)->handle(ActionErrors::actor(), $this->owner(), $data)->id)
-                ->createOptionAction(fn (Action $action): Action => $action
-                    ->tooltip(__('calls.type_create'))
-                    ->visible(fn (): bool => Gate::allows('create', [SubmissionType::class, $this->owner()]))),
-            CheckboxList::make('locales')
-                ->label(__('calls.fields.locales'))
-                ->options(fn (): array => $this->localeOptions())
-                ->required(),
-        ];
-
-        $texts = LocalizedFields::for($this->owner(), static fn (string $locale): array => [
-            TextInput::make("title.{$locale}")
-                ->label(__("calls.fields.title_{$locale}"))
-                ->maxLength(255),
-            Textarea::make("description.{$locale}")
-                ->label(__("calls.fields.description_{$locale}"))
-                ->maxLength(5000)
-                ->rows(3),
-        ]);
-
-        return [
-            ...$fields,
-            ...$texts,
-            DateTimePicker::make('opens_at')->label(__('calls.fields.opens_at'))->seconds(false)->format('Y-m-d H:i')->displayFormat($this->pickerFormat())->required(),
-            DateTimePicker::make('closes_at')->label(__('calls.fields.closes_at'))->seconds(false)->format('Y-m-d H:i')->displayFormat($this->pickerFormat())->required(),
-            DateTimePicker::make('results_at')->label(__('calls.fields.results_at'))->seconds(false)->format('Y-m-d H:i')->displayFormat($this->pickerFormat()),
-            // Enlaces del pie de la página pública.
-            Toggle::make('show_back_link')
-                ->label(__('calls.fields.show_back_link'))
-                ->helperText(__('calls.fields.show_back_link_help'))
-                ->default(true),
-            Repeater::make('extra_links')
-                ->label(__('calls.fields.extra_links'))
-                ->helperText(__('calls.fields.extra_links_help'))
-                ->addActionLabel(__('calls.fields.extra_links_add'))
-                ->maxItems(StoreCallForSubmissionsRequest::MAX_EXTRA_LINKS)
-                ->defaultItems(0)
-                ->collapsible()
-                ->itemLabel(fn (array $state): ?string => is_string($state['label'] ?? null) && $state['label'] !== '' ? $state['label'] : null)
-                ->schema([
-                    TextInput::make('label')
-                        ->label(__('calls.fields.extra_link_label'))
-                        ->maxLength(100),
-                    TextInput::make('url')
-                        ->label(__('calls.fields.extra_link_url'))
-                        ->placeholder('https://')
-                        ->url()
-                        ->maxLength(2048),
-                ]),
-        ];
-    }
-
-    /**
-     * Tipos activos del evento en su orden, más el que la convocatoria ya tiene aunque esté archivado.
-     *
-     * @return array<string, string>
-     */
-    private function typeOptions(?string $currentId): array
-    {
-        $locale = $this->owner()->default_locale;
-
-        return SubmissionType::query()
-            ->where('event_id', $this->owner()->id)
-            ->where(fn ($query) => $query->whereNull('archived_at')->orWhere('id', $currentId))
-            ->orderBy('position')
-            ->get()
-            ->mapWithKeys(fn (SubmissionType $type): array => [$type->id => $type->label($locale)])
-            ->all();
-    }
-
-    /** @return array<string, string> */
-    private function localeOptions(): array
-    {
-        $names = ['es' => 'Español', 'en' => 'English', 'pt' => 'Português'];
-
-        return array_intersect_key($names, array_flip($this->owner()->locales));
-    }
-
     /** Estado público calculado con las fechas; un borrador no tiene y muestra su propio estado. */
     private function statusLabel(CallForSubmissions $call): string
     {
@@ -552,16 +424,10 @@ class CallsRelationManager extends RelationManager
         ];
     }
 
-    /** Instante UTC → hora local de la zona del evento. */
     /** Cómo MUESTRAN la fecha y la hora los selectores: con el formato de hora del evento (plan 023, DA-3). */
     private function pickerFormat(): string
     {
         return $this->owner()->time_format->displayDateTime(__('calls.date_format'));
-    }
-
-    private function localTime(\DateTimeInterface $instant, string $format = 'Y-m-d H:i'): string
-    {
-        return CarbonImmutable::instance($instant)->setTimezone($this->owner()->timezone)->format($format);
     }
 
     private function owner(): Event

@@ -63,6 +63,10 @@ return [
     ],
     'relation_title' => 'Calls',
     'new_call' => 'New call',
+    'start' => [
+        'title' => 'New call',
+        'no_type' => 'Create a submission category in the event first to be able to create a call.',
+    ],
     'empty_heading' => 'This event has no calls yet',
     'empty_description' => 'Create a call, set its dates and languages, and publish it once the privacy notice is published.',
     'columns' => [
