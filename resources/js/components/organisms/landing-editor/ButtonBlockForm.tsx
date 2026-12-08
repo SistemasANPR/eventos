@@ -1,7 +1,7 @@
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { LocalizedField } from '@/components/molecules/LocalizedField';
 import { SettingsTabs } from '@/components/molecules/SettingsTabs';
-import { FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
+import { CHECKBOX_ROW, FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
 import { isSiteLink } from '@/lib/site-link';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -75,7 +75,7 @@ export function ButtonBlockForm({ block, onChange, locale, defaultLocale, fieldE
                     </p>
                 )}
             </div>
-            <label className="flex min-h-11 items-center gap-3 text-base text-text sm:min-h-9">
+            <label className={CHECKBOX_ROW}>
                 <input
                     type="checkbox"
                     checked={block.newTab === 'on'}
@@ -121,7 +121,7 @@ export function ButtonBlockForm({ block, onChange, locale, defaultLocale, fieldE
     );
 
     const hide = (key: 'hideMobile' | 'hideTablet' | 'hideDesktop', label: string) => (
-        <label key={key} className="flex min-h-11 items-center gap-3 text-base text-text sm:min-h-9">
+        <label key={key} className={CHECKBOX_ROW}>
             <input
                 type="checkbox"
                 checked={block[key] === 'on'}

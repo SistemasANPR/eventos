@@ -362,6 +362,15 @@ export const registry: CatalogEntry[] = [
         preview: 'none',
     },
     {
+        name: 'BlockContextMenu',
+        path: 'organisms/landing-editor/BlockContextMenu',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'El menú de acciones de un bloque del lienzo del constructor (mover, duplicar, copiar y pegar estilos, eliminar), con clic derecho, botón «Más acciones» o teclado',
+        avoidFor: 'Menús de navegación o de acciones fuera del editor de landings',
+        preview: 'none',
+    },
+    {
         name: 'CallSettingsForm',
         path: 'organisms/landing-editor/CallSettingsForm',
         level: 'organism',

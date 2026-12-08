@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { WidgetIcon } from '@/components/atoms/WidgetIcon';
 import { COLUMN_STRUCTURES, type ColumnStructure, blockTypesFor, CALL_BLOCK_TYPES, LANDING_LIMITS, nestableTypesFor, TYPE_LIMITS } from '@/lib/landing-blocks';
 import { blockLabelKey } from '@/lib/landing-draft';
+import type { DragSource } from '@/lib/landing-moves';
 import { BASIC_WIDGETS, LAYOUT_WIDGETS, type WidgetCard, widgetIconFor } from '@/lib/landing-widgets';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,9 @@ interface BlockLibraryProps {
      */
     target?: { column: number; canNestContainer: boolean } | null;
     onCancelTarget?: () => void;
+    /** Empieza a arrastrar una tarjeta (un widget o una estructura) hacia el lienzo; sin él las tarjetas no se arrastran. */
+    onDragStart?: (source: DragSource) => void;
+    onDragEnd?: () => void;
     t: Translate;
 }
 
@@ -67,6 +71,8 @@ export function BlockLibrary({
     onAddStructure,
     target = null,
     onCancelTarget,
+    onDragStart,
+    onDragEnd,
     t,
 }: BlockLibraryProps) {
     const headingId = useId();
@@ -97,16 +103,28 @@ export function BlockLibrary({
         .map((section) => ({ ...section, cards: section.cards.filter((card) => needle === '' || normalize(t(card.labelKey)).includes(needle)) }))
         .filter((section) => section.cards.length > 0);
 
-    const pick = (card: WidgetCard): void => {
-        if (card.structure !== undefined) {
-            const structure = COLUMN_STRUCTURES.find((candidate) => candidate.id === (card.structure === 'one' ? 'one' : 'three'));
+    const structureOf = (card: WidgetCard): ColumnStructure | undefined =>
+        card.structure === undefined ? undefined : COLUMN_STRUCTURES.find((candidate) => candidate.id === (card.structure === 'one' ? 'one' : 'three'));
 
-            if (structure !== undefined) {
-                onAddStructure?.(structure);
-            }
+    const pick = (card: WidgetCard): void => {
+        const structure = structureOf(card);
+
+        if (structure !== undefined) {
+            onAddStructure?.(structure);
         } else if (card.type !== undefined) {
             onAdd(card.type);
         }
+    };
+
+    /** Lo que se arrastra al lienzo desde una tarjeta: su estructura o su tipo de bloque; `null` si la tarjeta aún no existe. */
+    const dragSourceOf = (card: WidgetCard): DragSource | null => {
+        const structure = structureOf(card);
+
+        if (structure !== undefined) {
+            return { kind: 'structure', structure };
+        }
+
+        return card.type === undefined ? null : { kind: 'widget', type: card.type };
     };
 
     return (
@@ -198,8 +216,26 @@ export function BlockLibrary({
                                               ? t('landing_editor.library.type_full', { max: String(TYPE_LIMITS[card.type] ?? LANDING_LIMITS.blocks) })
                                               : t(`landing_editor.library.description.${card.type}`);
 
+                                    const canDrag = onDragStart !== undefined && !isSoon && canAdd && !atLimit;
+
                                     return (
-                                        <li key={card.id}>
+                                        <li
+                                            key={card.id}
+                                            draggable={canDrag}
+                                            onDragStart={(event) => {
+                                                const source = dragSourceOf(card);
+
+                                                if (!canDrag || source === null) {
+                                                    return;
+                                                }
+
+                                                event.dataTransfer.effectAllowed = 'copyMove';
+                                                // Firefox solo inicia el arrastre si hay datos.
+                                                event.dataTransfer.setData('text/plain', card.id);
+                                                onDragStart(source);
+                                            }}
+                                            onDragEnd={() => onDragEnd?.()}
+                                        >
                                             <button
                                                 type="button"
                                                 disabled={isSoon || !canAdd || atLimit}
