@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from '
 import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFrame';
 import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
 import { Footer, TopBar } from '@/components/organisms/call-landing/LandingParts';
+import { AddContainerControl, ContainerSlot } from '@/components/organisms/landing-editor/ContainerControls';
 import { LandingRenderer, renderNestedBlock } from '@/components/organisms/LandingRenderer';
 import { columnsGridClass, COLUMN_STACK_CLASS } from '@/components/organisms/landing/LandingColumnsBlock';
 import { buildLandingContent } from '@/lib/call-landing-content';
 import { BUTTON_SECONDARY, FOCUS_RING } from '@/lib/classes';
-import { canAddToColumn, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
+import { canAddToColumn, canNestContainer, chromeBounds, type ColumnStructure, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
 import { blockLabelKey, resolveDraftBlock } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -33,8 +34,12 @@ interface EditorCanvasProps {
     onMove: (blockId: string, direction: -1 | 1) => void;
     onDuplicate: (blockId: string) => void;
     onRemove: (blockId: string) => void;
-    /** «Agregar bloque aquí» de una columna de «Dos columnas»: abre la biblioteca para agregar a ese hueco. */
+    /** «Agregar» de una columna del contenedor: abre el panel de widgets para agregar a ese hueco. */
     onAddToColumn: (columnsId: string, column: number) => void;
+    /** Agrega un contenedor de una columna dentro de la columna de otro (el botón de contenedor del hueco vacío). */
+    onNestContainer: (columnsId: string, column: number) => void;
+    /** Agrega un contenedor con esa estructura tras la sección `afterIndex` (en el nivel superior). */
+    onAddContainer: (structure: ColumnStructure, afterIndex: number) => void;
     t: Translate;
 }
 
@@ -61,6 +66,8 @@ export function EditorCanvas({
     onDuplicate,
     onRemove,
     onAddToColumn,
+    onNestContainer,
+    onAddContainer,
     t,
 }: EditorCanvasProps) {
     const elements = useRef(new Map<string, HTMLElement>());
@@ -175,29 +182,39 @@ export function EditorCanvas({
         </div>
     );
 
-    /** Un bloque de columna: seleccionable con clic o Enter, con su barra de acciones cuando está seleccionado. */
+    /**
+     * Un bloque de columna: seleccionable con clic o Enter, con su barra de acciones cuando está seleccionado. Si es otro contenedor
+     * (plan 038, F1) se dibuja con el mismo `renderContainer`, a cualquier profundidad. `path` es su lugar: el índice de nivel
+     * superior seguido de columna y posición por cada nivel (`1-0-2`), que da los `data-testid`.
+     */
     const renderNested = (
         child: PublicLandingBlock,
         draft: LandingBlockDraft,
-        columnsIndex: number,
+        path: string,
         column: number,
         position: number,
         total: number,
         columnsId: string,
     ): ReactNode => {
-        const isSelected = child.id === selectedId;
+        const canDuplicateHere = canDuplicate && canAddToColumn(blocks, columnsId, column);
         const name = t(blockLabelKey(draft.type));
+
+        if (draft.type === 'columns' && child.type === 'columns') {
+            const label = t('landing_editor.canvas.nested_label', {
+                block: name,
+                position: String(position + 1),
+                total: String(total),
+                column: String(column + 1),
+            });
+
+            return renderContainer(child, draft, path, position, total, label, canDuplicateHere);
+        }
+
+        const isSelected = child.id === selectedId;
 
         return (
             <div key={child.id} className="flex flex-col gap-2">
-                {isSelected &&
-                    renderToolbar(
-                        child.id,
-                        name,
-                        position === 0,
-                        position === total - 1,
-                        canDuplicate && canAddToColumn(blocks, columnsId, column),
-                    )}
+                {isSelected && renderToolbar(child.id, name, position === 0, position === total - 1, canDuplicateHere)}
                 <div
                     ref={register(child.id)}
                     role="button"
@@ -210,7 +227,7 @@ export function EditorCanvas({
                     })}
                     aria-current={isSelected ? 'true' : undefined}
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
-                    data-testid={`canvas-block-${columnsIndex}-${column}-${position}`}
+                    data-testid={`canvas-block-${path}`}
                     onClick={() => onSelect(child.id)}
                     onKeyDown={(event) => handleKeyDown(event, child.id)}
                     className={cn(
@@ -226,24 +243,30 @@ export function EditorCanvas({
     };
 
     /**
-     * «Dos columnas» en el lienzo: la misma rejilla que la página pública, pero cada columna es un hueco con sus bloques
-     * seleccionables y un «Agregar bloque aquí» (área punteada) que abre la biblioteca. El contenido NO va dentro de un `inert`
-     * global: hay botones en las columnas. Con el bloque enfocado valen las mismas teclas que en los demás.
+     * Un contenedor en el lienzo (de nivel superior o dentro de la columna de otro): la misma rejilla que la página pública, pero cada
+     * columna es un hueco con sus bloques seleccionables. Una columna sin bloques es el hueco punteado con botones redondos
+     * (agregar un widget o un contenedor); con bloques, un «Agregar bloque aquí». El contenido NO va dentro de un `inert` global: hay
+     * botones en las columnas. Con el bloque enfocado valen las mismas teclas que en los demás.
      */
-    const renderColumns = (block: PublicColumnsBlock, draft: DraftColumnsBlock, index: number): ReactNode => {
+    const renderContainer = (
+        block: PublicColumnsBlock,
+        draft: DraftColumnsBlock,
+        path: string,
+        position: number,
+        total: number,
+        label: string,
+        canDuplicateHere: boolean,
+    ): ReactNode => {
         const isSelected = block.id === selectedId;
         const name = t(blockLabelKey('columns'));
+        const canNest = canNestContainer(blocks, draft.id);
 
         return (
-            <div className="flex flex-col gap-2">
-                {isSelected && renderToolbar(block.id, name, index === 0, index === blocks.length - 1, canDuplicate)}
+            <div key={block.id} className="flex flex-col gap-2">
+                {isSelected && renderToolbar(block.id, name, position === 0, position === total - 1, canDuplicateHere)}
                 <div
                     role="group"
-                    aria-label={t('landing_editor.canvas.block_label', {
-                        block: name,
-                        position: String(index + 1),
-                        total: String(blocks.length),
-                    })}
+                    aria-label={label}
                     className={cn(
                         'flex flex-col gap-2 rounded-lg outline-2 outline-offset-4',
                         isSelected ? 'outline-primary' : 'outline-transparent',
@@ -254,7 +277,7 @@ export function EditorCanvas({
                         type="button"
                         aria-current={isSelected ? 'true' : undefined}
                         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown D Delete"
-                        data-testid={`canvas-block-${index}`}
+                        data-testid={`canvas-block-${path}`}
                         onClick={() => onSelect(block.id)}
                         onKeyDown={(event) => handleKeyDown(event, block.id)}
                         className={cn(
@@ -265,19 +288,19 @@ export function EditorCanvas({
                         {name}
                     </button>
                     <div className={columnsGridClass(block)}>
-                        {block.columns.map((column, position) => {
-                            const side = position;
+                        {block.columns.map((column, side) => {
                             const draftColumn = draft.columns[side];
                             const children = draftColumn?.blocks ?? [];
                             const isFull = children.length >= LANDING_LIMITS.columnBlocks;
                             const canAddHere = canAddToColumn(blocks, draft.id, side);
+                            const number = String(side + 1);
 
                             return (
                                 <div
-                                    key={draftColumn?.id ?? position}
+                                    key={draftColumn?.id ?? side}
                                     role="group"
-                                    aria-label={t('landing_editor.canvas.column_label', { number: String(position + 1) })}
-                                    data-testid={`canvas-column-${index}-${side}`}
+                                    aria-label={t('landing_editor.canvas.column_label', { number })}
+                                    data-testid={`canvas-column-${path}-${side}`}
                                     className={cn(COLUMN_STACK_CLASS, 'rounded-md border border-dashed border-border-input p-2')}
                                 >
                                     {column.blocks.map((child, k) => {
@@ -285,30 +308,46 @@ export function EditorCanvas({
 
                                         return childDraft === undefined
                                             ? null
-                                            : renderNested(child, childDraft, index, side, k, children.length, draft.id);
+                                            : renderNested(child, childDraft, `${path}-${side}-${k}`, side, k, children.length, draft.id);
                                     })}
-                                    <button
-                                        type="button"
-                                        disabled={!canAddHere}
-                                        data-testid={`column-add-${index}-${side}`}
-                                        onClick={() => onAddToColumn(draft.id, side)}
-                                        className={cn(
-                                            'flex w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border-input bg-surface/50 p-3 text-sm font-medium text-text-muted transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
-                                            children.length === 0 && 'min-h-28',
-                                            FOCUS_RING,
-                                        )}
-                                    >
-                                        <span>
-                                            {isFull ? t('landing_editor.canvas.column_full') : t('landing_editor.canvas.column_add')}
-                                        </span>
-                                        {children.length === 0 && (
-                                            <span className="text-xs">{t('landing_editor.canvas.column_empty')}</span>
-                                        )}
-                                        <span className="sr-only">
-                                            {' '}
-                                            {t('landing_editor.field.column', { number: String(position + 1) })}
-                                        </span>
-                                    </button>
+                                    {children.length === 0 ? (
+                                        <ContainerSlot
+                                            testId={`column-slot-${path}-${side}`}
+                                            hint={t('landing_editor.canvas.slot_hint')}
+                                            actions={[
+                                                {
+                                                    key: 'widget',
+                                                    label: `${t('landing_editor.canvas.column_add')} ${t('landing_editor.field.column', { number })}`,
+                                                    icon: 'plus',
+                                                    isDisabled: !canAddHere,
+                                                    testId: `column-add-${path}-${side}`,
+                                                    onClick: () => onAddToColumn(draft.id, side),
+                                                },
+                                                {
+                                                    key: 'container',
+                                                    label: t('landing_editor.container.nest'),
+                                                    icon: 'container',
+                                                    isDisabled: !canAddHere || !canNest,
+                                                    testId: `column-nest-${path}-${side}`,
+                                                    onClick: () => onNestContainer(draft.id, side),
+                                                },
+                                            ]}
+                                        />
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            disabled={!canAddHere}
+                                            data-testid={`column-add-${path}-${side}`}
+                                            onClick={() => onAddToColumn(draft.id, side)}
+                                            className={cn(
+                                                'flex w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border-input bg-surface/50 p-3 text-sm font-medium text-text-muted transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
+                                                FOCUS_RING,
+                                            )}
+                                        >
+                                            <span>{isFull ? t('landing_editor.canvas.column_full') : t('landing_editor.canvas.column_add')}</span>
+                                            <span className="sr-only"> {t('landing_editor.field.column', { number })}</span>
+                                        </button>
+                                    )}
                                 </div>
                             );
                         })}
@@ -318,6 +357,25 @@ export function EditorCanvas({
         );
     };
 
+    // La última posición editable: antes del pie fijo, que siempre queda abajo.
+    const lastEditable = blocks.length - 1 - chromeBounds(blocks).bottom;
+
+    /** Tras cada sección, el control para agregar un contenedor (línea fina; bajo la última, el área punteada). */
+    const withInsert = (node: ReactNode, index: number, draft: LandingBlockDraft): ReactNode => (
+        <>
+            {node}
+            {draft.type !== 'site_footer' && (
+                <AddContainerControl
+                    variant={index === lastEditable ? 'zone' : 'bar'}
+                    isDisabled={!canDuplicate}
+                    onAdd={(structure) => onAddContainer(structure, index)}
+                    t={t}
+                />
+            )}
+        </>
+    );
+
+
     const wrapBlock = (block: PublicLandingBlock, index: number, content: ReactNode): ReactNode => {
         const draft = blocks[index];
 
@@ -326,7 +384,13 @@ export function EditorCanvas({
         }
 
         if (draft.type === 'columns' && block.type === 'columns') {
-            return renderColumns(block, draft, index);
+            const label = t('landing_editor.canvas.block_label', {
+                block: t(blockLabelKey('columns')),
+                position: String(index + 1),
+                total: String(blocks.length),
+            });
+
+            return withInsert(renderContainer(block, draft, String(index), index, blocks.length, label, canDuplicate), index, draft);
         }
 
         const isSelected = block.id === selectedId;
@@ -340,7 +404,7 @@ export function EditorCanvas({
                   total: String(blocks.length),
               });
 
-        return (
+        return withInsert(
             <div className="flex flex-col gap-2">
                 {isSelected && isFixed && (
                     <div className="rounded-md bg-primary p-2 px-4 text-sm font-semibold text-primary-contrast">
@@ -367,7 +431,9 @@ export function EditorCanvas({
                 >
                     <div inert>{content}</div>
                 </div>
-            </div>
+            </div>,
+            index,
+            draft,
         );
     };
 

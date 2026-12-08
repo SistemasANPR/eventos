@@ -21,7 +21,7 @@ interface BlockLibraryProps {
      * Con un hueco elegido («Agregar bloque aquí» de una columna de «Dos columnas»), la biblioteca ofrece solo lo que cabe en una
      * columna y avisa a cuál se agregará. `column` es el número (desde 1).
      */
-    target?: { column: number } | null;
+    target?: { column: number; canNestContainer: boolean } | null;
     onCancelTarget?: () => void;
     t: Translate;
 }
@@ -48,7 +48,7 @@ export function BlockLibrary({
     t,
 }: BlockLibraryProps) {
     const headingId = useId();
-    const types = target === null ? blockTypesFor(kind) : nestableTypesFor(kind);
+    const types = target === null ? blockTypesFor(kind) : nestableTypesFor(kind, target.canNestContainer);
 
     return (
         <section aria-labelledby={headingId} className="@container flex flex-col gap-3">

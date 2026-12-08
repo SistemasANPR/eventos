@@ -113,12 +113,12 @@ it('CA-022-9: the database accepts arrays of blocks and refuses anything else', 
     'a number' => ['7'],
 ]);
 
-it('CA-022-10: the database refuses more than 30 blocks and more than 128 KB, in the draft and in the published version', function (): void {
+it('CA-038-16: the database refuses more than 200 blocks and more than 512 KB, in the draft and in the published version', function (): void {
     $event = Event::factory()->create();
-    $thirtyOne = json_encode(array_fill(0, 31, ['a' => 1]), JSON_THROW_ON_ERROR);
-    $large = json_encode([['text' => str_repeat('a', 131_100)]], JSON_THROW_ON_ERROR);
+    $tooMany = json_encode(array_fill(0, 201, ['a' => 1]), JSON_THROW_ON_ERROR);
+    $large = json_encode([['text' => str_repeat('a', 524_400)]], JSON_THROW_ON_ERROR);
 
-    foreach ([$thirtyOne, $large] as $payload) {
+    foreach ([$tooMany, $large] as $payload) {
         expect(fn () => DB::transaction(fn () => insertLanding($event, ['draft_blocks' => $payload])))->toThrow(QueryException::class)
             ->and(fn () => DB::transaction(fn () => insertLanding($event, ['published_blocks' => $payload, 'published_at' => now()])))->toThrow(QueryException::class);
     }

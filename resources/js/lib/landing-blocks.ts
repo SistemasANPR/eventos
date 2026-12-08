@@ -1,5 +1,6 @@
 import type {
     CallLandingBlockType,
+    ColumnChild,
     DraftColumn,
     DraftColumnsBlock,
     DraftFaqItem,
@@ -9,6 +10,7 @@ import type {
     HtmlTextOptions,
     LandingBlockDraft,
     LandingBlockType,
+    LandingColumnRatio,
     LocalizedText,
     NestableBlockDraft,
 } from '@/types/landing';
@@ -88,9 +90,9 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'call_promos',
 ];
 
-/** Los tipos que ofrece la biblioteca al agregar a una columna: los de `NESTABLE_BLOCK_TYPES` que admite este editor. */
-export function nestableTypesFor(kind: 'event' | 'call'): readonly LandingBlockType[] {
-    return blockTypesFor(kind).filter((type) => NESTABLE_BLOCK_TYPES.includes(type));
+/** Los tipos que ofrece la biblioteca al agregar a una columna: los de `NESTABLE_BLOCK_TYPES` que admite este editor y, con `withContainer`, otro contenedor. */
+export function nestableTypesFor(kind: 'event' | 'call', withContainer = false): readonly LandingBlockType[] {
+    return blockTypesFor(kind).filter((type) => NESTABLE_BLOCK_TYPES.includes(type) || (withContainer && type === 'columns'));
 }
 
 export function isNestableBlock(block: LandingBlockDraft): block is NestableBlockDraft {
@@ -99,7 +101,10 @@ export function isNestableBlock(block: LandingBlockDraft): block is NestableBloc
 
 /** Límites de la especificación (DA-14): el servidor los hace cumplir; el editor los respeta para no ofrecer lo imposible. */
 export const LANDING_LIMITS = {
-    blocks: 30,
+    /** Bloques por landing, los de dentro de los contenedores incluidos (plan 038, DA-10). */
+    blocks: 200,
+    /** Niveles de contenedores anidados. */
+    maxNesting: 4,
     galleryImages: 12,
     faqItems: 20,
     callItems: 12,
@@ -394,10 +399,15 @@ export function removeBlock(blocks: LandingBlockDraft[], index: number): Landing
     return blocks.filter((_, position) => position !== index);
 }
 
-/* ---- Bloques dentro de las columnas de «Dos columnas» (plan 033, DA-12): profundidad máxima 1 ---- */
+/* ---- Bloques dentro de las columnas de «Columnas / Contenedor» (plan 033, DA-12): un contenedor cabe en otro hasta `maxNesting` niveles (plan 038) ---- */
 
-/** Todos los bloques de la lista, los que van dentro de las columnas incluidos (el bloque «Dos columnas» antes que sus hijos). */
-export function allBlocks(blocks: LandingBlockDraft[]): LandingBlockDraft[] {
+/** Un bloque que cabe en una columna: lo anidable y otro contenedor. */
+export function isColumnChild(block: LandingBlockDraft): block is ColumnChild {
+    return block.type === 'columns' || isNestableBlock(block);
+}
+
+/** Todos los bloques de la lista, los que van dentro de las columnas incluidos y a cualquier profundidad (cada contenedor antes que sus hijos). */
+export function allBlocks(blocks: readonly LandingBlockDraft[]): LandingBlockDraft[] {
     const all: LandingBlockDraft[] = [];
 
     for (const block of blocks) {
@@ -405,7 +415,7 @@ export function allBlocks(blocks: LandingBlockDraft[]): LandingBlockDraft[] {
 
         if (block.type === 'columns') {
             for (const column of block.columns) {
-                all.push(...column.blocks);
+                all.push(...allBlocks(column.blocks));
             }
         }
     }
@@ -413,39 +423,54 @@ export function allBlocks(blocks: LandingBlockDraft[]): LandingBlockDraft[] {
     return all;
 }
 
-/** Dónde está un bloque: en el nivel superior (`parent: null`) o dentro de la columna `column` de un «Dos columnas». */
+/** Un paso desde un contenedor hasta un bloque suyo: la columna y la posición dentro de ella. */
+export interface BlockStep {
+    column: number;
+    index: number;
+}
+
+/** Dónde está un bloque: en el nivel superior (`parent: null`) o dentro de la columna `column` del contenedor `parent`, a cualquier profundidad. */
 export interface BlockLocation {
     block: LandingBlockDraft;
-    parent: Extract<LandingBlockDraft, { type: 'columns' }> | null;
+    /** El contenedor que lo envuelve directamente. */
+    parent: DraftColumnsBlock | null;
     column: number;
     index: number;
     /** Cuántos bloques hay en su lista (la de nivel superior o la de su columna). */
     siblings: number;
+    /** Contenedores que lo envuelven: 0 en el nivel superior, 1 dentro de una columna de un contenedor de nivel superior. */
+    level: number;
+    /** Posición del bloque de nivel superior que lo contiene (o la suya si es de nivel superior). */
+    top: number;
+    /** Pasos desde ese bloque de nivel superior hasta este (vacío si es de nivel superior). */
+    steps: BlockStep[];
 }
 
-export function locateBlock(blocks: LandingBlockDraft[], id: string | null): BlockLocation | null {
-    if (id === null) {
-        return null;
-    }
+interface SearchContext {
+    parent: DraftColumnsBlock | null;
+    column: number;
+    level: number;
+    top: number | null;
+    /** Pasos hasta `parent`. */
+    steps: BlockStep[];
+}
 
-    const top = blocks.findIndex((block) => block.id === id);
-    const found = blocks[top];
+function search(list: readonly LandingBlockDraft[], id: string, context: SearchContext): BlockLocation | null {
+    for (const [index, block] of list.entries()) {
+        const top = context.top ?? index;
+        const steps = context.parent === null ? [] : [...context.steps, { column: context.column, index }];
 
-    if (found !== undefined) {
-        return { block: found, parent: null, column: 0, index: top, siblings: blocks.length };
-    }
-
-    for (const block of blocks) {
-        if (block.type !== 'columns') {
-            continue;
+        if (block.id === id) {
+            return { block, parent: context.parent, column: context.column, index, siblings: list.length, level: context.level, top, steps };
         }
 
-        for (const [column, item] of block.columns.entries()) {
-            const index = item.blocks.findIndex((child) => child.id === id);
-            const child = item.blocks[index];
+        if (block.type === 'columns') {
+            for (const [column, item] of block.columns.entries()) {
+                const found = search(item.blocks, id, { parent: block, column, level: context.level + 1, top, steps });
 
-            if (child !== undefined) {
-                return { block: child, parent: block, column, index, siblings: item.blocks.length };
+                if (found !== null) {
+                    return found;
+                }
             }
         }
     }
@@ -453,11 +478,19 @@ export function locateBlock(blocks: LandingBlockDraft[], id: string | null): Blo
     return null;
 }
 
-/** Posición de un bloque por su lugar (no por su id): sobrevive a que el servidor cambie los ids al guardar. */
+export function locateBlock(blocks: readonly LandingBlockDraft[], id: string | null): BlockLocation | null {
+    return id === null ? null : search(blocks, id, { parent: null, column: 0, level: 0, top: null, steps: [] });
+}
+
+/**
+ * Posición de un bloque por su lugar (no por su id): sobrevive a que el servidor cambie los ids al guardar. `column` e `index` son el
+ * primer paso dentro del bloque de nivel superior `top`; `deeper` son los pasos siguientes cuando hay contenedores dentro de contenedores.
+ */
 export interface BlockPath {
     top: number;
     column?: number;
     index?: number;
+    deeper?: BlockStep[];
 }
 
 export function pathOf(blocks: LandingBlockDraft[], id: string | null): BlockPath | null {
@@ -467,13 +500,13 @@ export function pathOf(blocks: LandingBlockDraft[], id: string | null): BlockPat
         return null;
     }
 
-    if (location.parent === null) {
-        return { top: location.index };
+    const [first, ...deeper] = location.steps;
+
+    if (first === undefined) {
+        return { top: location.top };
     }
 
-    const parent = location.parent;
-
-    return { top: blocks.findIndex((block) => block.id === parent.id), column: location.column, index: location.index };
+    return { top: location.top, column: first.column, index: first.index, ...(deeper.length > 0 ? { deeper } : {}) };
 }
 
 export function idAtPath(blocks: LandingBlockDraft[], path: BlockPath | null): string | null {
@@ -487,38 +520,47 @@ export function idAtPath(blocks: LandingBlockDraft[], path: BlockPath | null): s
         return top.id;
     }
 
-    return top.type === 'columns' ? (top.columns[path.column]?.blocks[path.index]?.id ?? null) : null;
+    let current: LandingBlockDraft | undefined = top;
+
+    for (const step of [{ column: path.column, index: path.index }, ...(path.deeper ?? [])]) {
+        current = current?.type === 'columns' ? current.columns[step.column]?.blocks[step.index] : undefined;
+    }
+
+    return current?.id ?? null;
 }
 
-/** Ruta del bloque en los errores del servidor: `blocks.2` o, dentro de una columna, `blocks.2.columns.0.blocks.1`. */
+/** Ruta del bloque en los errores del servidor: `blocks.2` o, dentro de una columna, `blocks.2.columns.0.blocks.1` (y así por cada nivel). */
 export function errorPathOf(blocks: LandingBlockDraft[], id: string | null): string | null {
-    const path = pathOf(blocks, id);
+    const location = locateBlock(blocks, id);
 
-    if (path === null) {
+    if (location === null) {
         return null;
     }
 
-    return path.column === undefined ? `blocks.${path.top}` : `blocks.${path.top}.columns.${path.column}.blocks.${path.index}`;
+    return `blocks.${location.top}${location.steps.map((step) => `.columns.${step.column}.blocks.${step.index}`).join('')}`;
 }
 
-/** Reemplaza un bloque por su versión editada, esté en el nivel superior o dentro de una columna. */
+/** Reemplaza un bloque por su versión editada, esté en el nivel superior o dentro de una columna, a cualquier profundidad. */
 export function replaceBlock(blocks: LandingBlockDraft[], changed: LandingBlockDraft): LandingBlockDraft[] {
     return blocks.map((block) => {
         if (block.id === changed.id) {
             return changed;
         }
 
-        if (block.type !== 'columns') {
-            return block;
+        return block.type === 'columns' ? replaceInContainer(block, changed) : block;
+    });
+}
+
+function replaceInContainer(container: DraftColumnsBlock, changed: LandingBlockDraft): DraftColumnsBlock {
+    const swap = (child: ColumnChild): ColumnChild => {
+        if (child.id === changed.id) {
+            return isColumnChild(changed) ? changed : child;
         }
 
-        const swap = (column: DraftColumn): DraftColumn => ({
-            ...column,
-            blocks: column.blocks.map((child) => (child.id === changed.id && isNestableBlock(changed) ? changed : child)),
-        });
+        return child.type === 'columns' ? replaceInContainer(child, changed) : child;
+    };
 
-        return { ...block, columns: block.columns.map(swap) };
-    });
+    return { ...container, columns: container.columns.map((column) => ({ ...column, blocks: column.blocks.map(swap) })) };
 }
 
 /**
@@ -556,32 +598,37 @@ export function blocksToMove(block: DraftColumnsBlock, count: number): number {
     return block.columns.slice(count).reduce((total, column) => total + column.blocks.length, 0);
 }
 
-/** Aplica `update` a la lista de bloques de una columna; el resto de la landing queda igual. */
+/** Aplica `update` a la lista de bloques de una columna del contenedor `columnsId` (a cualquier profundidad); el resto queda igual. */
 function updateColumn(
     blocks: LandingBlockDraft[],
     columnsId: string,
     column: number,
-    update: (children: NestableBlockDraft[]) => NestableBlockDraft[],
+    update: (children: ColumnChild[]) => ColumnChild[],
 ): LandingBlockDraft[] {
-    return blocks.map((block) => {
-        if (block.type !== 'columns' || block.id !== columnsId) {
-            return block;
-        }
+    return blocks.map((block) => (block.type === 'columns' ? updateInContainer(block, columnsId, column, update) : block));
+}
 
+function updateInContainer(
+    container: DraftColumnsBlock,
+    columnsId: string,
+    column: number,
+    update: (children: ColumnChild[]) => ColumnChild[],
+): DraftColumnsBlock {
+    if (container.id === columnsId) {
         const apply = (item: DraftColumn, position: number): DraftColumn =>
             position === column ? { ...item, blocks: update(item.blocks) } : item;
 
-        return { ...block, columns: block.columns.map(apply) };
-    });
+        return { ...container, columns: container.columns.map(apply) };
+    }
+
+    const inner = (child: ColumnChild): ColumnChild =>
+        child.type === 'columns' ? updateInContainer(child, columnsId, column, update) : child;
+
+    return { ...container, columns: container.columns.map((item) => ({ ...item, blocks: item.blocks.map(inner) })) };
 }
 
-/** Agrega un bloque al final de una columna. */
-export function addToColumn(
-    blocks: LandingBlockDraft[],
-    columnsId: string,
-    column: number,
-    child: NestableBlockDraft,
-): LandingBlockDraft[] {
+/** Agrega un bloque (o un contenedor) al final de una columna. */
+export function addToColumn(blocks: LandingBlockDraft[], columnsId: string, column: number, child: ColumnChild): LandingBlockDraft[] {
     return updateColumn(blocks, columnsId, column, (children) => [...children, child]);
 }
 
@@ -619,7 +666,7 @@ export function moveInColumn(blocks: LandingBlockDraft[], childId: string, direc
 export function duplicateInColumn(blocks: LandingBlockDraft[], childId: string): LandingBlockDraft[] {
     const location = locateBlock(blocks, childId);
 
-    if (location === null || location.parent === null || !isNestableBlock(location.block)) {
+    if (location === null || location.parent === null || !isColumnChild(location.block)) {
         return blocks;
     }
 
@@ -643,20 +690,95 @@ export function removeFromColumn(blocks: LandingBlockDraft[], childId: string): 
     return updateColumn(blocks, location.parent.id, location.column, (children) => children.filter((child) => child.id !== childId));
 }
 
-/** `true` si se puede añadir un bloque más (límite de la especificación: los de dentro de las columnas también cuentan). */
+/** `true` si se puede añadir un bloque más (límite de la especificación: los de dentro de los contenedores también cuentan). */
 export function canAddBlock(blocks: LandingBlockDraft[]): boolean {
     return allBlocks(blocks).length < LANDING_LIMITS.blocks;
 }
 
 /** `true` si cabe un bloque más en esa columna. */
 export function canAddToColumn(blocks: LandingBlockDraft[], columnsId: string, column: number): boolean {
-    const columns = blocks.find((block) => block.id === columnsId);
+    const columns = locateBlock(blocks, columnsId)?.block;
 
     return (
         columns?.type === 'columns' &&
         (columns.columns[column]?.blocks.length ?? LANDING_LIMITS.columnBlocks) < LANDING_LIMITS.columnBlocks &&
         canAddBlock(blocks)
     );
+}
+
+/**
+ * `true` si copiar `block` (con todo lo que lleva dentro) respeta los topes: los bloques por landing y el máximo por landing de los tipos que
+ * lo tienen (categoría y patrocinadores).
+ */
+export function canDuplicateBlock(blocks: LandingBlockDraft[], block: LandingBlockDraft): boolean {
+    const copied = allBlocks([block]);
+
+    if (allBlocks(blocks).length + copied.length > LANDING_LIMITS.blocks) {
+        return false;
+    }
+
+    const current = allBlocks(blocks);
+
+    return (Object.entries(TYPE_LIMITS) as Array<[LandingBlockType, number]>).every(
+        ([type, max]) => current.filter((item) => item.type === type).length + copied.filter((item) => item.type === type).length <= max,
+    );
+}
+
+/** `true` si otro contenedor cabe dentro de las columnas del contenedor `columnsId` sin pasar de `LANDING_LIMITS.maxNesting` niveles. */
+export function canNestContainer(blocks: LandingBlockDraft[], columnsId: string): boolean {
+    const location = locateBlock(blocks, columnsId);
+
+    return location?.block.type === 'columns' && location.level + 1 < LANDING_LIMITS.maxNesting;
+}
+
+/** Estructura de un contenedor nuevo: cuántas columnas y, con dos, la relación de anchos. */
+export interface ColumnStructure {
+    id: 'one' | 'two' | 'three' | 'four' | 'thirty_seventy' | 'seventy_thirty';
+    columns: number;
+    ratio: LandingColumnRatio;
+}
+
+/** Las estructuras que ofrece el selector (como en Elementor): una, dos iguales, tres, cuatro, 30/70 y 70/30. */
+export const COLUMN_STRUCTURES: readonly ColumnStructure[] = [
+    { id: 'one', columns: 1, ratio: '50-50' },
+    { id: 'two', columns: 2, ratio: '50-50' },
+    { id: 'three', columns: 3, ratio: '50-50' },
+    { id: 'four', columns: 4, ratio: '50-50' },
+    { id: 'thirty_seventy', columns: 2, ratio: '33-67' },
+    { id: 'seventy_thirty', columns: 2, ratio: '67-33' },
+];
+
+/** Un contenedor nuevo con la estructura elegida: sus columnas nacen vacías. */
+export function createContainer(structure: ColumnStructure): DraftColumnsBlock {
+    return {
+        id: newClientId(),
+        type: 'columns',
+        ratio: structure.ratio,
+        valign: 'start',
+        gap: 'md',
+        columns: Array.from({ length: structure.columns }, () => emptyColumn()),
+    };
+}
+
+/** Posición de la lista donde se inserta tras el bloque `afterIndex` (o al final), siempre entre el encabezado y el pie fijos. */
+export function insertIndexAfter(blocks: { type: LandingBlockType }[], afterIndex: number | null): number {
+    const bounds = chromeBounds(blocks);
+
+    return Math.min(Math.max(afterIndex === null ? blocks.length - bounds.bottom : afterIndex + 1, bounds.top), blocks.length - bounds.bottom);
+}
+
+/** Una fila del navegador de capas: un bloque con su profundidad. */
+export interface LayerRow {
+    block: LandingBlockDraft;
+    depth: number;
+}
+
+/** El árbol de bloques como filas, en orden de aparición, con la profundidad de cada una (el navegador de capas). */
+export function layerRows(blocks: readonly LandingBlockDraft[], depth = 0): LayerRow[] {
+    return blocks.flatMap((block) => [
+        { block, depth },
+        ...(block.type === 'columns' ? block.columns.flatMap((column) => layerRows(column.blocks, depth + 1)) : []),
+    ]);
 }
 
 /** Máximo de bloques por landing de los tipos que lo tienen (los de categoría y los de patrocinadores). */

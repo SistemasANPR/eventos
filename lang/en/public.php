@@ -414,6 +414,7 @@ return [
             'column_empty' => 'Empty column',
             'column_add' => 'Add a block here',
             'column_full' => 'Column full',
+            'slot_hint' => 'Add a widget here',
             'actions' => 'Actions for block ":block"',
         ],
         'confirm' => [
@@ -830,6 +831,27 @@ return [
             'switch' => 'Switch panel',
             'settings' => 'Settings',
             'library' => 'Library',
+            'layers' => 'Layers',
+        ],
+        'container' => [
+            'structures' => 'Container structures',
+            'structure' => [
+                'one' => '1 column',
+                'two' => '2 equal',
+                'three' => '3 columns',
+                'four' => '4 columns',
+                'thirty_seventy' => '30 / 70',
+                'seventy_thirty' => '70 / 30',
+            ],
+            'add' => 'Add a container',
+            'choose_structure' => 'Choose the container structure',
+            'zone_hint' => 'Add a container to start placing widgets.',
+            'nest' => 'Add a container inside this column',
+        ],
+        'layers' => [
+            'title' => 'Layers',
+            'hint' => 'The blocks of the landing and what goes inside each container. Pick one to select it.',
+            'empty' => 'The landing has no blocks.',
         ],
         'status' => [
             'clean' => 'Everything is published.',

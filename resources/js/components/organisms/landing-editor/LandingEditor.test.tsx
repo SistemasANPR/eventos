@@ -328,8 +328,8 @@ describe('LandingEditor', () => {
         expect(screen.getByTestId('announcer')).toHaveTextContent('Texto añadido en la posición 2 de 3');
     });
 
-    it('CA-022-10: stops offering blocks at the limit of 30', async () => {
-        const full = Array.from({ length: 30 }, (_, index) => spacer(`s${index}`));
+    it('CA-038-16: stops offering blocks at the limit of 200', async () => {
+        const full = Array.from({ length: 200 }, (_, index) => spacer(`s${index}`));
         const { user } = setup(full);
 
         await user.click(screen.getByRole('button', { name: 'landing_editor.side.library' }));

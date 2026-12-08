@@ -9,8 +9,8 @@ use App\Enums\LandingBlockType;
 /**
  * El bloque «Columnas / Contenedor» (tipo `columns`; plan 033, DA-12): de 1 a 4 columnas (dos por defecto), cada una un hueco
  * donde se agregan bloques de la biblioteca. Cada columna guarda una lista `blocks` de bloques normales
- * (`{id, type, ...campos}`), con profundidad máxima 1 (una columna no admite otro `columns`). Lo que cabe en una columna lo
- * decide `LandingBlockType::isNestable()`. En móvil las columnas se apilan.
+ * (`{id, type, ...campos}`). Un contenedor puede ir dentro de la columna de otro (plan 038, F1) hasta `MAX_NESTING` niveles de
+ * contenedores; el resto de lo que cabe en una columna lo decide `LandingBlockType::isNestable()`. En móvil las columnas se apilan.
  *
  * Compatibilidad: antes cada columna guardaba un contenido simple, `{kind: 'text', html}` o `{kind: 'image', image, alt}`.
  * Una landing guardada así se normaliza AL LEER (y al validar lo que llega): un texto pasa a ser un bloque `rich_text`
@@ -20,6 +20,9 @@ final class LandingColumns
 {
     /** Bloques que cabe apilar en una columna. */
     public const MAX_BLOCKS_PER_COLUMN = 6;
+
+    /** Niveles de contenedores anidados (plan 038, DA-10): un contenedor de nivel superior es el nivel 1. */
+    public const MAX_NESTING = LandingNodes::MAX_DEPTH;
 
     /** Columnas del contenedor: de 1 a 4 (dos por defecto). Cada una es un hueco con su lista de bloques. */
     public const MIN_COLUMNS = 1;
@@ -39,6 +42,35 @@ final class LandingColumns
     public static function accepts(LandingBlockType $type, bool $forCall): bool
     {
         return $type->isNestable() && ($forCall || ! $type->isForCall());
+    }
+
+    /**
+     * ¿Cabe este tipo en la columna de un contenedor que está en el nivel `$parentLevel` (1 = nivel superior)? Además de lo de
+     * `accepts()`, cabe otro contenedor mientras no se pase de `MAX_NESTING` niveles.
+     */
+    public static function acceptsAt(LandingBlockType $type, bool $forCall, int $parentLevel): bool
+    {
+        return $type === LandingBlockType::Columns ? $parentLevel < self::MAX_NESTING : self::accepts($type, $forCall);
+    }
+
+    /**
+     * Niveles de contenedores anidados de la lista: 0 sin ningún contenedor, 1 con contenedores solo de nivel superior.
+     *
+     * @param  array<array-key, mixed>  $blocks
+     */
+    public static function nesting(array $blocks): int
+    {
+        $deepest = 0;
+
+        foreach ($blocks as $block) {
+            $block = (array) $block;
+
+            if (($block['type'] ?? null) === LandingBlockType::Columns->value) {
+                $deepest = max($deepest, 1 + self::nesting(self::childrenOf($block)));
+            }
+        }
+
+        return $deepest;
     }
 
     /**
@@ -101,7 +133,8 @@ final class LandingColumns
         foreach (self::normalizeAll($blocks) as $block) {
             $all[] = $block;
 
-            foreach (self::childrenOf($block) as $child) {
+            // Un contenedor dentro de una columna trae los suyos: se recorre el árbol completo.
+            foreach (self::flatten(self::childrenOf($block)) as $child) {
                 $all[] = $child;
             }
         }

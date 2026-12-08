@@ -569,10 +569,10 @@ export interface DraftSiteFooterBlock extends DraftBlockBase {
  */
 export interface DraftColumn {
     id: string;
-    blocks: NestableBlockDraft[];
+    blocks: ColumnChild[];
 }
 
-/** «Columnas / Contenedor» (plan 033, DA-12): columnas vacías donde se agregan bloques; profundidad máxima 1. `ratio` solo cuenta con dos columnas. */
+/** «Columnas / Contenedor» (plan 033, DA-12): columnas vacías donde se agregan bloques; un contenedor cabe dentro de otro hasta 4 niveles (plan 038). `ratio` solo cuenta con dos columnas. */
 export interface DraftColumnsBlock extends DraftBlockBase {
     type: 'columns';
     ratio: LandingColumnRatio;
@@ -672,6 +672,9 @@ export type NestableBlockDraft = Exclude<
     LandingBlockDraft,
     DraftHeroBlock | DraftCallHeroBlock | DraftColumnsBlock | DraftSiteHeaderBlock | DraftSiteFooterBlock
 >;
+
+/** Lo que va en una columna: un bloque anidable o, desde el plan 038, otro contenedor (hasta 4 niveles). */
+export type ColumnChild = NestableBlockDraft | DraftColumnsBlock;
 
 /* ------------------------------------------------------------------ */
 /* Editor: props y API que monta el panel                              */

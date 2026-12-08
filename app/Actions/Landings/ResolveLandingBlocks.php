@@ -85,7 +85,7 @@ final class ResolveLandingBlocks
 
     /**
      * Un bloque, de nivel superior o dentro de una columna (`$nested`). `null` si no se muestra: tipo desconocido, sección
-     * de convocatoria sin convocatoria, categoría que ya no existe o, dentro de una columna, un tipo que ahí no cabe.
+     * de convocatoria sin convocatoria, categoría que ya no existe o, dentro de una columna, un tipo que ahí no cabe (cabe otro contenedor).
      *
      * @param  array<string, mixed>  $block
      * @param  Closure(string): ?string  $imageUrl
@@ -96,7 +96,7 @@ final class ResolveLandingBlocks
     {
         $type = LandingBlockType::tryFrom((string) ($block['type'] ?? ''));
 
-        if ($type === null || ($nested && ! $type->isNestable())) {
+        if ($type === null || ($nested && ! $type->isNestable() && $type !== LandingBlockType::Columns)) {
             return null;
         }
 

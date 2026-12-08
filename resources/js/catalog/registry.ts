@@ -39,6 +39,15 @@ export const registry: CatalogEntry[] = [
         preview: 'demo',
     },
     {
+        name: 'WidgetIcon',
+        path: 'atoms/WidgetIcon',
+        level: 'atom',
+        category: 'Data display',
+        useWhen: 'Un icono SVG propio de un widget o de una acción del constructor de landings (agregar, carpeta, contenedor, botón, mapa…)',
+        avoidFor: 'Iconos del sitio público o del resto del panel; un icono que lleva el significado solo (poner siempre un nombre accesible en su botón)',
+        preview: 'none',
+    },
+    {
         name: 'TextLink',
         path: 'atoms/TextLink',
         level: 'atom',
@@ -331,6 +340,25 @@ export const registry: CatalogEntry[] = [
         useWhen:
             'Los ajustes del contenedor «Columnas» (número de columnas de 1 a 4, anchos, alineación, espacio y la lista de bloques de cada columna) en el panel del editor',
         avoidFor: 'Usarlo fuera de BlockSettingsPanel',
+        preview: 'none',
+    },
+    {
+        name: 'ContainerControls',
+        path: 'organisms/landing-editor/ContainerControls',
+        level: 'organism',
+        category: 'Landing',
+        useWhen:
+            'Los controles de contenedores del lienzo del constructor: el hueco vacío de una columna con botones redondos de icono, el control para agregar un contenedor (línea fina o área punteada) y el selector de estructuras',
+        avoidFor: 'Usarlo fuera del lienzo del editor de landings',
+        preview: 'none',
+    },
+    {
+        name: 'LayersPanel',
+        path: 'organisms/landing-editor/LayersPanel',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'El navegador de capas del constructor: el árbol de bloques y contenedores de la landing, para seleccionar cualquiera',
+        avoidFor: 'Usarlo fuera del editor de landings',
         preview: 'none',
     },
     {

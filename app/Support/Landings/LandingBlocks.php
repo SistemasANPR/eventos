@@ -46,7 +46,7 @@ final class LandingBlocks
         $categories = [];
 
         foreach ($blocks as $index => $block) {
-            $cleaned = self::cleanBlock($event, $block, "blocks.{$index}", $currentIds, $used, $errors, $categories, $forCall, false);
+            $cleaned = self::cleanBlock($event, $block, "blocks.{$index}", $currentIds, $used, $errors, $categories, $forCall, false, 0);
 
             if ($cleaned !== null) {
                 $clean[] = $cleaned;
@@ -92,7 +92,8 @@ final class LandingBlocks
 
     /**
      * Valida y normaliza un bloque, de nivel superior o dentro de una columna (`$nested`); un `columns` valida además cada
-     * uno de los bloques de sus dos columnas con estas mismas reglas. `null` si lo que llega no es un bloque ni de un tipo válido
+     * uno de los bloques de sus columnas con estas mismas reglas. `$level` son los niveles de contenedores que ya lo envuelven (0 en el
+     * nivel superior): un contenedor dentro de otro solo cabe hasta `LandingColumns::MAX_NESTING`. `null` si lo que llega no es un bloque ni de un tipo válido
      * (el error ya quedó en `$errors`).
      *
      * @param  list<string>  $currentIds
@@ -101,7 +102,7 @@ final class LandingBlocks
      * @param  array<string, array{0: string, 1: string}>  $categories
      * @return array<string, mixed>|null
      */
-    private static function cleanBlock(Event $event, mixed $block, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall, bool $nested): ?array
+    private static function cleanBlock(Event $event, mixed $block, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall, bool $nested, int $level): ?array
     {
         if (! is_array($block) || array_is_list($block)) {
             $errors[$path] = self::message('landings.errors.invalid');
@@ -111,7 +112,7 @@ final class LandingBlocks
 
         $type = is_string($block['type'] ?? null) ? LandingBlockType::tryFrom($block['type']) : null;
 
-        if ($type === null || (! $forCall && $type->isForCall()) || ($forCall && $type->isChrome()) || ($nested && ! LandingColumns::accepts($type, $forCall))) {
+        if ($type === null || (! $forCall && $type->isForCall()) || ($forCall && $type->isChrome()) || ($nested && ! LandingColumns::acceptsAt($type, $forCall, $level))) {
             $errors["{$path}.type"] = self::message('landings.errors.block_type');
 
             return null;
@@ -149,7 +150,7 @@ final class LandingBlocks
         }
 
         if ($type === LandingBlockType::Columns) {
-            $content['columns'] = self::cleanColumns($event, $block['columns'] ?? null, "{$path}.columns", $currentIds, $used, $errors, $categories, $forCall);
+            $content['columns'] = self::cleanColumns($event, $block['columns'] ?? null, "{$path}.columns", $currentIds, $used, $errors, $categories, $forCall, $level + 1);
         }
 
         return ['id' => self::resolveId($block['id'] ?? null, $currentIds, $used), 'type' => $type->value, ...$content];
@@ -164,7 +165,7 @@ final class LandingBlocks
      * @param  array<string, array{0: string, 1: string}>  $categories
      * @return list<array{blocks: list<array<string, mixed>>}>
      */
-    private static function cleanColumns(Event $event, mixed $columns, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall): array
+    private static function cleanColumns(Event $event, mixed $columns, string $path, array $currentIds, array &$used, array &$errors, array &$categories, bool $forCall, int $level): array
     {
         if (! is_array($columns) || ! array_is_list($columns) || count($columns) < LandingColumns::MIN_COLUMNS || count($columns) > LandingColumns::MAX_COLUMNS) {
             $errors[$path] = self::message('landings.errors.invalid');
@@ -199,7 +200,7 @@ final class LandingBlocks
                 $errors["{$columnPath}.blocks"] = self::message('landings.errors.too_many', ['max' => LandingColumns::MAX_BLOCKS_PER_COLUMN]);
             } else {
                 foreach ($inner as $index => $child) {
-                    $cleaned = self::cleanBlock($event, $child, "{$columnPath}.blocks.{$index}", $currentIds, $used, $errors, $categories, $forCall, true);
+                    $cleaned = self::cleanBlock($event, $child, "{$columnPath}.blocks.{$index}", $currentIds, $used, $errors, $categories, $forCall, true, $level);
 
                     if ($cleaned !== null) {
                         $blocks[] = $cleaned;

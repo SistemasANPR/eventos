@@ -41,9 +41,11 @@ use Illuminate\Support\Str;
  */
 final class LandingBlockRules
 {
-    public const MAX_BLOCKS = 30;
+    /** Bloques por landing, los de dentro de los contenedores incluidos (plan 038, DA-10: antes 30). */
+    public const MAX_BLOCKS = LandingNodes::MAX_NODES;
 
-    public const MAX_DRAFT_BYTES = 131_072;
+    /** Tamaño del borrador en JSON (plan 038, DA-10: antes 128 KB). */
+    public const MAX_DRAFT_BYTES = LandingNodes::MAX_BYTES;
 
     public const MAX_IMAGES = 20;
 
@@ -406,7 +408,8 @@ final class LandingBlockRules
                 $child = (array) $child;
                 $type = LandingBlockType::tryFrom((string) ($child['type'] ?? ''));
 
-                if ($type !== null && $type->isNestable()) {
+                // Cabe lo anidable y otro contenedor (plan 038, F1); la profundidad ya la validó el servidor al guardar.
+                if ($type !== null && ($type->isNestable() || $type === LandingBlockType::Columns)) {
                     $id = (string) ($child['id'] ?? "{$keyPrefix}-{$position}-".count($blocks));
                     $blocks[] = ['id' => $id, 'type' => $type->value, ...self::present($type, $child, $locales, $imageUrl, $id)];
                 }

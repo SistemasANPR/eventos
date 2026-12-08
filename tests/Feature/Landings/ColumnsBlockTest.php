@@ -181,13 +181,12 @@ it('CA-033-35: a nested block keeps its identity between saves; an id invented b
         ->and($clean[0]['columns'][0]['blocks'][1]['id'])->not->toBe($forged);
 });
 
-it('CA-033-36: a column rejects what does not fit in it: cover, header, footer and another columns block (depth 1)', function (): void {
+it('CA-033-36: a column rejects what does not fit in it: cover, header and footer', function (): void {
     $event = colEvent();
     $hero = ['type' => 'hero', 'title' => ['es' => 'Portada']];
 
     expect(colErrors($event, [colBlock([$hero])]))->toHaveKey('blocks.0.columns.0.blocks.0.type')
         ->and(colErrors($event, [colBlock([], [['type' => 'site_header', 'brand' => ['es' => 'X']]])]))->toHaveKey('blocks.0.columns.1.blocks.0.type')
-        ->and(colErrors($event, [colBlock([colBlock()])]))->toHaveKey('blocks.0.columns.0.blocks.0.type')
         ->and(colErrors($event, [colBlock([['type' => 'iframe']])]))->toHaveKey('blocks.0.columns.0.blocks.0.type')
         // Una sección de convocatoria solo en la landing de una convocatoria.
         ->and(colErrors($event, [colBlock([['type' => 'call_axes']])]))->toHaveKey('blocks.0.columns.0.blocks.0.type')
@@ -246,14 +245,14 @@ it('CA-033-36: a column takes only the keys id and blocks, and at most six block
         ->and(colErrors($event, [colBlock(array_fill(0, 6, ['type' => 'spacer']), array_fill(0, 6, ['type' => 'spacer']))]))->toBe([]);
 });
 
-it('CA-033-37: the blocks inside the columns count against the 30 blocks of the landing', function (): void {
+it('CA-038-16: the blocks inside the columns count against the 200 blocks of the landing', function (): void {
     $event = colEvent();
 
-    // 27 de nivel superior + «Dos columnas» + 3 dentro = 31.
-    $blocks = [...array_fill(0, 27, ['type' => 'spacer']), colBlock(array_fill(0, 3, ['type' => 'spacer']))];
+    // 197 de nivel superior + «Dos columnas» + 3 dentro = 201.
+    $blocks = [...array_fill(0, 197, ['type' => 'spacer']), colBlock(array_fill(0, 3, ['type' => 'spacer']))];
 
-    expect(colErrors($event, $blocks)['blocks'])->toContain('30')
-        ->and(colErrors($event, [...array_fill(0, 27, ['type' => 'spacer']), colBlock(array_fill(0, 2, ['type' => 'spacer']))]))->toBe([]);
+    expect(colErrors($event, $blocks)['blocks'])->toContain('200')
+        ->and(colErrors($event, [...array_fill(0, 197, ['type' => 'spacer']), colBlock(array_fill(0, 2, ['type' => 'spacer']))]))->toBe([]);
 });
 
 it('CA-033-37: a nested category counts against the 12 of the landing and must belong to THIS event', function (): void {

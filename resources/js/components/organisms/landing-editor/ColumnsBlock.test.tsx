@@ -113,7 +113,7 @@ describe('columns container: editor', () => {
 
         expect(screen.getAllByRole('group', { name: /canvas.column_label/ })).toHaveLength(2);
         expect(gap(0)).toHaveTextContent('landing_editor.canvas.column_add');
-        expect(gap(0)).toHaveTextContent('landing_editor.canvas.column_empty');
+        expect(screen.getByTestId('column-slot-1-0')).toHaveTextContent('landing_editor.canvas.slot_hint');
         expect(gap(1)).toBeEnabled();
         gap(0).focus();
         expect(gap(0)).toHaveFocus();
@@ -128,9 +128,9 @@ describe('columns container: editor', () => {
         const library = within(screen.getByRole('region', { name: 'landing_editor.library.title' }));
 
         expect(library.getByRole('button', { name: /^Texto/ })).toBeInTheDocument();
-        // La portada y otro contenedor no caben en una columna.
+        // La portada no cabe en una columna; otro contenedor sí (plan 038, hasta 4 niveles).
         expect(library.queryByRole('button', { name: /^Portada/ })).toBeNull();
-        expect(library.queryByRole('button', { name: /^Columnas/ })).toBeNull();
+        expect(library.getByRole('button', { name: /^Columnas/ })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'landing_editor.library.target_cancel' }));
 

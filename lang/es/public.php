@@ -414,6 +414,7 @@ return [
             'column_empty' => 'Columna vacía',
             'column_add' => 'Agregar bloque aquí',
             'column_full' => 'Columna llena',
+            'slot_hint' => 'Agrega aquí un widget',
             'actions' => 'Acciones del bloque «:block»',
         ],
         'confirm' => [
@@ -830,6 +831,27 @@ return [
             'switch' => 'Cambiar de panel',
             'settings' => 'Ajustes',
             'library' => 'Biblioteca',
+            'layers' => 'Capas',
+        ],
+        'container' => [
+            'structures' => 'Estructuras de contenedor',
+            'structure' => [
+                'one' => '1 columna',
+                'two' => '2 iguales',
+                'three' => '3 columnas',
+                'four' => '4 columnas',
+                'thirty_seventy' => '30 / 70',
+                'seventy_thirty' => '70 / 30',
+            ],
+            'add' => 'Agregar un contenedor',
+            'choose_structure' => 'Elegir la estructura del contenedor',
+            'zone_hint' => 'Agrega un contenedor para empezar a colocar widgets.',
+            'nest' => 'Agregar un contenedor dentro de esta columna',
+        ],
+        'layers' => [
+            'title' => 'Capas',
+            'hint' => 'Los bloques de la landing y lo que va dentro de cada contenedor. Elige uno para seleccionarlo.',
+            'empty' => 'La landing no tiene bloques.',
         ],
         'status' => [
             'clean' => 'Todo está publicado.',
