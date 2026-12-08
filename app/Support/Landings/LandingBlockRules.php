@@ -41,9 +41,11 @@ use Illuminate\Support\Str;
  */
 final class LandingBlockRules
 {
-    public const MAX_BLOCKS = 30;
+    /** Bloques por landing, los de dentro de los contenedores incluidos (plan 038, DA-10: antes 30). */
+    public const MAX_BLOCKS = LandingNodes::MAX_NODES;
 
-    public const MAX_DRAFT_BYTES = 131_072;
+    /** Tamaño del borrador en JSON (plan 038, DA-10: antes 128 KB). */
+    public const MAX_DRAFT_BYTES = LandingNodes::MAX_BYTES;
 
     public const MAX_IMAGES = 20;
 
@@ -190,6 +192,23 @@ final class LandingBlockRules
             ],
             LandingBlockType::Spacer => [
                 'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+            ],
+            LandingBlockType::Button => [
+                // Contenido: etiqueta por idioma y enlace (https o un ancla `#nombre` de la misma página).
+                'label' => ['kind' => 'text', 'max' => 60, 'required' => true],
+                'url' => ['kind' => 'link', 'required' => true],
+                'newTab' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Estilo: opciones cerradas sobre los tokens del tema.
+                'variant' => ['kind' => 'enum', 'values' => ['primary', 'secondary'], 'default' => 'primary'],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'fullWidth' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Avanzado: margen vertical de la escala cerrada y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
             ],
             LandingBlockType::SiteHeader => [
                 'brand' => ['kind' => 'text', 'max' => 60, 'required' => true],
@@ -406,7 +425,8 @@ final class LandingBlockRules
                 $child = (array) $child;
                 $type = LandingBlockType::tryFrom((string) ($child['type'] ?? ''));
 
-                if ($type !== null && $type->isNestable()) {
+                // Cabe lo anidable y otro contenedor (plan 038, F1); la profundidad ya la validó el servidor al guardar.
+                if ($type !== null && ($type->isNestable() || $type === LandingBlockType::Columns)) {
                     $id = (string) ($child['id'] ?? "{$keyPrefix}-{$position}-".count($blocks));
                     $blocks[] = ['id' => $id, 'type' => $type->value, ...self::present($type, $child, $locales, $imageUrl, $id)];
                 }

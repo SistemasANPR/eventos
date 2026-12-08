@@ -1,0 +1,65 @@
+import type { WidgetIconName } from '@/components/atoms/WidgetIcon';
+import type { LandingBlockType } from '@/types/landing';
+
+/** El icono de cada tipo de bloque en el panel de widgets, en las capas y en el lienzo del constructor (plan 038). */
+const ICONS: Record<LandingBlockType, WidgetIconName> = {
+    hero: 'hero',
+    rich_text: 'text',
+    html_text: 'code',
+    event_info: 'calendar',
+    calls: 'megaphone',
+    tracks: 'tag',
+    category: 'tag',
+    sponsors: 'handshake',
+    faq: 'question',
+    image_gallery: 'image',
+    columns: 'container',
+    button: 'button',
+    spacer: 'spacer',
+    site_header: 'hero',
+    site_footer: 'hero',
+    call_hero: 'hero',
+    call_dates: 'calendar',
+    call_axes: 'tag',
+    call_requirements: 'list',
+    call_steps: 'steps',
+    call_promos: 'megaphone',
+};
+
+export function widgetIconFor(type: LandingBlockType): WidgetIconName {
+    return ICONS[type];
+}
+
+/** Una tarjeta del panel «Elementos»: un tipo de bloque, una estructura de contenedor o un widget que aún no existe. */
+export interface WidgetCard {
+    id: string;
+    icon: WidgetIconName;
+    /** Clave de i18n del nombre. */
+    labelKey: string;
+    /** El tipo de bloque que agrega; sin él (ni `structure`) el widget es «Próximamente». */
+    type?: LandingBlockType;
+    /** La estructura de contenedor que agrega (`COLUMN_STRUCTURES`). */
+    structure?: 'one' | 'three';
+}
+
+/** Disposición (plan 038, F2): «Contenedor» es una columna; «Grid» arranca con tres. */
+export const LAYOUT_WIDGETS: readonly WidgetCard[] = [
+    { id: 'container', icon: 'container', labelKey: 'landing_editor.library.widget.container', structure: 'one' },
+    { id: 'grid', icon: 'grid', labelKey: 'landing_editor.library.widget.grid', structure: 'three' },
+];
+
+/**
+ * Básico (plan 038, F2), en el orden de Elementor. Los widgets sin `type` se muestran deshabilitados con «Próximamente» hasta que
+ * lleguen sus fases (encabezado, imagen suelta, video, separador, mapa, icono); «Editor de texto», «Botón» y «Espaciador» ya existen.
+ */
+export const BASIC_WIDGETS: readonly WidgetCard[] = [
+    { id: 'heading', icon: 'heading', labelKey: 'landing_editor.library.widget.heading' },
+    { id: 'image', icon: 'image', labelKey: 'landing_editor.library.widget.image' },
+    { id: 'html_text', icon: 'code', labelKey: 'landing_editor.block.html_text', type: 'html_text' },
+    { id: 'video', icon: 'video', labelKey: 'landing_editor.library.widget.video' },
+    { id: 'button', icon: 'button', labelKey: 'landing_editor.block.button', type: 'button' },
+    { id: 'divider', icon: 'divider', labelKey: 'landing_editor.library.widget.divider' },
+    { id: 'spacer', icon: 'spacer', labelKey: 'landing_editor.block.spacer', type: 'spacer' },
+    { id: 'map', icon: 'map', labelKey: 'landing_editor.library.widget.map' },
+    { id: 'icon', icon: 'star', labelKey: 'landing_editor.library.widget.icon' },
+];

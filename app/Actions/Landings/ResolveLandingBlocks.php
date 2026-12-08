@@ -51,6 +51,7 @@ use Illuminate\Support\Arr;
  * - `faq`: `title` e `items: [{question, answerHtml}]`.
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
+ * - `button` (plan 038, F2): `label`, `url`, `newTab`, `variant`, `size`, `align`, `fullWidth`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite sin etiqueta o sin enlace.
  * - `site_header` (plan 033, DA-10): `brand`, `tagline`, `url`, `logoUrl`, `style`, `links: [{label, url}]`, `cta: {label, url}|null`
  *   y `calls: [{label, url}]` (las convocatorias del menú); `site_footer`: `title`, `text`, `links`, `cta` y `copyright`.
  * - `columns` (plan 033, DA-12, «Columnas / Contenedor»): `ratio` (solo con dos columnas), `valign`, `gap` y `columns: [{blocks}, ...]` (de 1 a 4), cada bloque ya resuelto como uno de nivel superior.
@@ -85,7 +86,7 @@ final class ResolveLandingBlocks
 
     /**
      * Un bloque, de nivel superior o dentro de una columna (`$nested`). `null` si no se muestra: tipo desconocido, sección
-     * de convocatoria sin convocatoria, categoría que ya no existe o, dentro de una columna, un tipo que ahí no cabe.
+     * de convocatoria sin convocatoria, categoría que ya no existe o, dentro de una columna, un tipo que ahí no cabe (cabe otro contenedor).
      *
      * @param  array<string, mixed>  $block
      * @param  Closure(string): ?string  $imageUrl
@@ -96,7 +97,7 @@ final class ResolveLandingBlocks
     {
         $type = LandingBlockType::tryFrom((string) ($block['type'] ?? ''));
 
-        if ($type === null || ($nested && ! $type->isNestable())) {
+        if ($type === null || ($nested && ! $type->isNestable() && $type !== LandingBlockType::Columns)) {
             return null;
         }
 
@@ -117,6 +118,13 @@ final class ResolveLandingBlocks
 
             // Una categoría que ya no existe (o que no es de este evento) no se muestra: el bloque se omite sin romper la página.
             return $category === null ? null : $base + $category;
+        }
+
+        if ($type === LandingBlockType::Button) {
+            $button = $this->buttonBlock($event, $block, $locale);
+
+            // Un botón sin etiqueta o sin enlace no se muestra: sería un botón roto.
+            return $button === null ? null : $base + $button;
         }
 
         if ($type === LandingBlockType::Sponsors) {
@@ -682,6 +690,33 @@ final class ResolveLandingBlocks
 
         $anchor = $block['anchor'] ?? null;
         $out['anchor'] = is_string($anchor) && $anchor !== '' ? $anchor : null;
+
+        return $out;
+    }
+
+    /**
+     * El widget Botón (plan 038, F2): etiqueta en el idioma pedido, enlace (https o ancla) y sus opciones cerradas con el valor por
+     * defecto cuando faltan. `null` sin etiqueta o sin enlace.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function buttonBlock(Event $event, array $block, string $locale): ?array
+    {
+        $label = $this->text($event, $block['label'] ?? null, $locale);
+        $url = $this->link($block['url'] ?? null);
+
+        if ($label === '' || $url === null) {
+            return null;
+        }
+
+        $out = ['label' => $label, 'url' => $url];
+
+        foreach (LandingBlockRules::schema(LandingBlockType::Button) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
 
         return $out;
     }

@@ -328,8 +328,8 @@ describe('LandingEditor', () => {
         expect(screen.getByTestId('announcer')).toHaveTextContent('Texto añadido en la posición 2 de 3');
     });
 
-    it('CA-022-10: stops offering blocks at the limit of 30', async () => {
-        const full = Array.from({ length: 30 }, (_, index) => spacer(`s${index}`));
+    it('CA-038-16: stops offering blocks at the limit of 200', async () => {
+        const full = Array.from({ length: 200 }, (_, index) => spacer(`s${index}`));
         const { user } = setup(full);
 
         await user.click(screen.getByRole('button', { name: 'landing_editor.side.library' }));
@@ -337,10 +337,10 @@ describe('LandingEditor', () => {
         const library = screen.getByRole('region', {
             name: 'landing_editor.library.title',
         });
-        const additions = within(library).getAllByRole('button');
+        const additions = within(library).getAllByTestId(/^widget-/);
 
-        // Doce tipos (con los de categoría y patrocinadores): el encabezado y el pie son fijos y ya no salen de la biblioteca.
-        expect(additions).toHaveLength(12);
+        // 20 tarjetas (2 de disposición, 9 básicas y 9 del evento); el encabezado y el pie son fijos y no salen del panel.
+        expect(additions).toHaveLength(20);
         additions.forEach((add) => expect(add).toBeDisabled());
     });
 

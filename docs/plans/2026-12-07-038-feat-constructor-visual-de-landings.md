@@ -142,6 +142,7 @@ Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
 - **CA-038-16:** *Dado* un borrador mayor que el límite o con más de 200 nodos, *cuando* se guarda, *entonces* se rechaza con mensaje claro.
 - **CA-038-17:** *Dado* el panel de widgets, *cuando* se navega solo con teclado, *entonces* se puede abrir, buscar, agregar y mover un widget con foco visible y nombres accesibles (AA).
   Manual: recorrer con Tab y lector de pantalla.
+- **CA-038-24:** *Dado* el widget Botón, *cuando* se agrega (desde el panel Elementos o el botón redondo del hueco vacío) y se guarda, *entonces* lleva texto por idioma y enlace https o ancla, estilo, tamaño, alineación, ancho completo, margen y ocultar por dispositivo, todo de listas cerradas; con «pestaña nueva» el enlace sale con `target="_blank"` y `rel="noopener noreferrer"`, y un botón sin enlace no se publica (`ButtonBlockTest`, `ElementsPanel.test.tsx`).
 - **CA-038-18:** *Dado* una landing publicada, *cuando* se restaura una versión del historial, *entonces* el borrador toma esos bloques y queda registrada en la auditoría.
 
 ## 8. Riesgos
@@ -164,8 +165,8 @@ Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
 | F0 | f9d0f26 | 2026-12-07 | Widget `html_text` conciliado (CA-038-19..23); esquema v2 como lectura `LandingNodes::fromBlocks` sin migrar datos (CA-038-1); limites v2 declarados (200 nodos, profundidad 4, 512 KB) y aplicados desde F1. |
-| F1 | pendiente | | |
-| F2 | pendiente | | |
+| F1 | 8411dc5 | 2026-12-08 | Contenedores anidados hasta 4 niveles (un contenedor dentro de la columna de otro; CA-038-4), limites v2 aplicados en servidor y en la base (200 bloques, 512 KB; migracion `2026_12_08_200000`, reversible; CA-038-16), hueco vacio punteado con botones redondos de icono, selector de estructuras (1, 2 iguales, 3, 4, 30/70, 70/30; CA-038-3), agregar contenedor entre secciones, bajo la ultima y en una landing vacia (CA-038-5) y navegador de capas. Decision: la profundidad 4 cuenta niveles de CONTENEDORES (no nodos del arbol); la distincion flex / grid queda para F4 (hoy todo contenedor es una rejilla de 1 a 4 columnas). |
+| F2 | 8edcd00 | 2026-12-08 | Panel «Elementos» oscuro (excepcion acotada `--color-editor-*`, DA-7) con busqueda, pestanas Widgets/Globales, secciones Disposicion (Contenedor = 1 columna, Grid = 3) y Basico (Editor de texto, Boton, Espaciador; Encabezado, Imagen, Video, Separador, Google Maps e Icono como «Proximamente» deshabilitados), tarjetas con icono SVG propio; widget **Boton** nuevo (`button`, anidable; texto, enlace, estilo, tamano, alineacion, ancho completo, pestana nueva segura, margen y ocultar por dispositivo; CA-038-24) y boton redondo «Boton» en el hueco vacio. Pendiente a proposito: arrastrar desde el panel (F3), pestana Globales vacia, pestanas Disposicion/Estilo/Avanzado para todos los widgets (necesitan el esquema de estilo de F4; Boton y Editor de texto ya usan Contenido/Estilo/Avanzado). |
 | F3 | pendiente | | |
 | F4 | pendiente | | |
 | F5 | pendiente | | |

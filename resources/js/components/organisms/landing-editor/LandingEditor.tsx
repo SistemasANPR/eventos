@@ -5,21 +5,28 @@ import { ConfirmBar } from '@/components/molecules/ConfirmBar';
 import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { BlockLibrary } from '@/components/organisms/landing-editor/BlockLibrary';
 import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockSettingsPanel';
+import { AddContainerControl } from '@/components/organisms/landing-editor/ContainerControls';
 import { CallSettingsForm } from '@/components/organisms/landing-editor/CallSettingsForm';
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
+import { LayersPanel } from '@/components/organisms/landing-editor/LayersPanel';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
 import {
     addToColumn,
     canAddBlock,
     canAddToColumn,
-    chromeBounds,
+    canDuplicateBlock,
+    canNestContainer,
+    COLUMN_STRUCTURES,
+    type ColumnStructure,
     createBlock,
+    createContainer,
     duplicateBlock,
     duplicateInColumn,
     errorPathOf,
     idAtPath,
+    insertIndexAfter,
     isChromeBlock,
-    isNestableBlock,
+    isColumnChild,
     locateBlock,
     moveBlock,
     moveInColumn,
@@ -34,6 +41,7 @@ import { blockLabelKey } from '@/lib/landing-draft';
 import { createTranslate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type {
+    ColumnChild,
     LandingBlockDraft,
     LandingBlockType,
     LandingEditorApi,
@@ -59,7 +67,7 @@ type Status =
 
 type Confirmation = { kind: 'remove'; blockId: string } | { kind: 'discard' } | { kind: 'template' };
 
-type SidePanel = 'settings' | 'library';
+type SidePanel = 'settings' | 'library' | 'layers';
 
 const VIEWPORTS: readonly Viewport[] = ['mobile', 'tablet', 'desktop'];
 
@@ -191,13 +199,13 @@ export function LandingEditor({
         const location = locateBlock(blocks, blockId);
 
         if (location !== null && location.parent !== null) {
-            if (!canAddToColumn(blocks, location.parent.id, location.column) || typesAtLimit(blocks).includes(location.block.type)) {
+            if (!canAddToColumn(blocks, location.parent.id, location.column) || !canDuplicateBlock(blocks, location.block)) {
                 return;
             }
 
             const next = duplicateInColumn(blocks, blockId);
             // La copia queda justo debajo del original, en su misma columna.
-            const parent = next.find((block) => block.id === location.parent?.id);
+            const parent = locateBlock(next, location.parent.id)?.block;
             const copy = parent?.type === 'columns' ? parent.columns[location.column]?.blocks[location.index + 1] : undefined;
 
             setBlocks(next);
@@ -214,7 +222,7 @@ export function LandingEditor({
         const index = blocks.findIndex((block) => block.id === blockId);
         const source = blocks[index];
 
-        if (source === undefined || !canAdd || isChromeBlock(source) || typesAtLimit(blocks).includes(source.type)) {
+        if (source === undefined || !canAdd || isChromeBlock(source) || !canDuplicateBlock(blocks, source)) {
             return;
         }
 
@@ -236,7 +244,7 @@ export function LandingEditor({
         if (location !== null && location.parent !== null) {
             const parentId = location.parent.id;
             const next = removeFromColumn(blocks, blockId);
-            const parent = next.find((block) => block.id === parentId);
+            const parent = locateBlock(next, parentId)?.block;
             const siblings = parent?.type === 'columns' ? (parent.columns[location.column]?.blocks ?? []) : [];
             // Tras quitarlo, el foco va al bloque vecino de su columna o, si no queda ninguno, al propio «Dos columnas».
             const neighbourId = siblings[Math.min(location.index, siblings.length - 1)]?.id ?? parentId;
@@ -294,6 +302,48 @@ export function LandingEditor({
         }
     };
 
+    /** Agrega `created` al final de una columna, lo selecciona y anuncia la posición. */
+    const insertIntoColumn = (created: ColumnChild, columnsId: string, column: number): void => {
+        const parent = locateBlock(blocks, columnsId)?.block;
+        const position = parent?.type === 'columns' ? (parent.columns[column]?.blocks.length ?? 0) : 0;
+
+        setBlocks(addToColumn(blocks, columnsId, column, created));
+        setAddTarget(null);
+        setSelectedId(created.id);
+        setSidePanel('settings');
+        focusBlock(created.id);
+        setAnnouncement(
+            t('landing_editor.announce.added_to_column', {
+                block: blockName(created),
+                column: String(column + 1),
+                position: String(position + 1),
+                total: String(position + 1),
+            }),
+        );
+    };
+
+    /** Agrega un widget directamente a una columna vacía (los botones redondos del hueco, como «Botón»). */
+    const handleAddWidget = (columnsId: string, column: number, type: LandingBlockType): void => {
+        const created = createBlock(type, locales);
+
+        if (!canAddToColumn(blocks, columnsId, column) || !isColumnChild(created) || typesAtLimit(blocks).includes(type)) {
+            return;
+        }
+
+        insertIntoColumn(created, columnsId, column);
+    };
+
+    /** Elegir una estructura en el panel: con un hueco elegido entra anidada en él; sin hueco, como sección tras la seleccionada. */
+    const handleAddStructure = (structure: ColumnStructure): void => {
+        if (addTarget !== null) {
+            handleNestContainer(addTarget.columnsId, addTarget.column, structure);
+
+            return;
+        }
+
+        handleAddContainer(structure, selectedIndex === -1 ? null : selectedIndex);
+    };
+
     const handleAdd = (type: LandingBlockType): void => {
         if (!canAdd || typesAtLimit(blocks).includes(type)) {
             return;
@@ -308,42 +358,56 @@ export function LandingEditor({
 
         // Con un hueco elegido, el bloque entra al final de esa columna (solo lo que cabe en una columna).
         if (addTarget !== null) {
-            if (addTargetFull || !isNestableBlock(created)) {
+            if (addTargetFull || !isColumnChild(created) || (created.type === 'columns' && !canNestContainer(blocks, addTarget.columnsId))) {
                 return;
             }
 
-            const parent = blocks.find((block) => block.id === addTarget.columnsId);
-            const position = parent?.type === 'columns' ? (parent.columns[addTarget.column]?.blocks.length ?? 0) : 0;
-
-            setBlocks(addToColumn(blocks, addTarget.columnsId, addTarget.column, created));
-            setAddTarget(null);
-            setSelectedId(created.id);
-            setSidePanel('settings');
-            focusBlock(created.id);
-            setAnnouncement(
-                t('landing_editor.announce.added_to_column', {
-                    block: blockName(created),
-                    column: String(addTarget.column + 1),
-                    position: String(position + 1),
-                    total: String(position + 1),
-                }),
-            );
+            insertIntoColumn(created, addTarget.columnsId, addTarget.column);
 
             return;
         }
 
         // Tras el seleccionado o al final, pero siempre entre el encabezado (arriba) y el pie (abajo), que son fijos.
-        const bounds = chromeBounds(blocks);
-        const at = Math.min(
-            Math.max(selectedIndex === -1 ? blocks.length - bounds.bottom : selectedIndex + 1, bounds.top),
-            blocks.length - bounds.bottom,
-        );
+        const at = insertIndexAfter(blocks, selectedIndex === -1 ? null : selectedIndex);
 
         setBlocks([...blocks.slice(0, at), created, ...blocks.slice(at)]);
         setSelectedId(created.id);
         setSidePanel('settings');
         focusBlock(created.id);
         announcePosition('landing_editor.announce.added', created, at, blocks.length + 1);
+    };
+
+    /** Agrega un contenedor con esa estructura tras la sección `afterIndex` (o al final), entre el encabezado y el pie fijos. */
+    const handleAddContainer = (structure: ColumnStructure, afterIndex: number | null): void => {
+        if (!canAdd) {
+            return;
+        }
+
+        const created = createContainer(structure);
+        const at = insertIndexAfter(blocks, afterIndex);
+
+        setBlocks([...blocks.slice(0, at), created, ...blocks.slice(at)]);
+        setSelectedId(created.id);
+        setSidePanel('settings');
+        setAddTarget(null);
+        focusBlock(created.id);
+        announcePosition('landing_editor.announce.added', created, at, blocks.length + 1);
+    };
+
+    /** Agrega un contenedor de una columna dentro de la columna de otro (hasta 4 niveles). */
+    const handleNestContainer = (columnsId: string, column: number, structure: ColumnStructure | undefined = COLUMN_STRUCTURES[0]): void => {
+        if (structure === undefined || !canAddToColumn(blocks, columnsId, column) || !canNestContainer(blocks, columnsId)) {
+            return;
+        }
+
+        const created = createContainer(structure);
+
+        setBlocks(addToColumn(blocks, columnsId, column, created));
+        setAddTarget(null);
+        setSelectedId(created.id);
+        setSidePanel('settings');
+        focusBlock(created.id);
+        announcePosition('landing_editor.announce.added', created, 0, 1);
     };
 
     /** Reemplaza los bloques por la plantilla de convocatoria; queda como cambio sin guardar y «Descartar» lo revierte. */
@@ -592,7 +656,10 @@ export function LandingEditor({
                     )}
                     <div className="min-w-0 rounded-lg border border-border bg-bg p-3 sm:p-6">
                         {blocks.length === 0 ? (
-                            <p className="text-base text-text-muted">{t('landing_editor.canvas.empty')}</p>
+                            <div className="flex flex-col gap-3">
+                                <p className="text-base text-text-muted">{t('landing_editor.canvas.empty')}</p>
+                                <AddContainerControl variant="zone" isDisabled={!canAdd} onAdd={(structure) => handleAddContainer(structure, null)} t={t} />
+                            </div>
                         ) : (
                             <EditorCanvas
                                 blocks={blocks}
@@ -608,6 +675,9 @@ export function LandingEditor({
                                 onDuplicate={handleDuplicate}
                                 onRemove={(blockId) => setConfirmation({ kind: 'remove', blockId })}
                                 onAddToColumn={handleAddToColumn}
+                                onNestContainer={handleNestContainer}
+                                onAddWidget={handleAddWidget}
+                                onAddContainer={handleAddContainer}
                                 t={t}
                             />
                         )}
@@ -619,7 +689,7 @@ export function LandingEditor({
                     className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4"
                 >
                     <div role="group" aria-label={t('landing_editor.side.switch')} className="flex gap-2">
-                        {(['settings', 'library'] as const).map((option) => (
+                        {(['settings', 'library', 'layers'] as const).map((option) => (
                             <button
                                 key={option}
                                 type="button"
@@ -653,13 +723,24 @@ export function LandingEditor({
                             {t('landing_editor.call_settings.back')}
                         </button>
                     )}
-                    {sidePanel === 'library' ? (
+                    {sidePanel === 'layers' ? (
+                        <LayersPanel
+                            blocks={blocks}
+                            selectedId={selectedId}
+                            onSelect={(blockId) => {
+                                setSelectedId(blockId);
+                                setAddTarget(null);
+                            }}
+                            t={t}
+                        />
+                    ) : sidePanel === 'library' ? (
                         <BlockLibrary
                             kind={kind}
                             canAdd={canAdd && !addTargetFull}
                             disabledTypes={typesAtLimit(blocks)}
                             onAdd={handleAdd}
-                            target={addTarget === null ? null : { column: addTarget.column + 1 }}
+                            onAddStructure={handleAddStructure}
+                            target={addTarget === null ? null : { column: addTarget.column + 1, canNestContainer: canNestContainer(blocks, addTarget.columnsId) }}
                             onCancelTarget={() => setAddTarget(null)}
                             onApplyTemplate={template === null ? undefined : () => setConfirmation({ kind: 'template' })}
                             t={t}

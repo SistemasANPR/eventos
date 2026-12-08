@@ -42,9 +42,9 @@ function landingErrors(Event $event, array $blocks): array
     return [];
 }
 
-it('CA-022-9: the block types are exactly the whitelist (twelve of the event, the site header and footer and six sections of a call, plan 033)', function (): void {
+it('CA-022-9: the block types are exactly the whitelist (thirteen of the event, the site header and footer and six sections of a call, plan 033)', function (): void {
     expect(LandingBlockType::values())->toBe([
-        'hero', 'rich_text', 'html_text', 'event_info', 'calls', 'tracks', 'category', 'sponsors', 'faq', 'image_gallery', 'spacer', 'columns', 'site_header', 'site_footer',
+        'hero', 'rich_text', 'html_text', 'event_info', 'calls', 'tracks', 'category', 'sponsors', 'faq', 'image_gallery', 'spacer', 'button', 'columns', 'site_header', 'site_footer',
         'call_hero', 'call_dates', 'call_axes', 'call_requirements', 'call_steps', 'call_promos',
     ]);
 });
@@ -107,8 +107,8 @@ it('CA-022-9: a columns block takes 1 to 4 columns, each one a list of blocks (p
         ->toHaveKey('blocks.0.columns.0.blocks.0.html.es');
 });
 
-it('CA-022-10: more than 30 blocks are rejected naming the limit', function (): void {
-    $errors = landingErrors(landingEvent(), array_fill(0, 31, ['type' => 'spacer']));
+it('CA-038-16: more than 200 blocks are rejected naming the limit', function (): void {
+    $errors = landingErrors(landingEvent(), array_fill(0, 201, ['type' => 'spacer']));
 
     expect($errors['blocks'])->toContain((string) LandingBlockRules::MAX_BLOCKS);
 });
@@ -131,10 +131,10 @@ it('CA-022-10: more than 20 distinct images in the landing are rejected', functi
     expect(landingErrors(landingEvent(), [$gallery(), $gallery()]))->toHaveKey('blocks');
 });
 
-it('CA-022-10: a draft above 128 KB is rejected', function (): void {
+it('CA-038-16: a draft above 512 KB is rejected', function (): void {
     $block = fn (): array => ['type' => 'rich_text', 'html' => ['es' => '<p>'.str_repeat('a', 4_900).'</p>', 'en' => '<p>'.str_repeat('b', 4_900).'</p>']];
 
-    expect(landingErrors(landingEvent(), array_map($block, range(1, 14))))->toHaveKey('blocks');
+    expect(landingErrors(landingEvent(), array_map($block, range(1, 56))))->toHaveKey('blocks');
 });
 
 it('CA-022-10: a rich text above 5000 characters is rejected', function (): void {

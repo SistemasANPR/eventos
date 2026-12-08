@@ -10,6 +10,7 @@ import {
     CallStepsSection,
     type CallRenderContext,
 } from '@/components/organisms/call-landing/CallBlocks';
+import { LandingButtonBlock } from '@/components/organisms/landing/LandingButtonBlock';
 import { LandingCallsBlock } from '@/components/organisms/landing/LandingCallsBlock';
 import { LandingCategoryBlock } from '@/components/organisms/landing/LandingCategoryBlock';
 import { LandingColumnsBlock } from '@/components/organisms/landing/LandingColumnsBlock';
@@ -152,6 +153,8 @@ function renderEventBlock(
             return <LandingFaqBlock block={block} t={t} />;
         case 'image_gallery':
             return <LandingGalleryBlock block={block} />;
+        case 'button':
+            return <LandingButtonBlock block={block} t={t} />;
         case 'spacer':
             return <LandingSpacerBlock block={block} />;
         case 'columns':

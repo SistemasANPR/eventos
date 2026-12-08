@@ -39,6 +39,15 @@
     --color-info: #1f46a3;
     --color-info-bg: #eef1fa;
 
+    /* Panel «Elementos» oscuro (plan 038, DA-7): excepción acotada; solo lo usa ese panel, el resto del editor sigue en claro. */
+    --color-editor-bg: #1d2530;
+    --color-editor-surface: #2a3441;
+    --color-editor-border: #46546a;
+    --color-editor-text: #f3f6f9;
+    --color-editor-muted: #b8c3cf;
+    --color-editor-accent: #d2dd0a;
+    --color-editor-accent-contrast: #1d2530;
+
     --font-sans: 'Roboto', system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
     --font-display: 'Montserrat', system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 }
