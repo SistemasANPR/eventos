@@ -39,8 +39,8 @@ use Illuminate\Database\Eloquent\Builder;
  * equipo y avisos de privacidad en borrador. Las claves foráneas son restrictivas: el orden va de lo más dependiente al
  * evento. {@see TABLES} enumera todas las tablas con `event_id`; una prueba comprueba que ninguna falte.
  *
- * Un aviso de privacidad PUBLICADO es evidencia inmutable (disparador de la base): el evento que lo tiene no se
- * puede eliminar (`ForbiddenByPublishedNotice`).
+ * Los avisos de privacidad (también los publicados) se borran al final, cuando ya no queda ninguna propuesta que los
+ * haya aceptado (plan 039).
  */
 final class EventEraser
 {
@@ -59,12 +59,6 @@ final class EventEraser
     ];
 
     public function __construct(private readonly SubmissionEraser $submissions) {}
-
-    /** ¿Tiene el evento avisos de privacidad publicados (evidencia que no se puede borrar)? */
-    public static function publishedNotices(Event $event): int
-    {
-        return PrivacyNotice::query()->where('event_id', $event->id)->whereNotNull('published_at')->count();
-    }
 
     public function erase(Event $event): ErasureResult
     {
@@ -108,7 +102,7 @@ final class EventEraser
         Purge::rows(MailTemplate::query()->where('event_id', $id));
         $result->add('decision_batches', Purge::rows(DecisionBatch::query()->where('event_id', $id)));
         Purge::rows(EventAssignment::query()->where('event_id', $id));
-        Purge::rows(PrivacyNotice::query()->where('event_id', $id)->whereNull('published_at'));
+        Purge::rows(PrivacyNotice::query()->where('event_id', $id));
 
         $result->add('events', Purge::rows(Event::query()->whereKey($id)));
 

@@ -21,11 +21,8 @@ use Illuminate\Validation\ValidationException;
  * `org_admin` (`events.delete`) y con confirmación: se escribe el nombre del evento (o `ELIMINAR` si es largo). Una
  * transacción: si algo falla no queda nada a medias; los archivos se borran del disco tras confirmarla.
  *
- * Un evento con un aviso de privacidad PUBLICADO no se elimina: ese aviso es evidencia legal inmutable (la base de
- * datos impide borrarlo) y la propuesta guarda el consentimiento que le dio a esa versión. Hay que archivarlo.
- *
  * @throws AuthorizationException si quien elimina no tiene `events.delete` en la organización del evento
- * @throws ValidationException campo `confirmation` si no coincide; campo `event` si tiene un aviso publicado
+ * @throws ValidationException campo `confirmation` si no coincide
  */
 final class DeleteEvent
 {
@@ -42,10 +39,6 @@ final class DeleteEvent
             $this->authorizeActor($actor, 'delete', $event);
 
             DeletionConfirmation::check(DeletionConfirmation::forEvent($event), $confirmation);
-
-            if (EventEraser::publishedNotices($event) > 0) {
-                throw ValidationException::withMessages(['event' => __('deletion.errors.published_notice')]);
-            }
 
             $result = DB::transaction(function () use ($actor, $event) {
                 $result = $this->eraser->erase($event);

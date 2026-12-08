@@ -28,6 +28,14 @@ return [
         'body_en' => 'Texto (inglés)',
         'body_pt' => 'Texto (portugués)',
     ],
+    'delete' => [
+        'label' => 'Eliminar',
+        'confirm_draft' => '¿Eliminar este borrador? Se pierde su texto.',
+        'confirm_published' => 'Esta versión publicada es la evidencia de lo que se mostró al público. Elimínala solo si ninguna persona la aceptó; si alguna propuesta la aceptó, el sistema no te dejará. Esta acción no se puede deshacer.',
+        'accepted' => 'La aceptaron :count propuesta(s); no se puede eliminar. Publica una versión nueva en su lugar.',
+        'in_use' => 'Es la única versión publicada y el evento tiene convocatorias abiertas, pausadas o cerradas: sin aviso, el formulario público quedaría sin él. Publica una versión nueva en su lugar.',
+        'done' => 'Versión eliminada',
+    ],
     'actions' => [
         'publish' => 'Publicar',
         'publish_confirm' => '¿Publicar esta versión? Quedará visible para el público y ya no se podrá editar; para cambiarla crearás una versión nueva.',

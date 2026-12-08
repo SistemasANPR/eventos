@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Events\RelationManagers;
 
 use App\Actions\Privacy\CreatePrivacyNoticeDraft;
+use App\Actions\Privacy\DeletePrivacyNotice;
 use App\Actions\Privacy\PublishPrivacyNotice;
 use App\Actions\Privacy\UpdatePrivacyNoticeDraft;
 use App\Filament\Support\ActionErrors;
@@ -26,8 +27,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Aviso de privacidad DENTRO del evento (plan 003, H-003-2): versiones, nuevo
  * borrador (parte del texto publicado vigente), edición de borradores y
- * publicación. Delgado: las reglas viven en las Actions y las Policies deciden;
- * no hay forma de borrar una versión.
+ * publicación y eliminación (plan 039). Delgado: las reglas viven en las Actions y las Policies deciden.
  */
 class PrivacyNoticesRelationManager extends RelationManager
 {
@@ -69,7 +69,7 @@ class PrivacyNoticesRelationManager extends RelationManager
             ])
             ->defaultSort('version', 'desc')
             ->headerActions([$this->createDraftAction()])
-            ->recordActions([$this->editAction(), $this->publishAction()])
+            ->recordActions([$this->editAction(), $this->publishAction(), $this->deleteAction()])
             ->emptyStateHeading(__('privacy.empty_heading'))
             ->emptyStateDescription(__('privacy.empty_description'));
     }
@@ -116,6 +116,21 @@ class PrivacyNoticesRelationManager extends RelationManager
             ->action(fn (PrivacyNotice $record) => $this->run(
                 fn () => app(PublishPrivacyNotice::class)->handle(ActionErrors::actor(), $record),
                 __('privacy.actions.published'),
+            ));
+    }
+
+    private function deleteAction(): Action
+    {
+        return Action::make('delete')
+            ->label(__('privacy.delete.label'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalDescription(fn (PrivacyNotice $record): string => $record->isPublished() ? __('privacy.delete.confirm_published') : __('privacy.delete.confirm_draft'))
+            ->visible(fn (PrivacyNotice $record): bool => Gate::allows('delete', $record))
+            ->action(fn (PrivacyNotice $record) => $this->run(
+                fn () => app(DeletePrivacyNotice::class)->handle(ActionErrors::actor(), $record),
+                __('privacy.delete.done'),
             ));
     }
 

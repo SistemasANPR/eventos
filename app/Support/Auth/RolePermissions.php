@@ -44,6 +44,7 @@ final class RolePermissions
         'events.publish',
         'event_assignments.manage',
         'privacy_notices.manage',
+        'privacy_notices.delete',
         'team.manage',
         'mail-templates.manage',
         'personal_data.manage',

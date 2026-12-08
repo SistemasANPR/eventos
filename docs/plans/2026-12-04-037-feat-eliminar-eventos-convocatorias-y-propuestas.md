@@ -157,4 +157,4 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita o declara su comprobació
 |---|---|---|---|
 | F0 | pendiente de commit | 2026-12-04 | Permisos, migración de roles, Policies, `Deletion*` de soporte y cuatro Actions. `tests/Feature/Deletion/DeletionTest.php` (11 pruebas) en verde; el borrado usa solo modelos de Eloquent (la guardiana `TenantBypassTest` prohíbe `DB::table`). |
 | F1 | pendiente de commit | 2026-12-04 | Acciones del panel (`DeletionActions`), textos es y en, avatar de respaldo y nota de operación. `DeletionPanelTest.php` (4 pruebas) y `SubmissionDetailTest.php` (16). |
-| F2 | pendiente | — | Verificación en navegador a 375 y 1280 px y decisión de DA-5. |
+| F2 | pendiente | — | Verificación en navegador a 375 y 1280 px. DA-5 resuelta por el plan 039: el evento con aviso publicado ya se puede eliminar. |
