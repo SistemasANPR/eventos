@@ -52,6 +52,7 @@ Hoy los formularios de patrocinadores y hospedajes tienen pocos campos **fijos**
 - **CA-040-10:** *Dado* la migración aplicada, *cuando* se revierte, *entonces* se recrean las definiciones propias y los valores vuelven a `extra_fields`.
 - **CA-040-11:** *Dado* un campo interno, *cuando* se consulta la landing, el sitio público o la API, *entonces* no aparece su valor.
 - **CA-040-12:** *Dado* un campo público (teléfono y correo de hospedaje), *cuando* se muestra la landing, *entonces* aparece si el campo es visible.
+  Manual: hoy ninguna superficie pública muestra hospedajes (no existe bloque de hospedajes en la landing ni ruta pública), así que el criterio se cumple por declaración: `FormFields::isPublic` marca teléfono y correo de hospedaje como públicos y la prueba `InternalFieldsNotPublicTest` lo fija; mostrarlos exige el bloque de hospedajes (DT-84), que respetará esa marca y la visibilidad del campo.
 - **CA-040-13:** *Dado* el inventario de datos personales, *cuando* corre la prueba guardiana, *entonces* teléfono, correo y representante están declarados con su categoría y retención (CA-014-26).
 - **CA-040-14:** *Dado* un administrador de otra organización, *cuando* intenta ver o editar los campos de este evento, *entonces* se deniega (aislamiento) y las tablas nuevas pasan las guardianas de tenancy.
 - **CA-040-15:** *Dado* las preguntas recomendadas (F4), *cuando* se guardan, *entonces* cumplen su tipo (enlace válido, fecha, opción múltiple de la lista fija, casilla, archivo PDF permitido) y las internas no se publican.
