@@ -50,6 +50,8 @@ const emptyBox: DraftColumnsBlock = {
     ratio: '50-50',
     valign: 'start',
     gap: 'md',
+    layout: 'grid',
+    justify: 'start',
     columns: [
         { id: 'k-c0', blocks: [] },
         { id: 'k-c1', blocks: [] },

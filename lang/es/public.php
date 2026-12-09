@@ -405,6 +405,7 @@ return [
         'block' => [
             'hero' => 'Portada',
             'rich_text' => 'Texto',
+            'custom_html' => 'HTML personalizado',
             'html_text' => 'Editor de texto',
             'button' => 'Botón',
             'event_info' => 'Datos del evento',
@@ -542,6 +543,8 @@ return [
             'columns_ratio' => 'Ancho de las columnas',
             'columns_valign' => 'Alineación vertical',
             'columns_gap' => 'Espacio entre columnas',
+            'columns_layout' => 'Disposición',
+            'columns_justify' => 'Reparto de las columnas',
             'columns_count' => 'Número de columnas',
             'columns_moved' => 'Los :count bloques de las columnas que sobran pasaron al final de la columna :column. No se borró nada.',
             'columns_blocked' => 'No se puede bajar el número de columnas: los :count bloques de las columnas que sobran no caben en la última (máximo :max por columna). Quita algunos bloques primero.',
@@ -684,6 +687,32 @@ return [
             ],
             'hidden_on' => 'Oculto en :devices en la página; aquí se ve para que puedas editarlo.',
         ],
+        'custom_html' => [
+            'tabs' => ['label' => 'Ajustes del HTML personalizado'],
+            'field' => [
+                'html' => 'Código HTML de «:field»',
+                'css' => 'CSS del bloque',
+                'html_hint' => 'Escribe HTML de maquetación (div, section, tablas, títulos, listas, enlaces https e imágenes https). No se permiten scripts, formularios, marcos ni atributos como onclick o style: el servidor los quita al guardar.',
+                'css_hint' => 'Opcional. Se aplica solo a este bloque, con las clases que uses en el HTML (por ejemplo .tarjeta { color: #123456; }). No se permiten importaciones, url() ni selectores globales como body.',
+                'count' => ':count de :max caracteres',
+            ],
+            'tabs_code' => 'Código',
+            'tabs_preview' => 'Vista previa',
+            'preview' => [
+                'title' => 'Vista previa del HTML personalizado',
+                'empty' => 'Escribe HTML en la pestaña Código para ver cómo queda.',
+                'note' => 'Se muestra en un marco aislado, sin JavaScript. Lo que el servidor no permita se quita al guardar.',
+            ],
+            'frame_title' => 'HTML personalizado',
+        ],
+        'responsive' => [
+            'editing_for' => 'Editando para: :device',
+            'device_desktop' => 'Escritorio',
+            'device_tablet' => 'Tableta',
+            'device_mobile' => 'Móvil',
+            'inherit' => 'Igual que escritorio',
+            'hint' => 'Cambia el dispositivo arriba del lienzo para ajustar este valor en tableta o móvil. «Igual que escritorio» deja el valor de escritorio.',
+        ],
         'button' => [
             'tabs' => ['label' => 'Ajustes del botón'],
             'field' => [
@@ -740,6 +769,7 @@ return [
             'description' => [
                 'hero' => 'Título grande, imagen de fondo y un botón.',
                 'rich_text' => 'Párrafos con negrita, cursiva, listas y enlaces.',
+                'custom_html' => 'Tu propio HTML y CSS (sin JavaScript), saneados por el servidor.',
                 'html_text' => 'Texto con editor visual y código HTML, con estilo y ajustes avanzados.',
                 'button' => 'Un botón con texto y enlace, con estilo, tamaño y alineación.',
                 'event_info' => 'Fechas, sede y ciudad tomados del evento.',
@@ -795,6 +825,12 @@ return [
             'ratio_67_33' => 'Ancha y angosta (67 / 33)',
             'valign_start' => 'Arriba',
             'valign_center' => 'Al centro',
+            'layout_grid' => 'Rejilla (proporción fija)',
+            'layout_flex' => 'Flexible (se reparten el ancho)',
+            'justify_start' => 'Al inicio',
+            'justify_center' => 'Centradas',
+            'justify_end' => 'Al final',
+            'justify_between' => 'Separadas',
         ],
         'settings' => [
             'title' => 'Ajustes',

@@ -17,6 +17,8 @@ use App\Support\Calls\CallLandingData;
 use App\Support\Calls\PublicCallData;
 use App\Support\Calls\ResolveCallState;
 use App\Support\Events\PublicEventData;
+use App\Support\Html\LandingCssSanitizer;
+use App\Support\Html\LandingCustomHtmlSanitizer;
 use App\Support\Html\LandingHtmlSanitizer;
 use App\Support\Html\RichTextSanitizer;
 use App\Support\Landings\CallBlocksResolver;
@@ -125,6 +127,13 @@ final class ResolveLandingBlocks
 
             // Un botón sin etiqueta o sin enlace no se muestra: sería un botón roto.
             return $button === null ? null : $base + $button;
+        }
+
+        if ($type === LandingBlockType::CustomHtml) {
+            $custom = $this->customHtml($event, $block, $locale);
+
+            // Un HTML personalizado sin HTML (o que el saneado dejó vacío) no se muestra.
+            return $custom === null ? null : $base + $custom;
         }
 
         if ($type === LandingBlockType::Sponsors) {
@@ -598,6 +607,8 @@ final class ResolveLandingBlocks
             'ratio' => (string) ($block['ratio'] ?? '50-50'),
             'valign' => (string) ($block['valign'] ?? 'start'),
             'gap' => (string) ($block['gap'] ?? 'md'),
+            'layout' => (string) ($block['layout'] ?? 'grid'),
+            'justify' => (string) ($block['justify'] ?? 'start'),
             'columns' => $columns,
         ];
     }
@@ -683,6 +694,37 @@ final class ResolveLandingBlocks
         $out = ['html' => LandingHtmlSanitizer::clean($this->text($event, $block['html'] ?? null, $locale))];
 
         foreach (LandingBlockRules::schema(LandingBlockType::HtmlText) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
+
+        $anchor = $block['anchor'] ?? null;
+        $out['anchor'] = is_string($anchor) && $anchor !== '' ? $anchor : null;
+
+        return $out;
+    }
+
+    /**
+     * El widget «HTML personalizado» (plan 038, F4): el HTML en el idioma pedido, saneado otra vez y con las clases `lwc-`, y el CSS
+     * propio saneado y acotado a `.lw<hash>`: nada de lo que escribió puede salirse del bloque. `null` sin HTML.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function customHtml(Event $event, array $block, string $locale): ?array
+    {
+        $html = LandingCustomHtmlSanitizer::forDisplay($this->text($event, $block['html'] ?? null, $locale));
+
+        if ($html === '') {
+            return null;
+        }
+
+        $scope = 'lw'.substr(hash('sha256', (string) ($block['id'] ?? '')), 0, 10);
+        $css = is_string($block['css'] ?? null) ? LandingCssSanitizer::scoped($block['css'], $scope) : '';
+        $out = ['html' => $html, 'css' => $css, 'scope' => $scope];
+
+        foreach (LandingBlockRules::schema(LandingBlockType::CustomHtml) as $name => $field) {
             if ($field['kind'] === 'enum') {
                 $out[$name] = (string) ($block[$name] ?? $field['default']);
             }

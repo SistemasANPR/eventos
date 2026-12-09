@@ -261,6 +261,8 @@ export function LandingColumnsBlockDemo() {
                 type: 'columns',
                 ratio: '50-50',
                 valign: 'start',
+                layout: 'grid',
+                justify: 'start',
                 gap: 'md',
                 columns: [
                     { blocks: [{ id: 'd9-a', type: 'rich_text', html: t('catalog.demo_data.rich_text'), width: 'wide' }] },

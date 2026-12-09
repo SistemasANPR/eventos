@@ -49,6 +49,8 @@ function container(id: string, columns: NestableBlockDraft[][]): DraftColumnsBlo
         ratio: '50-50',
         valign: 'start',
         gap: 'md',
+        layout: 'grid',
+        justify: 'start',
         columns: columns.map((blocks, index) => ({ id: `${id}-c${index}`, blocks })),
     };
 }

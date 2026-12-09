@@ -17,6 +17,7 @@ namespace App\Enums;
  * `site_header` y `site_footer` son el encabezado y el pie del sitio (plan 033, DA-10): fijos, no se eligen de la
  * biblioteca; la landing del evento siempre los tiene (con valores por defecto si nadie los editó), van arriba y abajo,
  * una vez cada uno, y las páginas de sus convocatorias los leen de ahí.
+ * `custom_html` (plan 038, F4) es el widget «HTML personalizado»: HTML por idioma y CSS propio, saneados en el servidor; sin JavaScript.
  * `button` (plan 038, F2) es el widget Botón: etiqueta por idioma, enlace (https o ancla), aspecto y alineación; no lee datos del evento.
  */
 enum LandingBlockType: string
@@ -24,6 +25,7 @@ enum LandingBlockType: string
     case Hero = 'hero';
     case RichText = 'rich_text';
     case HtmlText = 'html_text';
+    case CustomHtml = 'custom_html';
     case EventInfo = 'event_info';
     case Calls = 'calls';
     case Tracks = 'tracks';
@@ -64,7 +66,7 @@ enum LandingBlockType: string
     public function isNestable(): bool
     {
         return in_array($this, [
-            self::RichText, self::HtmlText, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer, self::Button,
+            self::RichText, self::HtmlText, self::CustomHtml, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer, self::Button,
             self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
         ], true);
     }

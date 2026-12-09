@@ -188,6 +188,8 @@ describe('LandingRenderer', () => {
                 type: 'columns',
                 ratio: '50-50',
                 valign: 'start',
+                layout: 'grid',
+                justify: 'start',
                 gap: 'md',
                 columns: [
                     { blocks: [{ id: 'k-a', type: 'rich_text', html: '<p>Izquierda</p>', width: 'wide' }] },

@@ -38,6 +38,12 @@ final class LandingColumns
 
     public const ALIGNS = ['start', 'center'];
 
+    /** Disposición (plan 038, F4): `grid` = rejilla con proporción fija; `flex` = las columnas se reparten el ancho y saltan de línea. */
+    public const LAYOUTS = ['grid', 'flex'];
+
+    /** Reparto horizontal de las columnas con la disposición `flex`. */
+    public const JUSTIFIES = ['start', 'center', 'end', 'between'];
+
     /** ¿Admite este tipo una columna? `$forCall`: en la landing de una convocatoria también caben sus secciones `call_*`. */
     public static function accepts(LandingBlockType $type, bool $forCall): bool
     {

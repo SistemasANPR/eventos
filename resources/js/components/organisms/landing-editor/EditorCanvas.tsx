@@ -7,7 +7,7 @@ import { Footer, TopBar } from '@/components/organisms/call-landing/LandingParts
 import { CanvasToolbar } from '@/components/organisms/landing-editor/CanvasToolbar';
 import { AddSectionControl, AddWidgetZone } from '@/components/organisms/landing-editor/ContainerControls';
 import { LandingRenderer, renderNestedBlock } from '@/components/organisms/LandingRenderer';
-import { columnsGridClass, COLUMN_STACK_CLASS } from '@/components/organisms/landing/LandingColumnsBlock';
+import { columnsGridClass, COLUMN_STACK_CLASS, FLEX_COLUMN_CLASS } from '@/components/organisms/landing/LandingColumnsBlock';
 import { buildLandingContent } from '@/lib/call-landing-content';
 import { FOCUS_RING, PILL_LINK_ACTIVE } from '@/lib/classes';
 import { canAddToColumn, chromeBounds, type ColumnStructure, isChromeBlock, LANDING_LIMITS } from '@/lib/landing-blocks';
@@ -510,6 +510,7 @@ export function EditorCanvas({
                                     {...listEndDrop(columnList, children.length)}
                                     className={cn(
                                         COLUMN_STACK_CLASS,
+                                        block.layout === 'flex' && FLEX_COLUMN_CLASS,
                                         'rounded-md outline-1 outline-dashed',
                                         isSelected ? 'outline-editor-line' : 'outline-transparent group-hover/container:outline-editor-line',
                                         isEmptyTarget && 'bg-primary/10 outline-2 outline-primary',

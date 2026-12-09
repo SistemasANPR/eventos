@@ -1,5 +1,6 @@
 import type {
     ButtonOptions,
+    CustomHtmlOptions,
     CallLandingBlockType,
     ColumnChild,
     DraftColumn,
@@ -21,6 +22,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'hero',
     'rich_text',
     'html_text',
+    'custom_html',
     'event_info',
     'calls',
     'tracks',
@@ -77,6 +79,7 @@ export function blockTypesFor(kind: 'event' | 'call'): readonly LandingBlockType
 export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'rich_text',
     'html_text',
+    'custom_html',
     'event_info',
     'calls',
     'tracks',
@@ -129,7 +132,11 @@ export const LANDING_LIMITS = {
 /** Estilo y ajustes avanzados de un «Editor de texto» nuevo: los valores por defecto del servidor (no cambian el aspecto de la página). */
 export const DEFAULT_HTML_TEXT_OPTIONS: HtmlTextOptions = {
     align: 'start',
+    alignTablet: 'inherit',
+    alignMobile: 'inherit',
     size: 'base',
+    sizeTablet: 'inherit',
+    sizeMobile: 'inherit',
     color: 'text',
     linkColor: 'primary',
     paragraphGap: 'md',
@@ -151,12 +158,25 @@ export const DEFAULT_HTML_TEXT_OPTIONS: HtmlTextOptions = {
     hideDesktop: 'off',
 };
 
+/** Valores de un «HTML personalizado» nuevo (plan 038, F4). */
+export const DEFAULT_CUSTOM_HTML_OPTIONS: CustomHtmlOptions = {
+    marginTop: '0',
+    marginBottom: '0',
+    hideMobile: 'off',
+    hideTablet: 'off',
+    hideDesktop: 'off',
+};
+
 /** Valores de un botón nuevo (plan 038, F2). */
 export const DEFAULT_BUTTON_OPTIONS: ButtonOptions = {
     newTab: 'off',
     variant: 'primary',
     size: 'md',
+    sizeTablet: 'inherit',
+    sizeMobile: 'inherit',
     align: 'start',
+    alignTablet: 'inherit',
+    alignMobile: 'inherit',
     fullWidth: 'off',
     marginTop: '0',
     marginBottom: '0',
@@ -231,6 +251,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             return { id, type, html: emptyText(locales), width: 'narrow' };
         case 'html_text':
             return { id, type, html: emptyText(locales), anchor: '', ...DEFAULT_HTML_TEXT_OPTIONS };
+        case 'custom_html':
+            return { id, type, html: emptyText(locales), css: '', anchor: '', ...DEFAULT_CUSTOM_HTML_OPTIONS };
         case 'event_info':
             return { id, type };
         case 'calls':
@@ -282,6 +304,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
                 ratio: '50-50',
                 valign: 'start',
                 gap: 'md',
+                layout: 'grid',
+                justify: 'start',
                 columns: Array.from({ length: LANDING_LIMITS.defaultColumns }, () => emptyColumn()),
             };
         case 'site_header':
@@ -372,7 +396,7 @@ export function cloneBlock<T extends LandingBlockDraft>(block: T): T {
     copy.id = newClientId();
 
     // El ancla es única en la landing: la copia nace sin ella.
-    if (copy.type === 'html_text') {
+    if (copy.type === 'html_text' || copy.type === 'custom_html') {
         copy.anchor = '';
     }
 
@@ -782,6 +806,8 @@ export function createContainer(structure: ColumnStructure): DraftColumnsBlock {
         ratio: structure.ratio,
         valign: 'start',
         gap: 'md',
+        layout: 'grid',
+        justify: 'start',
         columns: Array.from({ length: structure.columns }, () => emptyColumn()),
     };
 }

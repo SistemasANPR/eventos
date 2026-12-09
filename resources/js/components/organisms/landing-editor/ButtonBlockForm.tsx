@@ -1,7 +1,10 @@
 import { ChoiceField } from '@/components/molecules/ChoiceField';
+import { DeviceChoiceField } from '@/components/molecules/DeviceChoiceField';
 import { LocalizedField } from '@/components/molecules/LocalizedField';
 import { SettingsTabs } from '@/components/molecules/SettingsTabs';
+import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { CHECKBOX_ROW, FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
+import { withDeviceValue } from '@/lib/landing-device';
 import { isSiteLink } from '@/lib/site-link';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
@@ -15,6 +18,8 @@ interface ButtonBlockFormProps {
     defaultLocale: string;
     fieldErrors: (path: string, localized: boolean) => string[];
     fieldId: (name: string) => string;
+    /** El dispositivo que muestra el lienzo: el tamaño y la alineación se editan para él (plan 038, F4). */
+    viewport: Viewport;
     t: Translate;
 }
 
@@ -25,7 +30,7 @@ const SPACES: readonly HtmlTextSpace[] = ['0', '1', '2', '3', '4', '6', '8'];
  * **Estilo** (principal o secundario, tamaño, alineación y ancho completo) y **Avanzado** (margen superior e inferior y ocultar por
  * dispositivo). Todo son opciones cerradas. Usar en: `BlockSettingsPanel`.
  */
-export function ButtonBlockForm({ block, onChange, locale, defaultLocale, fieldErrors, fieldId, t }: ButtonBlockFormProps) {
+export function ButtonBlockForm({ block, onChange, locale, defaultLocale, fieldErrors, fieldId, viewport, t }: ButtonBlockFormProps) {
     const set = <Key extends keyof ButtonOptions>(key: Key, value: ButtonOptions[Key]): void => onChange({ ...block, [key]: value });
     const option = <const Value extends string>(group: string, values: readonly Value[]) =>
         values.map((value) => ({ value, label: t(`landing_editor.button.option.${group}_${value}`) }));
@@ -96,19 +101,28 @@ export function ButtonBlockForm({ block, onChange, locale, defaultLocale, fieldE
                 options={option('variant', ['primary', 'secondary'])}
                 onChange={(value) => set('variant', value)}
             />
-            <ChoiceField
+            <p className="text-sm text-text-muted">{t('landing_editor.responsive.hint')}</p>
+            <DeviceChoiceField
                 id={fieldId('size')}
                 label={t('landing_editor.button.style.size')}
-                value={block.size}
+                viewport={viewport}
+                desktop={block.size}
+                tablet={block.sizeTablet}
+                mobile={block.sizeMobile}
                 options={option('size', ['sm', 'md', 'lg'])}
-                onChange={(value) => set('size', value)}
+                onChange={(device, value) => onChange(withDeviceValue(block, 'size', device, value))}
+                t={t}
             />
-            <ChoiceField
+            <DeviceChoiceField
                 id={fieldId('align')}
                 label={t('landing_editor.button.style.align')}
-                value={block.align}
+                viewport={viewport}
+                desktop={block.align}
+                tablet={block.alignTablet}
+                mobile={block.alignMobile}
                 options={option('align', ['start', 'center', 'end'])}
-                onChange={(value) => set('align', value)}
+                onChange={(device, value) => onChange(withDeviceValue(block, 'align', device, value))}
+                t={t}
             />
             <ChoiceField
                 id={fieldId('full-width')}

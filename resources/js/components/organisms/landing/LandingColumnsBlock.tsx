@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
-import type { LandingColumnRatio, LandingGap, PublicColumn, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
+import type { LandingColumnRatio, LandingGap, LandingJustify, PublicColumn, PublicColumnsBlock, PublicLandingBlock } from '@/types/landing';
 
 interface LandingColumnsBlockProps {
     block: PublicColumnsBlock;
@@ -19,6 +19,13 @@ const GAP_CLASSES: Record<LandingGap, string> = {
     sm: 'gap-4',
     md: 'gap-6',
     lg: 'gap-10',
+};
+
+const JUSTIFY_CLASSES: Record<LandingJustify, string> = {
+    start: 'sm:justify-start',
+    center: 'sm:justify-center',
+    end: 'sm:justify-end',
+    between: 'sm:justify-between',
 };
 
 /** Columnas desde `sm` según cuántas hay: la relación de anchos solo cuenta con dos; cuatro bajan a dos por fila hasta `lg`. */
@@ -40,14 +47,21 @@ function columnsTemplate(count: number, ratio: LandingColumnRatio): string {
  * (1 a 4), con la relación de anchos (solo con dos), la alineación vertical y el espacio. Las comparten la página pública y el
  * lienzo del editor.
  */
-export function columnsGridClass(block: Pick<PublicColumnsBlock, 'ratio' | 'valign' | 'gap'> & { columns: readonly unknown[] }): string {
-    return cn(
-        'grid grid-cols-1',
-        columnsTemplate(block.columns.length, block.ratio),
-        GAP_CLASSES[block.gap],
-        block.valign === 'center' ? 'items-center' : 'items-start',
-    );
+export function columnsGridClass(
+    block: Pick<PublicColumnsBlock, 'ratio' | 'valign' | 'gap' | 'layout' | 'justify'> & { columns: readonly unknown[] },
+): string {
+    const align = block.valign === 'center' ? 'items-center' : 'items-start';
+
+    // Flexible (plan 038, F4): una columna en móvil y, desde `sm`, en fila; las columnas se reparten el ancho y saltan de línea.
+    if (block.layout === 'flex') {
+        return cn('flex flex-col sm:flex-row sm:flex-wrap', GAP_CLASSES[block.gap], JUSTIFY_CLASSES[block.justify], align);
+    }
+
+    return cn('grid grid-cols-1', columnsTemplate(block.columns.length, block.ratio), GAP_CLASSES[block.gap], align);
 }
+
+/** Clases de una columna de un contenedor flexible: crece desde un ancho mínimo y salta de línea cuando no cabe. */
+export const FLEX_COLUMN_CLASS = 'sm:min-w-56 sm:flex-1 sm:basis-56';
 
 /** Clases de una columna: sus bloques apilados. */
 export const COLUMN_STACK_CLASS = 'flex min-w-0 flex-col gap-6';
@@ -65,15 +79,23 @@ export function LandingColumnsBlock({ block, renderChild }: LandingColumnsBlockP
     return (
         <div className={columnsGridClass(block)}>
             {block.columns.map((column, position) => (
-                <ColumnContent key={position} column={column} renderChild={renderChild} />
+                <ColumnContent key={position} column={column} renderChild={renderChild} isFlex={block.layout === 'flex'} />
             ))}
         </div>
     );
 }
 
-function ColumnContent({ column, renderChild }: { column: PublicColumn; renderChild: (child: PublicLandingBlock) => ReactNode }) {
+function ColumnContent({
+    column,
+    renderChild,
+    isFlex,
+}: {
+    column: PublicColumn;
+    renderChild: (child: PublicLandingBlock) => ReactNode;
+    isFlex: boolean;
+}) {
     return (
-        <div className={cn(COLUMN_STACK_CLASS, column.blocks.length === 0 && 'hidden sm:block')}>
+        <div className={cn(COLUMN_STACK_CLASS, isFlex && FLEX_COLUMN_CLASS, column.blocks.length === 0 && 'hidden sm:block')}>
             {column.blocks.map((child) => (
                 <div key={child.id}>{renderChild(child)}</div>
             ))}

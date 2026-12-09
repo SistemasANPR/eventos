@@ -19,6 +19,7 @@ export type LandingBlockType =
     | 'hero'
     | 'rich_text'
     | 'html_text'
+    | 'custom_html'
     | 'event_info'
     | 'calls'
     | 'tracks'
@@ -88,10 +89,17 @@ export type HtmlTextWidth = 'default' | 'narrow' | 'wide' | 'full';
 export type HtmlTextBlockAlign = 'start' | 'center' | 'end';
 export type HtmlTextToggle = 'off' | 'on';
 
+/** Valor de tableta o móvil (plan 038, F4): `inherit` = el mismo que escritorio. */
+export type Inheritable<Value extends string> = Value | 'inherit';
+
 /** Estilo y ajustes avanzados del bloque «Editor de texto»: los mismos en el borrador y en el sitio público. */
 export interface HtmlTextOptions {
     align: HtmlTextAlign;
+    alignTablet: Inheritable<HtmlTextAlign>;
+    alignMobile: Inheritable<HtmlTextAlign>;
     size: HtmlTextSize;
+    sizeTablet: Inheritable<HtmlTextSize>;
+    sizeMobile: Inheritable<HtmlTextSize>;
     color: HtmlTextColor;
     linkColor: HtmlTextLinkColor;
     paragraphGap: HtmlTextGap;
@@ -119,6 +127,24 @@ export interface PublicHtmlTextBlock extends PublicBlockBase, HtmlTextOptions {
     /** HTML ya saneado por el servidor (`LandingHtmlSanitizer`). */
     html: string;
     /** Ancla de la página (`id` del bloque, para enlaces `#ancla`), o `null`. */
+    anchor: string | null;
+}
+
+/** Opciones comunes del widget «HTML personalizado» (plan 038, F4). */
+export interface CustomHtmlOptions {
+    marginTop: HtmlTextSpace;
+    marginBottom: HtmlTextSpace;
+    hideMobile: HtmlTextToggle;
+    hideTablet: HtmlTextToggle;
+    hideDesktop: HtmlTextToggle;
+}
+
+/** «HTML personalizado»: el HTML y el CSS ya saneados por el servidor; el CSS viene acotado a `.{scope}` (vacío en la vista previa del editor). */
+export interface PublicCustomHtmlBlock extends PublicBlockBase, CustomHtmlOptions {
+    type: 'custom_html';
+    html: string;
+    css: string;
+    scope: string;
     anchor: string | null;
 }
 
@@ -250,7 +276,11 @@ export interface ButtonOptions {
     newTab: HtmlTextToggle;
     variant: ButtonVariant;
     size: ButtonSize;
+    sizeTablet: Inheritable<ButtonSize>;
+    sizeMobile: Inheritable<ButtonSize>;
     align: HtmlTextBlockAlign;
+    alignTablet: Inheritable<HtmlTextBlockAlign>;
+    alignMobile: Inheritable<HtmlTextBlockAlign>;
     fullWidth: HtmlTextToggle;
     marginTop: HtmlTextSpace;
     marginBottom: HtmlTextSpace;
@@ -275,6 +305,10 @@ export interface PublicSpacerBlock extends PublicBlockBase {
 export type LandingColumnRatio = '50-50' | '33-67' | '67-33';
 export type LandingGap = 'sm' | 'md' | 'lg';
 
+/** Disposición del contenedor (plan 038, F4): rejilla con proporción fija o flexible; y el reparto horizontal de las columnas flexibles. */
+export type LandingLayout = 'grid' | 'flex';
+export type LandingJustify = 'start' | 'center' | 'end' | 'between';
+
 /** Una columna: sus bloques ya resueltos, cada uno como uno de nivel superior. Puede estar vacía. */
 export interface PublicColumn {
     blocks: PublicLandingBlock[];
@@ -287,6 +321,8 @@ export interface PublicColumnsBlock extends PublicBlockBase {
     /** Alineación vertical de las columnas. */
     valign: LandingAlign;
     gap: LandingGap;
+    layout: LandingLayout;
+    justify: LandingJustify;
     /** De 1 a 4 columnas; en móvil se apilan. */
     columns: PublicColumn[];
 }
@@ -363,6 +399,7 @@ export type PublicLandingBlock =
     | PublicHeroBlock
     | PublicRichTextBlock
     | PublicHtmlTextBlock
+    | PublicCustomHtmlBlock
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
@@ -466,6 +503,14 @@ export interface DraftRichTextBlock extends DraftBlockBase {
 export interface DraftHtmlTextBlock extends DraftBlockBase, HtmlTextOptions {
     type: 'html_text';
     html: LocalizedText;
+    anchor: string;
+}
+
+/** «HTML personalizado» del borrador: HTML por idioma y CSS propio (un solo texto); `anchor` vacío = sin ancla. */
+export interface DraftCustomHtmlBlock extends DraftBlockBase, CustomHtmlOptions {
+    type: 'custom_html';
+    html: LocalizedText;
+    css: string;
     anchor: string;
 }
 
@@ -613,6 +658,8 @@ export interface DraftColumnsBlock extends DraftBlockBase {
     ratio: LandingColumnRatio;
     valign: LandingAlign;
     gap: LandingGap;
+    layout: LandingLayout;
+    justify: LandingJustify;
     /** De 1 a 4 columnas (dos por defecto). */
     columns: DraftColumn[];
 }
@@ -687,6 +734,7 @@ export type LandingBlockDraft =
     | DraftHeroBlock
     | DraftRichTextBlock
     | DraftHtmlTextBlock
+    | DraftCustomHtmlBlock
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock

@@ -1,4 +1,5 @@
 import { RichHtml } from '@/components/atoms/RichHtml';
+import { deviceClasses, resolveDevices, type DeviceClassTables } from '@/lib/landing-device';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type {
@@ -23,8 +24,21 @@ interface LandingHtmlTextBlockProps {
  * Todas las clases salen de estas tablas cerradas (plan 038, F0): el organizador elige una opción, nunca escribe CSS. Van como
  * cadenas completas para que Tailwind las encuentre.
  */
-const ALIGN: Record<HtmlTextAlign, string> = { start: 'text-start', center: 'text-center', end: 'text-end', justify: 'text-justify' };
-const SIZE: Record<HtmlTextSize, string> = { sm: 'text-sm', base: 'text-base', lg: 'text-lg', xl: 'text-xl' };
+const ALIGN: DeviceClassTables<HtmlTextAlign> = {
+    base: { start: 'text-start', center: 'text-center', end: 'text-end', justify: 'text-justify' },
+    tablet: {
+        start: 'md:max-lg:text-start',
+        center: 'md:max-lg:text-center',
+        end: 'md:max-lg:text-end',
+        justify: 'md:max-lg:text-justify',
+    },
+    desktop: { start: 'lg:text-start', center: 'lg:text-center', end: 'lg:text-end', justify: 'lg:text-justify' },
+};
+const SIZE: DeviceClassTables<HtmlTextSize> = {
+    base: { sm: 'text-sm', base: 'text-base', lg: 'text-lg', xl: 'text-xl' },
+    tablet: { sm: 'md:max-lg:text-sm', base: 'md:max-lg:text-base', lg: 'md:max-lg:text-lg', xl: 'md:max-lg:text-xl' },
+    desktop: { sm: 'lg:text-sm', base: 'lg:text-base', lg: 'lg:text-lg', xl: 'lg:text-xl' },
+};
 const COLOR: Record<HtmlTextColor, string> = {
     text: 'text-text',
     muted: 'text-text-muted',
@@ -173,8 +187,8 @@ export function LandingHtmlTextBlock({ block, t }: LandingHtmlTextBlockProps) {
                 html={block.html}
                 className={cn(
                     'leading-relaxed',
-                    ALIGN[block.align],
-                    SIZE[block.size],
+                    deviceClasses(resolveDevices(block.align, block.alignTablet, block.alignMobile), ALIGN),
+                    deviceClasses(resolveDevices(block.size, block.sizeTablet, block.sizeMobile), SIZE),
                     COLOR[block.color],
                     LINK_COLOR[block.linkColor],
                     PARAGRAPH_GAP[block.paragraphGap],

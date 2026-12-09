@@ -9,7 +9,11 @@ const button = (id: string, variant: 'primary' | 'secondary', label: string): Dr
     newTab: 'off',
     variant,
     size: 'md',
+    sizeTablet: 'inherit',
+    sizeMobile: 'inherit',
     align: 'start',
+    alignTablet: 'inherit',
+    alignMobile: 'inherit',
     fullWidth: 'off',
     marginTop: '0',
     marginBottom: '0',
@@ -64,6 +68,8 @@ describe('copy and paste styles (plan 038, F3)', () => {
             ratio: '33-67',
             valign: 'center',
             gap: 'lg',
+            layout: 'grid',
+            justify: 'start',
             columns: [{ id: 'c', blocks: [] }],
         };
 

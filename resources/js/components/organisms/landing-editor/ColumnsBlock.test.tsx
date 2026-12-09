@@ -58,6 +58,8 @@ function container(columns: NestableBlockDraft[][], overrides: Partial<DraftColu
         type: 'columns',
         ratio: '50-50',
         valign: 'start',
+        layout: 'grid',
+        justify: 'start',
         gap: 'md',
         columns: columns.map((blocks, index) => ({ id: `k-c${index}`, blocks })),
         ...overrides,
@@ -304,6 +306,8 @@ describe('columns container: public page', () => {
         type: 'columns',
         ratio,
         valign: 'start',
+        layout: 'grid',
+        justify: 'start',
         gap: 'md',
         columns,
     });
@@ -318,6 +322,8 @@ describe('columns container: public page', () => {
                         '33-67',
                     ),
                     valign: 'center',
+                    layout: 'grid',
+                    justify: 'start',
                     gap: 'lg',
                 }}
                 renderChild={renderChild}
