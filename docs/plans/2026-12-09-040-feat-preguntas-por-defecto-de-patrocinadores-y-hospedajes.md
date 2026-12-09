@@ -89,9 +89,9 @@ Una prueba por criterio con su `CA-040-n` en el nombre; Vitest para entradas de 
 
 | Fase | Commit | Fecha | Notas |
 |---|---|---|---|
-| F0 | pendiente | | |
-| F1 | pendiente | | |
-| F2 | pendiente | | |
-| F3 | pendiente | | |
-| F4 | pendiente | | |
-| F5 | pendiente | | |
+| F0 | 882b861 | 2026-12-09 | Tipo calificacion con estrellas |
+| F1 | 826d145 | 2026-12-09 | Patrocinadores; representante cubierto en privacidad |
+| F2 | 611051b | 2026-12-09 | Hospedajes: logo, web, telefono, correo, estrellas |
+| F3 | 8637d66 | 2026-12-09 | Migracion de datos reversible (extra_field_moves) |
+| F4 | 50f945c | 2026-12-09 | Campos recomendados ocultos por defecto; DT-83 en d574dbe |
+| F5 | 4332af6 | 2026-12-09 | Guardiana de internos; CA-040-12 manual (DT-84). Pendiente: verificacion en navegador a 375 y 1280 px y aplicar migraciones en Railway |
