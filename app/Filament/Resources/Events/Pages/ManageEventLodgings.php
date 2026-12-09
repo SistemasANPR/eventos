@@ -14,6 +14,7 @@ use App\Models\Event;
 use App\Models\ExtraFieldDefinition;
 use App\Models\Lodging;
 use App\Models\LodgingImage;
+use App\Support\Extras\ExtraFields;
 use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
 use App\Support\Lodgings\LodgingRules;
@@ -21,8 +22,10 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
 use Filament\Schemas\Schema;
@@ -77,6 +80,9 @@ class ManageEventLodgings extends ManageRelatedRecords
                 TextColumn::make('images_count')->label(__('lodgings.columns.images_count'))->badge()->toggleable(isToggledHiddenByDefault: true)->visible(fn (): bool => $this->shows('images')),
                 TextColumn::make('name')->label(__('lodgings.columns.name'))->searchable()->weight('medium'),
                 TextColumn::make('address')->label(__('lodgings.columns.address'))->toggleable()->visible(fn (): bool => $this->shows('address')),
+                TextColumn::make('stars')->label(__('lodgings.columns.stars'))->formatStateUsing(fn (?int $state): ?string => $state === null ? null : ExtraFields::stars($state))->placeholder('—')->toggleable()->visible(fn (): bool => $this->shows('stars')),
+                TextColumn::make('phone')->label(__('lodgings.columns.phone'))->toggleable(isToggledHiddenByDefault: true)->visible(fn (): bool => $this->shows('phone')),
+                TextColumn::make('email')->label(__('lodgings.columns.email'))->toggleable(isToggledHiddenByDefault: true)->visible(fn (): bool => $this->shows('email')),
                 TextColumn::make('rate')->label(__('lodgings.columns.rate'))->toggleable()->visible(fn (): bool => $this->shows('rate')),
                 TextColumn::make('booking_url')->label(__('lodgings.columns.booking_url'))->url(fn (Lodging $record): ?string => $record->booking_url, shouldOpenInNewTab: true)->limit(40)->toggleable()->visible(fn (): bool => $this->shows('booking_url')),
             ])
@@ -108,6 +114,23 @@ class ManageEventLodgings extends ManageRelatedRecords
             'description' => Textarea::make('description')->label(__('lodgings.fields.description'))->rows(3)->maxLength(2000),
             'booking_url' => TextInput::make('booking_url')->label(__('lodgings.fields.booking_url'))->helperText(__('lodgings.fields.booking_url_help'))->url()->maxLength(2048),
             'rate' => TextInput::make('rate')->label(__('lodgings.fields.rate'))->maxLength(160),
+            // Plan 040, F2: logotipo, sitio web, teléfono, correo y categoría (estrellas).
+            'logo' => [
+                FileUpload::make('logo')
+                    ->label(__('lodgings.fields.logo'))
+                    ->helperText(__('lodgings.fields.logo_help'))
+                    ->image()
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(2 * 1024)
+                    ->storeFiles(false),
+                Toggle::make('remove_logo')
+                    ->label(__('lodgings.fields.remove_logo'))
+                    ->visible(fn (?Model $record): bool => $record instanceof Lodging && $record->logo_path !== null),
+            ],
+            'website_url' => TextInput::make('website_url')->label(__('lodgings.fields.website_url'))->helperText(__('lodgings.fields.website_url_help'))->url()->maxLength(2048),
+            'phone' => TextInput::make('phone')->label(__('lodgings.fields.phone'))->tel()->maxLength(40),
+            'email' => TextInput::make('email')->label(__('lodgings.fields.email'))->email()->maxLength(254),
+            'stars' => Select::make('stars')->label(__('lodgings.fields.stars'))->helperText(__('lodgings.fields.stars_help'))->options(ExtraFieldsInput::ratingOptions())->native(false),
             // Las imágenes actuales se muestran con su miniatura y se marcan para quitarlas una a una.
             'images' => [
                 // No se guardan en el disco del formulario: las sube `StoreProgramImage`, que decide por el contenido.
@@ -172,6 +195,20 @@ class ManageEventLodgings extends ManageRelatedRecords
      */
     private static function input(array $data): array
     {
+        $logo = $data['logo'] ?? null;
+        unset($data['logo']);
+
+        foreach (is_array($logo) ? $logo : [$logo] as $file) {
+            if ($file instanceof UploadedFile) {
+                $data['logo'] = $file;
+                break;
+            }
+        }
+
+        if (($data['remove_logo'] ?? false) !== true) {
+            unset($data['remove_logo']);
+        }
+
         $images = $data['images'] ?? [];
         unset($data['images']);
 
@@ -213,7 +250,7 @@ class ManageEventLodgings extends ManageRelatedRecords
             ->modalWidth('2xl')
             ->schema(fn (): array => $this->components())
             ->fillForm(fn (Model $record): array => [
-                ...$this->lodging($record)->only(['name', 'address', 'description', 'booking_url', 'rate', 'position']),
+                ...$this->lodging($record)->only(['name', 'address', 'description', 'booking_url', 'rate', 'website_url', 'phone', 'email', 'stars', 'position']),
                 ...ExtraFieldsInput::fill($this->lodging($record)),
             ])
             ->visible(fn (Model $record): bool => Gate::allows('update', $record))

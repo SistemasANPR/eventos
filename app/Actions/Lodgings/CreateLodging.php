@@ -17,6 +17,7 @@ use App\Support\Lodgings\LodgingRules;
 use App\Support\Lodgings\StoresLodgingImages;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -63,6 +64,16 @@ final class CreateLodging
 
                     if (($form['images']['required'] ?? false) && $files === []) {
                         throw ValidationException::withMessages(['images' => __('form_questions.errors.file_required', ['label' => $form['images']['label']])]);
+                    }
+
+                    $logo = $data['logo'] ?? null;
+
+                    if (($form['logo']['required'] ?? false) && ! $logo instanceof UploadedFile) {
+                        throw ValidationException::withMessages(['logo' => __('form_questions.errors.file_required', ['label' => $form['logo']['label']])]);
+                    }
+
+                    if ($logo instanceof UploadedFile) {
+                        $stored[] = $attributes['logo_path'] = $this->storeLogo($logo, $event);
                     }
 
                     $unused = [];

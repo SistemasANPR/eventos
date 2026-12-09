@@ -47,6 +47,12 @@ final class FormFields
             'rate' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'rate'],
             'images' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'images', 'help' => 'images_help'],
             'position' => ['type' => ExtraFieldDefinition::TYPE_NUMBER, 'label' => 'position', 'help' => 'position_help'],
+            // Plan 040, F2: campos por defecto. El teléfono y el correo son los del negocio, no de una persona: se muestran.
+            'logo' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'logo', 'help' => 'logo_help'],
+            'website_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'website_url', 'help' => 'website_url_help'],
+            'phone' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'phone'],
+            'email' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'email'],
+            'stars' => ['type' => ExtraFieldDefinition::TYPE_RATING, 'label' => 'stars', 'help' => 'stars_help'],
         ],
     ];
 

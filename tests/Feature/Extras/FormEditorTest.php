@@ -109,7 +109,7 @@ it('CA-030-21: the form is one ordered list: the fixed fields as always, with th
 
     expect(array_column($sponsor, 'key'))->toBe(['name', 'sponsor_category_id', 'website_url', 'logo', 'position', 'description', 'contact_name', 'phone', 'email', 'images'])
         ->and(array_column($sponsor, 'label'))->toBe(['Nombre', 'Nivel', 'Sitio web', 'Logotipo', 'Orden', 'Acerca del patrocinador', 'Representante', 'Teléfono', 'Correo electrónico', 'Galería'])
-        ->and(array_column($lodging, 'key'))->toBe(['name', 'address', 'description', 'booking_url', 'rate', 'images', 'position'])
+        ->and(array_column($lodging, 'key'))->toBe(['name', 'address', 'description', 'booking_url', 'rate', 'images', 'position', 'logo', 'website_url', 'phone', 'email', 'stars'])
         ->and($lodging[0]['label'])->toBe('Name')
         ->and($sponsor[0]['locked'])->toBeTrue()
         ->and($sponsor[0]['required'])->toBeTrue()

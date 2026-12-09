@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support\Lodgings;
 
+use App\Support\Extras\ContactFieldRules;
+
 /**
  * Reglas y limpieza de los datos de un hospedaje (plan 030, CA-030-2). Las usan las Actions de alta y edición. El
  * formulario del evento (`FormFields::fixed`, plan 030 DA-8) decide qué campos se piden: uno oculto no se pide ni se
@@ -12,7 +14,7 @@ namespace App\Support\Lodgings;
 final class LodgingRules
 {
     /** Campos de texto que se guardan recortados y, si quedan vacíos, como nulos. */
-    public const TEXT_FIELDS = ['name', 'address', 'description', 'booking_url', 'rate'];
+    public const TEXT_FIELDS = ['name', 'address', 'description', 'booking_url', 'rate', 'website_url', 'phone', 'email'];
 
     /** Imágenes que admite la galería de un hospedaje (plan 030, DA-5). */
     public const MAX_IMAGES = 10;
@@ -23,6 +25,11 @@ final class LodgingRules
         'description' => ['description'],
         'booking_url' => ['booking_url'],
         'rate' => ['rate'],
+        'logo' => ['logo', 'remove_logo'],
+        'website_url' => ['website_url'],
+        'phone' => ['phone'],
+        'email' => ['email'],
+        'stars' => ['stars'],
         'images' => ['images', 'remove_images'],
         'position' => ['position'],
     ];
@@ -42,6 +49,11 @@ final class LodgingRules
             // Solo http y https: nada de `javascript:` ni otros esquemas.
             'booking_url' => [$presence('booking_url'), 'string', 'max:2048', 'url:http,https'],
             'rate' => [$presence('rate'), 'string', 'max:160'],
+            'website_url' => [$presence('website_url'), 'string', 'max:2048', 'url:http,https'],
+            'phone' => ContactFieldRules::phone(($form['phone']['required'] ?? false) === true),
+            'email' => ContactFieldRules::email(($form['email']['required'] ?? false) === true),
+            // Categoría del hotel: estrellas de 1 a 5, o vacío.
+            'stars' => [$presence('stars'), 'integer', 'between:1,5'],
             'position' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ];
     }
@@ -99,12 +111,20 @@ final class LodgingRules
      */
     public static function forStorage(array $validated): array
     {
-        $attributes = array_intersect_key($validated, array_flip([...self::TEXT_FIELDS, 'position']));
+        $attributes = array_intersect_key($validated, array_flip([...self::TEXT_FIELDS, 'stars', 'position']));
 
         foreach ($attributes as $field => $value) {
             if ($field !== 'name' && $value === '') {
                 $attributes[$field] = null;
             }
+        }
+
+        if (is_string($attributes['email'] ?? null)) {
+            $attributes['email'] = mb_strtolower($attributes['email']);
+        }
+
+        if (isset($attributes['stars'])) {
+            $attributes['stars'] = (int) $attributes['stars'];
         }
 
         return $attributes;

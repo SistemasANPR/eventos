@@ -23,6 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $description
  * @property string|null $booking_url
  * @property string|null $rate
+ * @property string|null $logo_path logotipo del hospedaje (plan 040)
+ * @property string|null $website_url
+ * @property string|null $phone teléfono del negocio
+ * @property string|null $email correo del negocio
+ * @property int|null $stars categoría, de 1 a 5 estrellas
  * @property int $position
  * @property array<string, string|array{path: string}>|null $extra_fields respuestas a las preguntas del evento: id de la pregunta => texto o {path} de la foto
  */
