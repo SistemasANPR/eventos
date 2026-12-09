@@ -128,6 +128,8 @@ final class ExtraFieldsInput
             ExtraFieldDefinition::TYPE_CHECKBOX => Toggle::make($name)->accepted($definition->required),
             ExtraFieldDefinition::TYPE_SINGLE_CHOICE => Select::make($name)->options($definition->options())->native(false),
             ExtraFieldDefinition::TYPE_MULTIPLE_CHOICE => CheckboxList::make($name)->options($definition->options()),
+            // Calificación: lista con las estrellas y su número en texto, para que se lea igual con lector de pantalla.
+            ExtraFieldDefinition::TYPE_RATING => Select::make($name)->options(self::ratingOptions())->native(false),
             default => TextInput::make($name)->maxLength(ExtraFields::MAX_SHORT_TEXT),
         };
         $input->label($field['label']);
@@ -188,6 +190,22 @@ final class ExtraFieldsInput
         $data['extra_remove'] = is_array($remove) ? array_keys(array_filter($remove, static fn (mixed $on): bool => $on === true)) : [];
 
         return $data;
+    }
+
+    /**
+     * Opciones de una calificación: de 1 a 5, cada una con sus estrellas y su número en texto.
+     *
+     * @return array<int, string>
+     */
+    public static function ratingOptions(): array
+    {
+        $options = [];
+
+        foreach (range(1, 5) as $rating) {
+            $options[$rating] = __('form_questions.rating_option', ['stars' => ExtraFields::stars($rating), 'n' => $rating]);
+        }
+
+        return $options;
     }
 
     private static function hasFile(?Model $record, string $id): bool

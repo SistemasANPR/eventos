@@ -84,6 +84,7 @@ final class ExportPersonData
             'submissions' => count($snapshot['submissions']),
             'speakers' => count($snapshot['speakers']),
             'activity_contacts' => count($snapshot['activity_contacts']),
+            'sponsor_contacts' => count($snapshot['sponsor_contacts']),
             'emails_sent' => count($snapshot['emails_sent']),
         ];
 

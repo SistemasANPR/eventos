@@ -18,6 +18,7 @@ use App\Support\Lodgings\LodgingRules;
 use App\Support\Lodgings\StoresLodgingImages;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -60,7 +61,11 @@ final class UpdateLodging
 
                     $given = LodgingRules::trimmed($data);
                     $validated = Validator::make(
-                        [...$lodging->only([...LodgingRules::TEXT_FIELDS, 'position']), ...$given],
+                        [
+                            ...$lodging->only([...LodgingRules::TEXT_FIELDS, 'stars', 'amenities', 'position']),
+                            'rate_valid_until' => $lodging->rate_valid_until?->format('Y-m-d'),
+                            ...$given,
+                        ],
                         LodgingRules::rules($form),
                         [],
                         LodgingRules::attributes($form),
@@ -76,8 +81,36 @@ final class UpdateLodging
                         ) ?: null;
                     }
 
+                    $logo = $data['logo'] ?? null;
+                    $removesLogo = ($data['remove_logo'] ?? false) === true && $lodging->logo_path !== null;
+                    $logoChanged = false;
+
+                    if ($logo instanceof UploadedFile) {
+                        $stored[] = $attributes['logo_path'] = $this->storeLogo($logo, $event);
+
+                        if ($lodging->logo_path !== null) {
+                            $removedPaths[] = $lodging->logo_path;
+                        }
+
+                        $logoChanged = true;
+                    } elseif ($removesLogo) {
+                        $removedPaths[] = (string) $lodging->logo_path;
+                        $attributes['logo_path'] = null;
+                        $logoChanged = true;
+                    }
+
+                    $keepsLogo = $logo instanceof UploadedFile || ($lodging->logo_path !== null && ! $removesLogo);
+
+                    if (($form['logo']['required'] ?? false) && ! $keepsLogo) {
+                        throw ValidationException::withMessages(['logo' => __('form_questions.errors.file_required', ['label' => $form['logo']['label']])]);
+                    }
+
                     $lodging->forceFill($attributes)->save();
-                    $changed = array_keys($lodging->getChanges());
+                    $changed = array_values(array_diff(array_keys($lodging->getChanges()), ['logo_path', 'updated_at']));
+
+                    if ($logoChanged) {
+                        $changed[] = 'logo';
+                    }
 
                     $removeIds = array_values(array_filter(
                         is_array($data['remove_images'] ?? null) ? $data['remove_images'] : [],

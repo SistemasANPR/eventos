@@ -32,6 +32,19 @@ final class FormFields
             'website_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'website_url', 'help' => 'website_url_help'],
             'logo' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'logo', 'help' => 'logo_help'],
             'position' => ['type' => ExtraFieldDefinition::TYPE_NUMBER, 'label' => 'position', 'help' => 'position_help'],
+            // Plan 040, F1: campos por defecto. El representante, su teléfono y su correo son INTERNOS: nunca salen a la landing.
+            'description' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'description'],
+            'contact_name' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'contact_name', 'help' => 'internal_help', 'public' => false],
+            'phone' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'phone', 'help' => 'internal_help', 'public' => false],
+            'email' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'email', 'help' => 'internal_help', 'public' => false],
+            'images' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'images', 'help' => 'images_help'],
+            // Plan 040, F4: campos recomendados. Nacen ocultos (`hidden`): el equipo los activa en el editor del formulario.
+            'social_links' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'social_links', 'help' => 'social_links_help', 'hidden' => true],
+            'video_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'video_url', 'help' => 'video_url_help', 'hidden' => true],
+            'logo_dark' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'logo_dark', 'help' => 'logo_dark_help', 'hidden' => true],
+            'brochure' => ['type' => ExtraFieldDefinition::TYPE_FILE, 'label' => 'brochure', 'help' => 'brochure_help', 'hidden' => true],
+            'image_consent' => ['type' => ExtraFieldDefinition::TYPE_CHECKBOX, 'label' => 'image_consent', 'help' => 'image_consent_help', 'hidden' => true],
+            'internal_notes' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'internal_notes', 'help' => 'internal_help', 'hidden' => true, 'public' => false],
         ],
         ExtraFieldDefinition::SCOPE_LODGING => [
             'name' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'name'],
@@ -41,6 +54,21 @@ final class FormFields
             'rate' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'rate'],
             'images' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'images', 'help' => 'images_help'],
             'position' => ['type' => ExtraFieldDefinition::TYPE_NUMBER, 'label' => 'position', 'help' => 'position_help'],
+            // Plan 040, F2: campos por defecto. El teléfono y el correo son los del negocio, no de una persona: se muestran.
+            'logo' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'logo', 'help' => 'logo_help'],
+            'website_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'website_url', 'help' => 'website_url_help'],
+            'phone' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'phone'],
+            'email' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'email'],
+            'stars' => ['type' => ExtraFieldDefinition::TYPE_RATING, 'label' => 'stars', 'help' => 'stars_help'],
+            // Plan 040, F4: campos recomendados, ocultos hasta que el equipo los active.
+            'distance' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'distance', 'help' => 'distance_help', 'hidden' => true],
+            'booking_contact' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'booking_contact', 'help' => 'booking_contact_help', 'hidden' => true],
+            'rate_valid_until' => ['type' => ExtraFieldDefinition::TYPE_DATE, 'label' => 'rate_valid_until', 'hidden' => true],
+            'amenities' => ['type' => ExtraFieldDefinition::TYPE_MULTIPLE_CHOICE, 'label' => 'amenities', 'hidden' => true],
+            'map_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'map_url', 'help' => 'map_url_help', 'hidden' => true],
+            'cancellation_policy' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'cancellation_policy', 'hidden' => true],
+            'social_links' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'social_links', 'help' => 'social_links_help', 'hidden' => true],
+            'internal_notes' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'internal_notes', 'help' => 'internal_help', 'hidden' => true, 'public' => false],
         ],
     ];
 
@@ -97,7 +125,8 @@ final class FormFields
                 'labels' => $labels,
                 'helps' => $helps,
                 'required' => $locked || ($key !== self::NEVER_REQUIRED_KEY && ($row->required ?? false)),
-                'visible' => $locked || ($row->visible ?? true),
+                // Sin ajustes guardados, un campo recomendado (`hidden`) nace oculto y los demás visibles.
+                'visible' => $locked || ($row->visible ?? ! ($spec['hidden'] ?? false)),
                 'position' => $row->position ?? $index,
                 'locked' => $locked,
                 'can_require' => ! $locked && $key !== self::NEVER_REQUIRED_KEY,
@@ -162,11 +191,21 @@ final class FormFields
     /**
      * Descripción de un campo fijo: su tipo y las claves de `lang` con su etiqueta y su ayuda de siempre.
      *
-     * @return array{type: string, label: string, help?: string}
+     * @return array{type: string, label: string, help?: string, public?: bool, hidden?: bool}
      */
     public static function spec(string $scope, string $key): array
     {
         return self::CATALOG[$scope][$key];
+    }
+
+    /**
+     * Si el valor de un campo fijo puede mostrarse fuera del panel (landing, sitio público, API). Un campo INTERNO (el
+     * representante del patrocinador y sus datos de contacto) nunca sale; quien arme una vista pública debe preguntar
+     * aquí y, además, tener en cuenta que el campo esté visible en el formulario del evento (plan 040, DA-1).
+     */
+    public static function isPublic(string $scope, string $key): bool
+    {
+        return (self::CATALOG[$scope][$key]['public'] ?? true) === true;
     }
 
     /** Idioma con el que se muestran etiquetas y ayudas: el de la persona si el evento lo ofrece; si no, el del evento. */

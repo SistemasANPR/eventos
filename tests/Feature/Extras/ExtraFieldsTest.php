@@ -21,6 +21,7 @@ use App\Models\Lodging;
 use App\Models\Sponsor;
 use App\Models\User;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use App\Support\Files\MediaDisk;
 use App\Support\Tenancy\CurrentOrganization;
 use Filament\Actions\Testing\TestAction;
@@ -116,7 +117,7 @@ dataset('extra_owners', [
 it('CA-030-18: an admin defines the questions of the event, in order, and a later save keeps the identity of the existing ones', function (array $classes): void {
     [, , , , $scope] = $classes;
     [$organization, $event, $admin] = formScenario();
-    $offset = $scope === 'lodging' ? 7 : 5;
+    $offset = count(FormFields::fixedKeys($scope));
     CurrentOrganization::set($organization);
 
     $saved = defineQuestions($admin, $event, $scope, [

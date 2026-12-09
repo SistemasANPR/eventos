@@ -39,6 +39,7 @@ use App\Models\Speaker;
 use App\Models\SpeakerCategory;
 use App\Models\Sponsor;
 use App\Models\SponsorCategory;
+use App\Models\SponsorImage;
 use App\Models\Submission;
 use App\Models\SubmissionAccessToken;
 use App\Models\SubmissionFile;
@@ -151,6 +152,13 @@ final class PersonalDataInventory
             'deleted' => true,
             'retained' => ['id', 'organization_id', 'event_id', 'activity_id', 'name', 'phone', 'email', 'position', 'is_public', 'created_at', 'updated_at'],
         ],
+        Sponsor::class => [
+            // El representante del patrocinador (plan 040) se SUSTITUYE al anonimizar a la persona, localizada por su correo
+            // (`PersonRecords`, `PersonDataEraser::eraseSponsorContacts`); la empresa, su logotipo y su nivel se conservan.
+            // `ExportPersonData` lo incluye y `ReapplyAnonymizations` lo vuelve a sustituir tras restaurar un respaldo (CA-040-13).
+            'replaced' => ['contact_name', 'phone', 'email'],
+            'retained' => ['id', 'organization_id', 'event_id', 'name', 'sponsor_category_id', 'website_url', 'logo_path', 'description', 'position', 'extra_fields', 'social_links', 'video_url', 'logo_dark_path', 'brochure_path', 'image_consent', 'internal_notes', 'created_at', 'updated_at'],
+        ],
         Activity::class => [
             // La entrada se conserva (quién, qué, cuándo, con identificadores sin dato personal); del texto se quita el nombre y el correo.
             'redacted' => ['description', 'properties', 'attribute_changes'],
@@ -174,11 +182,11 @@ final class PersonalDataInventory
         EventLanding::class => 'Contenido de la página pública redactado por la organización.',
         FormDefinition::class => 'Definición del formulario (campos y reglas), sin respuestas de personas.',
         LandingImage::class => 'Imágenes de la página pública cargadas por la organización.',
-        Lodging::class => 'Hoteles recomendados del evento (nombre, dirección, enlace de reserva): datos de un negocio que registra la organización, sin personas; las respuestas a las preguntas del formulario del evento son del negocio, no de asistentes ni autores.',
-        Sponsor::class => 'Patrocinadores del evento (nombre de la empresa, logotipo, nivel y sitio web): datos de una organización, sin personas; las respuestas a las preguntas del formulario del evento son de la empresa, no de asistentes ni autores.',
+        Lodging::class => 'Hoteles recomendados del evento (nombre, dirección, descripción, logotipo, sitio web, teléfono y correo del negocio): datos de un negocio que registra la organización, sin personas; su teléfono y correo son los del establecimiento, no de un individuo; las respuestas a las preguntas del formulario del evento son del negocio, no de asistentes ni autores.',
         ExtraFieldDefinition::class => 'Preguntas del formulario de hospedajes y patrocinadores (título, tipo, opciones) definidas por la organización: sin personas.',
         SponsorCategory::class => 'Catálogo de niveles de patrocinador (Oro, Plata, Bronce...) definido por la organización: sin personas.',
         LodgingImage::class => 'Ruta de una imagen de la galería de un hospedaje (negocio del evento): sin personas.',
+        SponsorImage::class => 'Ruta de una imagen de la galería de un patrocinador (empresa del evento): sin personas.',
         MailTemplate::class => 'Plantillas de correo de la organización, sin destinatarios.',
         NotificationSetting::class => 'Interruptores de notificaciones de la organización.',
         PrivacyNotice::class => 'Texto del aviso de privacidad; `published_by` es el identificador de un miembro del equipo.',

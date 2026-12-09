@@ -16,6 +16,7 @@ use App\Models\ReviewAnswer;
 use App\Models\ReviewAssignment;
 use App\Models\ReviewRevision;
 use App\Models\Speaker;
+use App\Models\Sponsor;
 use App\Models\Submission;
 use App\Models\SubmissionAccessToken;
 use App\Models\SubmissionFile;
@@ -175,6 +176,23 @@ final class PersonDataEraser
     public function eraseActivityContacts(array $activityContactIds): int
     {
         return ActivityContact::query()->whereIn('id', $activityContactIds)->delete();
+    }
+
+    /**
+     * El representante de un patrocinador (plan 040) se SUSTITUYE, no se elimina: el patrocinador (empresa, logotipo,
+     * nivel) sigue siendo de la organización. Cambia el correo, por lo que ya no se vuelve a localizar.
+     *
+     * @param  list<string>  $sponsorIds
+     */
+    public function eraseSponsorContacts(array $sponsorIds): int
+    {
+        return Sponsor::query()
+            ->whereIn('id', $sponsorIds)
+            ->update([
+                'contact_name' => self::NAME,
+                'phone' => null,
+                'email' => DB::raw("'anonymized-' || id::text || '@".self::EMAIL_DOMAIN."'"),
+            ]);
     }
 
     /**

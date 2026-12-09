@@ -41,6 +41,9 @@
                 @case('file')
                     <div style="{{ $box }} border-style: dashed; text-align: center; opacity: 0.6;" aria-hidden="true">{{ __($field['type'] === 'photo' ? 'form_questions.editor.upload_photo' : 'form_questions.editor.upload_file') }}</div>
                     @break
+                @case('rating')
+                    <div style="{{ $box }} opacity: 0.6; letter-spacing: 0.15em;" aria-hidden="true">☆☆☆☆☆</div>
+                    @break
                 @default
                     <div style="{{ $box }}" aria-hidden="true"></div>
             @endswitch

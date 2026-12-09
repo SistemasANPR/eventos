@@ -14,6 +14,7 @@ use App\Models\Review;
 use App\Models\ReviewAnswer;
 use App\Models\ReviewAssignment;
 use App\Models\Speaker;
+use App\Models\Sponsor;
 use App\Models\Submission;
 use App\Models\SubmissionFile;
 use App\Models\SubmissionParticipant;
@@ -48,6 +49,7 @@ final class PersonDataSnapshot
             'submissions' => self::submissions($records),
             'speakers' => self::speakers($records),
             'activity_contacts' => self::activityContacts($records),
+            'sponsor_contacts' => self::sponsorContacts($records),
             'account' => $user === null ? null : self::account($user),
             'reviews_made' => $user === null ? [] : self::reviewsMade($user),
             'emails_sent' => self::emailsSent($records),
@@ -169,6 +171,26 @@ final class PersonDataSnapshot
                 'activity_id' => $contact->activity_id,
                 'activity_title' => $titles[$contact->activity_id] ?? null,
                 'created_at' => self::iso($contact->created_at),
+            ])->values()->all();
+    }
+
+    /**
+     * Los patrocinadores donde la persona es el representante (plan 040): nombre, teléfono y correo, con el nombre
+     * de la empresa (que no es un dato de la persona).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function sponsorContacts(PersonRecords $records): array
+    {
+        return Sponsor::query()->whereKey($records->sponsorIds)->orderBy('created_at')->get()
+            ->map(fn (Sponsor $sponsor): array => [
+                'name' => $sponsor->contact_name,
+                'phone' => $sponsor->phone,
+                'email' => $sponsor->email,
+                'event_id' => $sponsor->event_id,
+                'sponsor_id' => $sponsor->id,
+                'sponsor_name' => $sponsor->name,
+                'created_at' => self::iso($sponsor->created_at),
             ])->values()->all();
     }
 

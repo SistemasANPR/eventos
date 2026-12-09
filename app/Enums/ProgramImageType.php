@@ -21,13 +21,17 @@ enum ProgramImageType: string
     case SponsorLogo = 'sponsor_logo';
     /** Imagen de la galería de un hospedaje (plan 030, DA-5): PNG, JPEG o WebP de hasta 2 MB; sin SVG. */
     case LodgingImage = 'lodging_image';
+    /** Imagen de la galería de un patrocinador (plan 040, F1): PNG, JPEG o WebP de hasta 2 MB; sin SVG. */
+    case SponsorImage = 'sponsor_image';
+    /** Logotipo de un hospedaje (plan 040, F2): PNG, JPEG o WebP de hasta 2 MB; sin SVG. */
+    case LodgingLogo = 'lodging_logo';
 
     /** Fotografía, imagen y landing hasta 5 MB; logotipo e imagen de hospedaje hasta 2 MB; icono hasta 256 KB. */
     public function maxBytes(): int
     {
         return match ($this) {
             self::Photo, self::Image, self::Landing => 5 * 1024 * 1024,
-            self::EventLogo, self::SponsorLogo, self::LodgingImage => 2 * 1024 * 1024,
+            self::EventLogo, self::SponsorLogo, self::LodgingImage, self::SponsorImage, self::LodgingLogo => 2 * 1024 * 1024,
             self::Icon => 256 * 1024,
         };
     }
@@ -36,7 +40,7 @@ enum ProgramImageType: string
     {
         return match ($this) {
             self::Photo, self::Image, self::Landing => '5 MB',
-            self::EventLogo, self::SponsorLogo, self::LodgingImage => '2 MB',
+            self::EventLogo, self::SponsorLogo, self::LodgingImage, self::SponsorImage, self::LodgingLogo => '2 MB',
             self::Icon => '256 KB',
         };
     }

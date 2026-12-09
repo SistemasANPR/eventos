@@ -11,6 +11,7 @@ use App\Models\MailDispatch;
 use App\Models\ReviewAnswer;
 use App\Models\ReviewRevision;
 use App\Models\Speaker;
+use App\Models\Sponsor;
 use App\Models\Submission;
 use App\Models\SubmissionAccessToken;
 use App\Models\SubmissionFile;
@@ -86,6 +87,12 @@ it('CA-014-26: every column declared as replaced changes when the person is anon
         ReviewRevision::class => $person['revision'],
         User::class => $person['user'],
         Contact::class => $person['contact'],
+        Sponsor::class => CurrentOrganization::run($organization, fn (): Sponsor => Sponsor::factory()->create([
+            'organization_id' => $organization->id,
+            'contact_name' => PersonFixtures::NAME,
+            'phone' => '5512345678',
+            'email' => PersonFixtures::EMAIL,
+        ])),
     ];
 
     $withReplaced = array_keys(array_filter(PersonalDataInventory::COVERED, fn (array $entry): bool => ($entry['replaced'] ?? []) !== []));

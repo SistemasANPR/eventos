@@ -198,6 +198,17 @@ final class ExtraFields
     }
 
     /**
+     * Las estrellas de una calificación como texto: llenas y vacías hasta cinco (`★★★★☆`). Un valor fuera de 0 a 5 se
+     * acota. Quien lo muestre debe acompañarlo de un texto legible («4 de 5») para lectores de pantalla.
+     */
+    public static function stars(int $rating): string
+    {
+        $filled = max(0, min(5, $rating));
+
+        return str_repeat('★', $filled).str_repeat('☆', 5 - $filled);
+    }
+
+    /**
      * Borra del disco los archivos que ya no se usan. Un fallo al borrar se registra y no deshace lo guardado.
      *
      * @param  list<string>  $paths
@@ -262,6 +273,20 @@ final class ExtraFields
 
                 return $number;
 
+            case ExtraFieldDefinition::TYPE_RATING:
+                if ($raw === null || $raw === '') {
+                    return null;
+                }
+
+                // Solo enteros de 1 a 5 (también como texto de dígitos): ni decimales, ni casillas, ni listas.
+                $digits = is_int($raw) ? (string) $raw : (is_string($raw) ? trim($raw) : '');
+
+                if (preg_match('/^[1-5]$/', $digits) !== 1) {
+                    throw self::failure($id, 'rating_invalid', $definition);
+                }
+
+                return (int) $digits;
+
             case ExtraFieldDefinition::TYPE_DATE:
                 if ($raw === null || $raw === '') {
                     return null;
@@ -323,6 +348,21 @@ final class ExtraFields
                 : self::storePdf($file, $event);
         } catch (ValidationException $exception) {
             throw ValidationException::withMessages(["extra_fields.{$definition->id}" => $exception->errors()['file'] ?? $exception->getMessage()]);
+        }
+    }
+
+    /**
+     * Guarda un PDF de un campo fijo (por ejemplo el folleto de un patrocinador, plan 040) con las mismas reglas que el de
+     * una pregunta propia; el error se informa en el campo `$field`.
+     *
+     * @throws ValidationException
+     */
+    public static function storePdfDocument(UploadedFile $file, Event $event, string $field): string
+    {
+        try {
+            return self::storePdf($file, $event);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages([$field => $exception->errors()['file'] ?? $exception->getMessage()]);
         }
     }
 

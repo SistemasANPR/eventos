@@ -52,6 +52,7 @@ Hoy los formularios de patrocinadores y hospedajes tienen pocos campos **fijos**
 - **CA-040-10:** *Dado* la migración aplicada, *cuando* se revierte, *entonces* se recrean las definiciones propias y los valores vuelven a `extra_fields`.
 - **CA-040-11:** *Dado* un campo interno, *cuando* se consulta la landing, el sitio público o la API, *entonces* no aparece su valor.
 - **CA-040-12:** *Dado* un campo público (teléfono y correo de hospedaje), *cuando* se muestra la landing, *entonces* aparece si el campo es visible.
+  Manual: hoy ninguna superficie pública muestra hospedajes (no existe bloque de hospedajes en la landing ni ruta pública), así que el criterio se cumple por declaración: `FormFields::isPublic` marca teléfono y correo de hospedaje como públicos y la prueba `InternalFieldsNotPublicTest` lo fija; mostrarlos exige el bloque de hospedajes (DT-84), que respetará esa marca y la visibilidad del campo.
 - **CA-040-13:** *Dado* el inventario de datos personales, *cuando* corre la prueba guardiana, *entonces* teléfono, correo y representante están declarados con su categoría y retención (CA-014-26).
 - **CA-040-14:** *Dado* un administrador de otra organización, *cuando* intenta ver o editar los campos de este evento, *entonces* se deniega (aislamiento) y las tablas nuevas pasan las guardianas de tenancy.
 - **CA-040-15:** *Dado* las preguntas recomendadas (F4), *cuando* se guardan, *entonces* cumplen su tipo (enlace válido, fecha, opción múltiple de la lista fija, casilla, archivo PDF permitido) y las internas no se publican.
@@ -88,9 +89,9 @@ Una prueba por criterio con su `CA-040-n` en el nombre; Vitest para entradas de 
 
 | Fase | Commit | Fecha | Notas |
 |---|---|---|---|
-| F0 | pendiente | | |
-| F1 | pendiente | | |
-| F2 | pendiente | | |
-| F3 | pendiente | | |
-| F4 | pendiente | | |
-| F5 | pendiente | | |
+| F0 | 882b861 | 2026-12-09 | Tipo calificacion con estrellas |
+| F1 | 826d145 | 2026-12-09 | Patrocinadores; representante cubierto en privacidad |
+| F2 | 611051b | 2026-12-09 | Hospedajes: logo, web, telefono, correo, estrellas |
+| F3 | 8637d66 | 2026-12-09 | Migracion de datos reversible (extra_field_moves) |
+| F4 | 50f945c | 2026-12-09 | Campos recomendados ocultos por defecto; DT-83 en d574dbe |
+| F5 | 4332af6 | 2026-12-09 | Guardiana de internos; CA-040-12 manual (DT-84). Pendiente: verificacion en navegador a 375 y 1280 px y aplicar migraciones en Railway |
