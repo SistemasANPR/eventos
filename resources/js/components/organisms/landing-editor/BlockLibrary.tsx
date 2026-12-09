@@ -47,7 +47,7 @@ interface BlockLibraryProps {
  */
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-editor-accent';
 const CARD =
-    'flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-md border border-editor-border bg-editor-surface p-3 text-center text-sm font-medium text-editor-text transition enabled:hover:border-editor-accent enabled:hover:bg-editor-bg enabled:hover:text-editor-accent enabled:active:border-editor-accent disabled:cursor-not-allowed disabled:opacity-60';
+    'flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-md border border-editor-border bg-editor-surface p-3 text-center text-sm font-medium text-editor-text transition enabled:hover:border-editor-accent enabled:hover:bg-editor-surface-hover enabled:hover:text-editor-accent enabled:active:border-editor-accent disabled:cursor-not-allowed disabled:opacity-60';
 const TAB = 'min-h-11 flex-1 border-b-2 px-3 text-sm font-semibold transition sm:min-h-9';
 const SMALL_BUTTON =
     'inline-flex min-h-11 items-center justify-center rounded-md border border-editor-border bg-editor-surface px-3 text-sm font-semibold text-editor-text hover:border-editor-accent sm:min-h-9';

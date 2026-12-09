@@ -40,13 +40,15 @@
     --color-info-bg: #eef1fa;
 
     /* Panel «Elementos» oscuro (plan 038, DA-7): excepción acotada; solo lo usa ese panel, el resto del editor sigue en claro. */
-    --color-editor-bg: #273244;
-    --color-editor-surface: #334158;
-    --color-editor-border: #4f607a;
-    --color-editor-text: #f3f6f9;
-    --color-editor-muted: #c4cddb;
+    /* Gris carbón neutro (sin tinte azul), como el panel de Elementor. El azul institucional (`--color-primary`) queda para lo seleccionado y las acciones principales. */
+    --color-editor-bg: #1f2124;
+    --color-editor-surface: #2a2d31;
+    --color-editor-surface-hover: #34383d;
+    --color-editor-border: #3b4045;
+    --color-editor-text: #e6e8ea;
+    --color-editor-muted: #a0a6ac;
     --color-editor-accent: #d2dd0a;
-    --color-editor-accent-contrast: #273244;
+    --color-editor-accent-contrast: #1f2124;
     /* Lienzo del editor (plan 038, simplificación): fondo claro y bordes suaves. El azul institucional es `--color-primary` (oficial). */
     --color-editor-canvas: #f5f7fa;
     --color-editor-line: #d7dee8;
