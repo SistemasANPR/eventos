@@ -60,10 +60,13 @@ class ExtraFieldDefinition extends Model
 
     public const TYPE_FILE = 'file';
 
-    /** Los siete primeros comparten nombre con `FieldType` del formulario de la convocatoria; foto y archivo (PDF) son propios. */
+    /** Calificación con estrellas, de 1 a 5 (plan 040, F0). */
+    public const TYPE_RATING = 'rating';
+
+    /** Los siete primeros comparten nombre con `FieldType` del formulario de la convocatoria; foto, archivo (PDF) y calificación son propios. */
     public const TYPES = [
         self::TYPE_SHORT_TEXT, self::TYPE_LONG_TEXT, self::TYPE_NUMBER, self::TYPE_DATE, self::TYPE_CHECKBOX,
-        self::TYPE_SINGLE_CHOICE, self::TYPE_MULTIPLE_CHOICE, self::TYPE_PHOTO, self::TYPE_FILE,
+        self::TYPE_SINGLE_CHOICE, self::TYPE_MULTIPLE_CHOICE, self::TYPE_PHOTO, self::TYPE_FILE, self::TYPE_RATING,
     ];
 
     /** @var list<string> */
