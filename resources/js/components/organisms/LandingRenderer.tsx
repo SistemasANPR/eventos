@@ -18,6 +18,7 @@ import { LandingEventInfoBlock } from '@/components/organisms/landing/LandingEve
 import { LandingFaqBlock } from '@/components/organisms/landing/LandingFaqBlock';
 import { LandingGalleryBlock } from '@/components/organisms/landing/LandingGalleryBlock';
 import { LandingHeroBlock } from '@/components/organisms/landing/LandingHeroBlock';
+import { LandingCustomHtmlBlock } from '@/components/organisms/landing/LandingCustomHtmlBlock';
 import { LandingHtmlTextBlock } from '@/components/organisms/landing/LandingHtmlTextBlock';
 import { LandingRichTextBlock } from '@/components/organisms/landing/LandingRichTextBlock';
 import { LandingSiteFooter } from '@/components/organisms/landing/LandingSiteFooter';
@@ -139,6 +140,8 @@ function renderEventBlock(
             return <LandingRichTextBlock block={block} />;
         case 'html_text':
             return <LandingHtmlTextBlock block={block} t={t} />;
+        case 'custom_html':
+            return <LandingCustomHtmlBlock block={block} t={t} />;
         case 'event_info':
             return <LandingEventInfoBlock block={block} locale={locale} t={t} isMainHeading={isMainHeading} />;
         case 'calls':

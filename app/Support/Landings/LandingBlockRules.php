@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Support\Landings;
 
 use App\Enums\LandingBlockType;
+use App\Support\Html\LandingCssSanitizer;
+use App\Support\Html\LandingCustomHtmlSanitizer;
 use App\Support\Html\LandingHtmlSanitizer;
 use App\Support\Html\RichTextSanitizer;
 use Closure;
@@ -64,6 +66,15 @@ final class LandingBlockRules
     /** HTML del bloque «Editor de texto» (plan 038, F0): por idioma, ya saneado por `LandingHtmlSanitizer`. */
     public const MAX_HTML_CHARACTERS = 20_000;
 
+    /** HTML del widget «HTML personalizado» (plan 038, F4): por idioma, saneado por `LandingCustomHtmlSanitizer`. */
+    public const MAX_CUSTOM_HTML_CHARACTERS = 20_000;
+
+    /** CSS del widget «HTML personalizado»: un solo texto, saneado por `LandingCssSanitizer`. */
+    public const MAX_CSS_CHARACTERS = LandingCssSanitizer::MAX_LENGTH;
+
+    /** Alineación y tamaño por dispositivo (plan 038, F4): `inherit` = el mismo valor que escritorio. */
+    public const INHERIT = 'inherit';
+
     /** Escala cerrada de margen y relleno del bloque «Editor de texto» (unidades de espaciado del tema). */
     public const SPACES = ['0', '1', '2', '3', '4', '6', '8'];
 
@@ -122,6 +133,11 @@ final class LandingBlockRules
                 // Estilo: opciones cerradas sobre los tokens del tema; nunca CSS libre.
                 'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end', 'justify'], 'default' => 'start'],
                 'size' => ['kind' => 'enum', 'values' => ['sm', 'base', 'lg', 'xl'], 'default' => 'base'],
+                // Por dispositivo (plan 038, F4): escritorio usa `align` y `size`; tableta y móvil pueden cambiarlos o heredarlos.
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end', 'justify'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end', 'justify'], 'default' => self::INHERIT],
+                'sizeTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'base', 'lg', 'xl'], 'default' => self::INHERIT],
+                'sizeMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'base', 'lg', 'xl'], 'default' => self::INHERIT],
                 'color' => ['kind' => 'enum', 'values' => ['text', 'muted', 'primary', 'support'], 'default' => 'text'],
                 'linkColor' => ['kind' => 'enum', 'values' => ['primary', 'text', 'support'], 'default' => 'primary'],
                 'paragraphGap' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
@@ -203,9 +219,26 @@ final class LandingBlockRules
                 'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
                 'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
                 'fullWidth' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Por dispositivo (plan 038, F4): escritorio usa `align` y `size`; tableta y móvil pueden cambiarlos o heredarlos.
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'sizeTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'md', 'lg'], 'default' => self::INHERIT],
+                'sizeMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'md', 'lg'], 'default' => self::INHERIT],
                 // Avanzado: margen vertical de la escala cerrada y ocultar por dispositivo.
                 'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
                 'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::CustomHtml => [
+                // Código (plan 038, F4): HTML por idioma y CSS propio, siempre saneados en el servidor. Sin JavaScript (DA-2).
+                'html' => ['kind' => 'custom_html', 'max' => self::MAX_CUSTOM_HTML_CHARACTERS, 'required' => true],
+                'css' => ['kind' => 'css', 'max' => self::MAX_CSS_CHARACTERS],
+                // Avanzado: margen vertical, ancla y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'anchor' => ['kind' => 'slug', 'max' => 60],
                 'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
                 'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
                 'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
@@ -291,6 +324,9 @@ final class LandingBlockRules
                 'ratio' => ['kind' => 'enum', 'values' => LandingColumns::RATIOS, 'default' => '50-50'],
                 'valign' => ['kind' => 'enum', 'values' => LandingColumns::ALIGNS, 'default' => 'start'],
                 'gap' => ['kind' => 'enum', 'values' => LandingColumns::GAPS, 'default' => 'md'],
+                // Disposición (plan 038, F4): rejilla (proporción fija) o flexible (las columnas se reparten el ancho y saltan de línea).
+                'layout' => ['kind' => 'enum', 'values' => LandingColumns::LAYOUTS, 'default' => 'grid'],
+                'justify' => ['kind' => 'enum', 'values' => LandingColumns::JUSTIFIES, 'default' => 'start'],
                 // Las columnas (1 a 4), cada una con su lista de bloques: las valida `LandingBlocks` (necesita el evento y el tipo de landing).
                 'columns' => ['kind' => 'nested'],
             ],
@@ -361,7 +397,8 @@ final class LandingBlockRules
             $value = $data[$name] ?? null;
 
             $out[$name] = match ($field['kind']) {
-                'text', 'rich', 'html' => self::presentText($value, $locales),
+                'text', 'rich', 'html', 'custom_html' => self::presentText($value, $locales),
+                'css' => is_string($value) ? $value : '',
                 'enum' => (string) ($value ?? $field['default']),
                 'url', 'link', 'slug', 'uuid' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
@@ -490,6 +527,8 @@ final class LandingBlockRules
                 'text' => self::text($value, $field, $required, 'plain', $fieldPath, $locales, $baseLocale, $errors),
                 'rich' => self::text($value, $field, $required, 'rich', $fieldPath, $locales, $baseLocale, $errors),
                 'html' => self::text($value, $field, $required, 'html', $fieldPath, $locales, $baseLocale, $errors),
+                'custom_html' => self::text($value, $field, $required, 'custom_html', $fieldPath, $locales, $baseLocale, $errors),
+                'css' => self::css($value, $field, $fieldPath, $errors),
                 'enum' => self::option($value, $field, $fieldPath, $errors),
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
@@ -550,6 +589,7 @@ final class LandingBlockRules
             $text = match ($format) {
                 'rich' => RichTextSanitizer::clean($text),
                 'html' => LandingHtmlSanitizer::clean($text),
+                'custom_html' => LandingCustomHtmlSanitizer::clean($text),
                 default => $text,
             };
 
@@ -563,6 +603,38 @@ final class LandingBlockRules
         }
 
         return $clean === [] ? null : $clean;
+    }
+
+    /**
+     * El CSS propio del widget «HTML personalizado»: un solo texto (no cambia por idioma), con tope de tamaño; se guarda saneado y
+     * vuelto a escribir por `LandingCssSanitizer`, así que lo descartado no vuelve. `null` si no queda nada.
+     *
+     * @param  array<string, mixed>  $field
+     * @param  array<string, string>  $errors
+     */
+    private static function css(mixed $value, array $field, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value)) {
+            $errors[$path] = self::message('landings.errors.invalid');
+
+            return null;
+        }
+
+        $max = (int) $field['max'];
+
+        if (mb_strlen($value) > $max) {
+            $errors[$path] = self::message('landings.errors.too_long', ['max' => $max]);
+
+            return null;
+        }
+
+        $clean = LandingCssSanitizer::clean($value);
+
+        return $clean === '' ? null : $clean;
     }
 
     /**

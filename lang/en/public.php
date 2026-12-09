@@ -405,6 +405,7 @@ return [
         'block' => [
             'hero' => 'Hero',
             'rich_text' => 'Text',
+            'custom_html' => 'Custom HTML',
             'html_text' => 'Text editor',
             'button' => 'Button',
             'event_info' => 'Event details',
@@ -542,6 +543,8 @@ return [
             'columns_ratio' => 'Column widths',
             'columns_valign' => 'Vertical alignment',
             'columns_gap' => 'Space between columns',
+            'columns_layout' => 'Layout',
+            'columns_justify' => 'Column distribution',
             'columns_count' => 'Number of columns',
             'columns_moved' => 'The :count blocks of the extra columns moved to the end of column :column. Nothing was deleted.',
             'columns_blocked' => 'The number of columns cannot be lowered: the :count blocks of the extra columns do not fit in the last one (maximum :max per column). Remove some blocks first.',
@@ -684,6 +687,32 @@ return [
             ],
             'hidden_on' => 'Hidden on :devices on the page; it shows here so you can edit it.',
         ],
+        'custom_html' => [
+            'tabs' => ['label' => 'Custom HTML settings'],
+            'field' => [
+                'html' => 'HTML code for ":field"',
+                'css' => 'Block CSS',
+                'html_hint' => 'Write layout HTML (div, section, tables, headings, lists, https links and https images). Scripts, forms, frames and attributes such as onclick or style are not allowed: the server removes them when saving.',
+                'css_hint' => 'Optional. It applies only to this block, with the classes you use in the HTML (for example .card { color: #123456; }). Imports, url() and global selectors such as body are not allowed.',
+                'count' => ':count of :max characters',
+            ],
+            'tabs_code' => 'Code',
+            'tabs_preview' => 'Preview',
+            'preview' => [
+                'title' => 'Custom HTML preview',
+                'empty' => 'Write HTML in the Code tab to see how it looks.',
+                'note' => 'Shown in an isolated frame, without JavaScript. Whatever the server does not allow is removed when saving.',
+            ],
+            'frame_title' => 'Custom HTML',
+        ],
+        'responsive' => [
+            'editing_for' => 'Editing for: :device',
+            'device_desktop' => 'Desktop',
+            'device_tablet' => 'Tablet',
+            'device_mobile' => 'Mobile',
+            'inherit' => 'Same as desktop',
+            'hint' => 'Change the device above the canvas to adjust this value on tablet or mobile. "Same as desktop" keeps the desktop value.',
+        ],
         'button' => [
             'tabs' => ['label' => 'Button settings'],
             'field' => [
@@ -740,6 +769,7 @@ return [
             'description' => [
                 'hero' => 'Big title, background image and a button.',
                 'rich_text' => 'Paragraphs with bold, italic, lists and links.',
+                'custom_html' => 'Your own HTML and CSS (no JavaScript), sanitized by the server.',
                 'html_text' => 'Text with a visual editor and HTML code, with style and advanced settings.',
                 'button' => 'A button with text and a link, with style, size and alignment.',
                 'event_info' => 'Dates, venue and city taken from the event.',
@@ -795,6 +825,12 @@ return [
             'ratio_67_33' => 'Wide and narrow (67 / 33)',
             'valign_start' => 'Top',
             'valign_center' => 'Middle',
+            'layout_grid' => 'Grid (fixed proportion)',
+            'layout_flex' => 'Flexible (share the width)',
+            'justify_start' => 'Start',
+            'justify_center' => 'Centered',
+            'justify_end' => 'End',
+            'justify_between' => 'Spread apart',
         ],
         'settings' => [
             'title' => 'Settings',

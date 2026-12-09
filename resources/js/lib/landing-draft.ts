@@ -50,6 +50,7 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             ];
         case 'rich_text':
         case 'html_text':
+        case 'custom_html':
             return [{ path: 'html', text: block.html, isRequired: true }];
         case 'calls':
         case 'tracks':
@@ -238,6 +239,12 @@ export function resolveDraftBlock(
                 anchor: anchor === '' ? null : anchor,
             };
         }
+        case 'custom_html': {
+            const { html, css, anchor, ...options } = block;
+
+            // Sin ámbito: en el lienzo el HTML y el CSS se muestran dentro de un marco aislado (`LandingCustomHtmlBlock`).
+            return { ...options, id: block.id, type: 'custom_html', html: text(html), css, scope: '', anchor: anchor === '' ? null : anchor };
+        }
         case 'event_info':
             return { id: block.id, type: 'event_info', ...preview.event };
         case 'calls':
@@ -326,6 +333,8 @@ export function resolveDraftBlock(
                 ratio: block.ratio,
                 valign: block.valign,
                 gap: block.gap,
+                layout: block.layout,
+                justify: block.justify,
                 columns: block.columns.map(resolveColumn),
             };
         }

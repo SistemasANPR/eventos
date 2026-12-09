@@ -1253,6 +1253,7 @@ export function LandingEditor({
                             sponsorGroups={preview.sponsors?.groups}
                             tracks={preview.tracks}
                             errors={errors}
+                            viewport={viewport}
                             t={t}
                         />
                     )}

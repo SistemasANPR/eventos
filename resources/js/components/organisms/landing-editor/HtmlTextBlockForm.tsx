@@ -1,7 +1,10 @@
 import { ChoiceField } from '@/components/molecules/ChoiceField';
+import { DeviceChoiceField } from '@/components/molecules/DeviceChoiceField';
 import { SettingsTabs } from '@/components/molecules/SettingsTabs';
+import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { HtmlTextEditor } from '@/components/organisms/landing-editor/HtmlTextEditor';
 import { CHECKBOX_ROW, FOCUS_RING, FORM_CONTROL } from '@/lib/classes';
+import { withDeviceValue } from '@/lib/landing-device';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type { DraftHtmlTextBlock, HtmlTextOptions, HtmlTextSpace, HtmlTextToggle } from '@/types/landing';
@@ -15,6 +18,8 @@ interface HtmlTextBlockFormProps {
     /** Errores del servidor de un campo: `localized` si va por idioma. */
     fieldErrors: (path: string, localized: boolean) => string[];
     fieldId: (name: string) => string;
+    /** El dispositivo que muestra el lienzo: el alineado y el tamaño se editan para él (plan 038, F4). */
+    viewport: Viewport;
     t: Translate;
 }
 
@@ -34,7 +39,7 @@ const ANCHOR_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * texto y mayúsculas) y **Avanzado** (margen y relleno, ancho, alineación del bloque, ancla y ocultar por dispositivo). Todo son
  * opciones cerradas: nada de CSS libre. Usar en: `BlockSettingsPanel`.
  */
-export function HtmlTextBlockForm({ block, onChange, locale, defaultLocale, fieldErrors, fieldId, t }: HtmlTextBlockFormProps) {
+export function HtmlTextBlockForm({ block, onChange, locale, defaultLocale, fieldErrors, fieldId, viewport, t }: HtmlTextBlockFormProps) {
     const set = <Key extends keyof HtmlTextOptions>(key: Key, value: HtmlTextOptions[Key]): void => onChange({ ...block, [key]: value });
     const option = <const Value extends string>(group: string, values: readonly Value[]) =>
         values.map((value) => ({ value, label: t(`landing_editor.html_text.option.${group}_${value}`) }));
@@ -61,19 +66,28 @@ export function HtmlTextBlockForm({ block, onChange, locale, defaultLocale, fiel
 
     const style = (
         <>
-            <ChoiceField
+            <p className="text-sm text-text-muted">{t('landing_editor.responsive.hint')}</p>
+            <DeviceChoiceField
                 id={fieldId('align')}
                 label={t('landing_editor.html_text.style.align')}
-                value={block.align}
+                viewport={viewport}
+                desktop={block.align}
+                tablet={block.alignTablet}
+                mobile={block.alignMobile}
                 options={option('align', ['start', 'center', 'end', 'justify'])}
-                onChange={(value) => set('align', value)}
+                onChange={(device, value) => onChange(withDeviceValue(block, 'align', device, value))}
+                t={t}
             />
-            <ChoiceField
+            <DeviceChoiceField
                 id={fieldId('size')}
                 label={t('landing_editor.html_text.style.size')}
-                value={block.size}
+                viewport={viewport}
+                desktop={block.size}
+                tablet={block.sizeTablet}
+                mobile={block.sizeMobile}
                 options={option('size', ['sm', 'base', 'lg', 'xl'])}
-                onChange={(value) => set('size', value)}
+                onChange={(device, value) => onChange(withDeviceValue(block, 'size', device, value))}
+                t={t}
             />
             <ChoiceField
                 id={fieldId('color')}

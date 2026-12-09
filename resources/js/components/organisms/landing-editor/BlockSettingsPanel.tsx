@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { ButtonBlockForm } from '@/components/organisms/landing-editor/ButtonBlockForm';
+import { CustomHtmlBlockForm } from '@/components/organisms/landing-editor/CustomHtmlBlockForm';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
 import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
 import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
@@ -12,6 +13,7 @@ import { ImageField } from '@/components/molecules/ImageField';
 import { LocaleTabs } from '@/components/molecules/LocaleTabs';
 import { LocalizedField } from '@/components/molecules/LocalizedField';
 import { RichTextField } from '@/components/molecules/RichTextField';
+import type { Viewport } from '@/components/molecules/ViewportFrame';
 import { BUTTON_SECONDARY, BULLET_LIST, EDITOR_ITEM_FIELDSET, FORM_CONTROL, HEADING_LG } from '@/lib/classes';
 import { isHttpsUrl } from '@/lib/html-edit';
 import { emptyFaqItem, emptyText, LANDING_LIMITS, newClientId } from '@/lib/landing-blocks';
@@ -61,6 +63,8 @@ interface BlockSettingsPanelProps {
     /** Temas activos del evento, que el bloque «Temas» muestra por sí solo. */
     tracks?: PublicTrack[];
     errors: LandingFieldErrors;
+    /** El dispositivo que muestra el lienzo: los ajustes con valor por dispositivo se editan para él (plan 038, F4). */
+    viewport?: Viewport;
     t: Translate;
 }
 
@@ -87,6 +91,7 @@ export function BlockSettingsPanel({
     sponsorGroups = [],
     tracks = [],
     errors,
+    viewport = 'desktop',
     t,
 }: BlockSettingsPanelProps) {
     const panelId = useId();
@@ -162,6 +167,19 @@ export function BlockSettingsPanel({
                 return (
                     <HtmlTextBlockForm
                         block={block}
+                        viewport={viewport}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'custom_html':
+                return (
+                    <CustomHtmlBlockForm
+                        block={block}
                         onChange={onChange}
                         locale={activeLocale}
                         defaultLocale={defaultLocale}
@@ -174,6 +192,7 @@ export function BlockSettingsPanel({
                 return (
                     <ButtonBlockForm
                         block={block}
+                        viewport={viewport}
                         onChange={onChange}
                         locale={activeLocale}
                         defaultLocale={defaultLocale}

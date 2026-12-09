@@ -13,6 +13,7 @@ export type WidgetIconName =
     | 'image'
     | 'text'
     | 'code'
+    | 'html'
     | 'video'
     | 'button'
     | 'divider'
@@ -66,6 +67,7 @@ const PATHS: Record<WidgetIconName, ReactNode> = {
     ),
     text: <path d="M4 6h16M4 10h16M4 14h10M4 18h13" />,
     code: <path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 5l-4 14" />,
+    html: <path d="m4 3 1.6 17L12 22l6.4-2L20 3zM8 8h8m-7.4 4H15l-.4 4L12 17l-2.6-1" />,
     video: (
         <>
             <rect x="3" y="5" width="18" height="14" rx="2" />

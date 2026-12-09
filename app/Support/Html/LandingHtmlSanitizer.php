@@ -60,7 +60,7 @@ final class LandingHtmlSanitizer
      * sea `https`, `mailto`, `tel` o un ancla. La salida del saneador está normalizada (atributos entre comillas dobles), así que el
      * patrón es fiable.
      */
-    private static function dropUnsafeHrefs(string $html): string
+    public static function dropUnsafeHrefs(string $html): string
     {
         return (string) preg_replace_callback(
             '/<a\b([^>]*)>/i',

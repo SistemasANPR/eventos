@@ -6,7 +6,7 @@ import { blocksToMove, LANDING_LIMITS, resizeColumns } from '@/lib/landing-block
 import { blockLabelKey } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
-import type { DraftColumnsBlock, LandingAlign, LandingColumnRatio, LandingGap } from '@/types/landing';
+import type { DraftColumnsBlock, LandingAlign, LandingColumnRatio, LandingGap, LandingJustify, LandingLayout } from '@/types/landing';
 
 interface ColumnsBlockFormProps {
     block: DraftColumnsBlock;
@@ -76,7 +76,31 @@ export function ColumnsBlockForm({ block, onChange, onSelectBlock, onAddToColumn
                     </p>
                 )}
             </div>
-            {block.columns.length === 2 && (
+            <ChoiceField<LandingLayout>
+                id={fieldId('layout')}
+                label={t('landing_editor.field.columns_layout')}
+                value={block.layout}
+                options={[
+                    { value: 'grid', label: t('landing_editor.option.layout_grid') },
+                    { value: 'flex', label: t('landing_editor.option.layout_flex') },
+                ]}
+                onChange={(layout) => onChange({ ...block, layout })}
+            />
+            {block.layout === 'flex' && (
+                <ChoiceField<LandingJustify>
+                    id={fieldId('justify')}
+                    label={t('landing_editor.field.columns_justify')}
+                    value={block.justify}
+                    options={[
+                        { value: 'start', label: t('landing_editor.option.justify_start') },
+                        { value: 'center', label: t('landing_editor.option.justify_center') },
+                        { value: 'end', label: t('landing_editor.option.justify_end') },
+                        { value: 'between', label: t('landing_editor.option.justify_between') },
+                    ]}
+                    onChange={(justify) => onChange({ ...block, justify })}
+                />
+            )}
+            {block.layout === 'grid' && block.columns.length === 2 && (
                 <ChoiceField<LandingColumnRatio>
                     id={fieldId('ratio')}
                     label={t('landing_editor.field.columns_ratio')}
