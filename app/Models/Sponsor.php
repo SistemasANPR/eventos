@@ -27,6 +27,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $contact_name
  * @property string|null $phone
  * @property string|null $email
+ * @property string|null $social_links
+ * @property string|null $video_url
+ * @property string|null $logo_dark_path
+ * @property string|null $brochure_path folleto PDF (ruta del disco `media`)
+ * @property bool|null $image_consent autorización de uso de imagen
+ * @property string|null $internal_notes notas internas (nunca públicas)
  * @property int $position
  * @property array<string, string|array{path: string}>|null $extra_fields respuestas a las preguntas del evento: id de la pregunta => texto o {path} de la foto
  */
@@ -43,7 +49,7 @@ class Sponsor extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['extra_fields' => 'array'];
+        return ['extra_fields' => 'array', 'image_consent' => 'boolean'];
     }
 
     /** @return BelongsTo<Event, $this> */

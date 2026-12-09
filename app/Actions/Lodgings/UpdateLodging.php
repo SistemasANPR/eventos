@@ -61,7 +61,11 @@ final class UpdateLodging
 
                     $given = LodgingRules::trimmed($data);
                     $validated = Validator::make(
-                        [...$lodging->only([...LodgingRules::TEXT_FIELDS, 'stars', 'position']), ...$given],
+                        [
+                            ...$lodging->only([...LodgingRules::TEXT_FIELDS, 'stars', 'amenities', 'position']),
+                            'rate_valid_until' => $lodging->rate_valid_until?->format('Y-m-d'),
+                            ...$given,
+                        ],
                         LodgingRules::rules($form),
                         [],
                         LodgingRules::attributes($form),

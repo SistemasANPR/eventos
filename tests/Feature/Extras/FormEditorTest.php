@@ -107,9 +107,9 @@ it('CA-030-21: the form is one ordered list: the fixed fields as always, with th
     $sponsor = FormFields::resolve($event, 'sponsor', 'es');
     $lodging = FormFields::resolve($event, 'lodging', 'en');
 
-    expect(array_column($sponsor, 'key'))->toBe(['name', 'sponsor_category_id', 'website_url', 'logo', 'position', 'description', 'contact_name', 'phone', 'email', 'images'])
-        ->and(array_column($sponsor, 'label'))->toBe(['Nombre', 'Nivel', 'Sitio web', 'Logotipo', 'Orden', 'Acerca del patrocinador', 'Representante', 'Teléfono', 'Correo electrónico', 'Galería'])
-        ->and(array_column($lodging, 'key'))->toBe(['name', 'address', 'description', 'booking_url', 'rate', 'images', 'position', 'logo', 'website_url', 'phone', 'email', 'stars'])
+    expect(array_column($sponsor, 'key'))->toBe(['name', 'sponsor_category_id', 'website_url', 'logo', 'position', 'description', 'contact_name', 'phone', 'email', 'images', 'social_links', 'video_url', 'logo_dark', 'brochure', 'image_consent', 'internal_notes'])
+        ->and(array_column($sponsor, 'label'))->toBe(['Nombre', 'Nivel', 'Sitio web', 'Logotipo', 'Orden', 'Acerca del patrocinador', 'Representante', 'Teléfono', 'Correo electrónico', 'Galería', 'Redes sociales', 'Video (enlace)', 'Logotipo en versión oscura', 'Folleto (PDF)', 'Autoriza el uso de su imagen', 'Notas internas'])
+        ->and(array_column($lodging, 'key'))->toBe(['name', 'address', 'description', 'booking_url', 'rate', 'images', 'position', 'logo', 'website_url', 'phone', 'email', 'stars', 'distance', 'booking_contact', 'rate_valid_until', 'amenities', 'map_url', 'cancellation_policy', 'social_links', 'internal_notes'])
         ->and($lodging[0]['label'])->toBe('Name')
         ->and($sponsor[0]['locked'])->toBeTrue()
         ->and($sponsor[0]['required'])->toBeTrue()

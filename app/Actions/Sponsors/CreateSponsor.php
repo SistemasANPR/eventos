@@ -14,6 +14,7 @@ use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
 use App\Support\Extras\FormFields;
 use App\Support\Sponsors\SponsorRules;
+use App\Support\Sponsors\StoresSponsorDocuments;
 use App\Support\Sponsors\StoresSponsorImages;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
@@ -35,7 +36,7 @@ use Throwable;
  */
 final class CreateSponsor
 {
-    use AuthorizesInOrganization, StoresSponsorImages, StoresSponsorLogo;
+    use AuthorizesInOrganization, StoresSponsorDocuments, StoresSponsorImages, StoresSponsorLogo;
 
     /** @param  array<string, mixed>  $data */
     public function handle(User $actor, Event $event, array $data): Sponsor
@@ -72,6 +73,9 @@ final class CreateSponsor
                         $storedLogo = $this->storeLogo($logo, $event);
                         $attributes['logo_path'] = $storedLogo;
                     }
+
+                    $unusedPaths = [];
+                    $attributes += $this->documentAttributes(null, $data, $form, $event, $storedImages, $unusedPaths);
 
                     $files = $this->uploadedImages($data);
                     $this->assertWithinLimit(0, count($files));

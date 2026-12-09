@@ -38,7 +38,10 @@ final class DeleteSponsor
 
             DB::transaction(function () use ($actor, $sponsor, &$imagePaths): void {
                 // Las filas de la galería salen en cascada; sus archivos se borran después de confirmar.
-                $imagePaths = $sponsor->images()->pluck('path')->all();
+                $imagePaths = [
+                    ...$sponsor->images()->pluck('path')->all(),
+                    ...array_values(array_filter([$sponsor->logo_dark_path, $sponsor->brochure_path])),
+                ];
                 $sponsor->delete();
 
                 activity()

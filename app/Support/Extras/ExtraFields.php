@@ -352,6 +352,21 @@ final class ExtraFields
     }
 
     /**
+     * Guarda un PDF de un campo fijo (por ejemplo el folleto de un patrocinador, plan 040) con las mismas reglas que el de
+     * una pregunta propia; el error se informa en el campo `$field`.
+     *
+     * @throws ValidationException
+     */
+    public static function storePdfDocument(UploadedFile $file, Event $event, string $field): string
+    {
+        try {
+            return self::storePdf($file, $event);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages([$field => $exception->errors()['file'] ?? $exception->getMessage()]);
+        }
+    }
+
+    /**
      * Guarda un PDF por su CONTENIDO (cabecera `%PDF-`, tipo real y sin código pegado), hasta 2 MB. El nombre en disco
      * lo genera el servidor.
      *

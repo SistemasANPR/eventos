@@ -38,6 +38,13 @@ final class FormFields
             'phone' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'phone', 'help' => 'internal_help', 'public' => false],
             'email' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'email', 'help' => 'internal_help', 'public' => false],
             'images' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'images', 'help' => 'images_help'],
+            // Plan 040, F4: campos recomendados. Nacen ocultos (`hidden`): el equipo los activa en el editor del formulario.
+            'social_links' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'social_links', 'help' => 'social_links_help', 'hidden' => true],
+            'video_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'video_url', 'help' => 'video_url_help', 'hidden' => true],
+            'logo_dark' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'logo_dark', 'help' => 'logo_dark_help', 'hidden' => true],
+            'brochure' => ['type' => ExtraFieldDefinition::TYPE_FILE, 'label' => 'brochure', 'help' => 'brochure_help', 'hidden' => true],
+            'image_consent' => ['type' => ExtraFieldDefinition::TYPE_CHECKBOX, 'label' => 'image_consent', 'help' => 'image_consent_help', 'hidden' => true],
+            'internal_notes' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'internal_notes', 'help' => 'internal_help', 'hidden' => true, 'public' => false],
         ],
         ExtraFieldDefinition::SCOPE_LODGING => [
             'name' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'name'],
@@ -53,6 +60,15 @@ final class FormFields
             'phone' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'phone'],
             'email' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'email'],
             'stars' => ['type' => ExtraFieldDefinition::TYPE_RATING, 'label' => 'stars', 'help' => 'stars_help'],
+            // Plan 040, F4: campos recomendados, ocultos hasta que el equipo los active.
+            'distance' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'distance', 'help' => 'distance_help', 'hidden' => true],
+            'booking_contact' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'booking_contact', 'help' => 'booking_contact_help', 'hidden' => true],
+            'rate_valid_until' => ['type' => ExtraFieldDefinition::TYPE_DATE, 'label' => 'rate_valid_until', 'hidden' => true],
+            'amenities' => ['type' => ExtraFieldDefinition::TYPE_MULTIPLE_CHOICE, 'label' => 'amenities', 'hidden' => true],
+            'map_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'map_url', 'help' => 'map_url_help', 'hidden' => true],
+            'cancellation_policy' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'cancellation_policy', 'hidden' => true],
+            'social_links' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'social_links', 'help' => 'social_links_help', 'hidden' => true],
+            'internal_notes' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'internal_notes', 'help' => 'internal_help', 'hidden' => true, 'public' => false],
         ],
     ];
 
@@ -109,7 +125,8 @@ final class FormFields
                 'labels' => $labels,
                 'helps' => $helps,
                 'required' => $locked || ($key !== self::NEVER_REQUIRED_KEY && ($row->required ?? false)),
-                'visible' => $locked || ($row->visible ?? true),
+                // Sin ajustes guardados, un campo recomendado (`hidden`) nace oculto y los demás visibles.
+                'visible' => $locked || ($row->visible ?? ! ($spec['hidden'] ?? false)),
                 'position' => $row->position ?? $index,
                 'locked' => $locked,
                 'can_require' => ! $locked && $key !== self::NEVER_REQUIRED_KEY,
@@ -174,7 +191,7 @@ final class FormFields
     /**
      * Descripción de un campo fijo: su tipo y las claves de `lang` con su etiqueta y su ayuda de siempre.
      *
-     * @return array{type: string, label: string, help?: string, public?: bool}
+     * @return array{type: string, label: string, help?: string, public?: bool, hidden?: bool}
      */
     public static function spec(string $scope, string $key): array
     {

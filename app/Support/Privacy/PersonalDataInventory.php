@@ -157,7 +157,7 @@ final class PersonalDataInventory
             // (`PersonRecords`, `PersonDataEraser::eraseSponsorContacts`); la empresa, su logotipo y su nivel se conservan.
             // `ExportPersonData` lo incluye y `ReapplyAnonymizations` lo vuelve a sustituir tras restaurar un respaldo (CA-040-13).
             'replaced' => ['contact_name', 'phone', 'email'],
-            'retained' => ['id', 'organization_id', 'event_id', 'name', 'sponsor_category_id', 'website_url', 'logo_path', 'description', 'position', 'extra_fields', 'created_at', 'updated_at'],
+            'retained' => ['id', 'organization_id', 'event_id', 'name', 'sponsor_category_id', 'website_url', 'logo_path', 'description', 'position', 'extra_fields', 'social_links', 'video_url', 'logo_dark_path', 'brochure_path', 'image_consent', 'internal_notes', 'created_at', 'updated_at'],
         ],
         Activity::class => [
             // La entrada se conserva (quién, qué, cuándo, con identificadores sin dato personal); del texto se quita el nombre y el correo.

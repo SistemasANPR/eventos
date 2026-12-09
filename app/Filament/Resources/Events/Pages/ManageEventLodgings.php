@@ -17,10 +17,12 @@ use App\Models\LodgingImage;
 use App\Support\Extras\ExtraFields;
 use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
+use App\Support\Lodgings\LodgingAmenities;
 use App\Support\Lodgings\LodgingRules;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -150,6 +152,15 @@ class ManageEventLodgings extends ManageRelatedRecords
                     ->columns(5)
                     ->visible(fn (?Model $record): bool => $record instanceof Lodging && $record->images()->exists()),
             ],
+            // Plan 040, F4: campos recomendados (nacen ocultos; el equipo los activa en el editor del formulario).
+            'distance' => TextInput::make('distance')->label(__('lodgings.fields.distance'))->helperText(__('lodgings.fields.distance_help'))->maxLength(120),
+            'booking_contact' => TextInput::make('booking_contact')->label(__('lodgings.fields.booking_contact'))->helperText(__('lodgings.fields.booking_contact_help'))->maxLength(254),
+            'rate_valid_until' => DatePicker::make('rate_valid_until')->label(__('lodgings.fields.rate_valid_until'))->native(false)->format('Y-m-d'),
+            'amenities' => CheckboxList::make('amenities')->label(__('lodgings.fields.amenities'))->options(LodgingAmenities::options())->columns(3),
+            'map_url' => TextInput::make('map_url')->label(__('lodgings.fields.map_url'))->helperText(__('lodgings.fields.map_url_help'))->url()->maxLength(2048),
+            'cancellation_policy' => Textarea::make('cancellation_policy')->label(__('lodgings.fields.cancellation_policy'))->rows(3)->maxLength(2000),
+            'social_links' => Textarea::make('social_links')->label(__('lodgings.fields.social_links'))->helperText(__('lodgings.fields.social_links_help'))->rows(3)->maxLength(1000),
+            'internal_notes' => Textarea::make('internal_notes')->label(__('lodgings.fields.internal_notes'))->helperText(__('lodgings.fields.internal_help'))->rows(3)->maxLength(2000),
             'position' => TextInput::make('position')->label(__('lodgings.fields.position'))->helperText(__('lodgings.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
         ]);
     }
@@ -250,7 +261,7 @@ class ManageEventLodgings extends ManageRelatedRecords
             ->modalWidth('2xl')
             ->schema(fn (): array => $this->components())
             ->fillForm(fn (Model $record): array => [
-                ...$this->lodging($record)->only(['name', 'address', 'description', 'booking_url', 'rate', 'website_url', 'phone', 'email', 'stars', 'position']),
+                ...$this->lodging($record)->only(['name', 'address', 'description', 'booking_url', 'rate', 'website_url', 'phone', 'email', 'stars', 'distance', 'booking_contact', 'rate_valid_until', 'amenities', 'map_url', 'cancellation_policy', 'social_links', 'internal_notes', 'position']),
                 ...ExtraFieldsInput::fill($this->lodging($record)),
             ])
             ->visible(fn (Model $record): bool => Gate::allows('update', $record))

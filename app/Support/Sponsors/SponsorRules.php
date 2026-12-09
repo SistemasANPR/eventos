@@ -15,13 +15,13 @@ use Closure;
  */
 final class SponsorRules
 {
-    public const TEXT_FIELDS = ['name', 'website_url', 'description', 'contact_name', 'phone', 'email'];
+    public const TEXT_FIELDS = ['name', 'website_url', 'description', 'contact_name', 'phone', 'email', 'social_links', 'video_url', 'internal_notes'];
 
     /** Imágenes que admite la galería de un patrocinador (plan 040, F1): el mismo tope que la de un hospedaje. */
     public const MAX_IMAGES = 10;
 
     /** Campos que se guardan tal cual vienen en `$data` (el vacío pasa a nulo salvo el nombre). */
-    private const STORED_FIELDS = ['name', 'website_url', 'sponsor_category_id', 'position', 'description', 'contact_name', 'phone', 'email'];
+    private const STORED_FIELDS = ['name', 'website_url', 'sponsor_category_id', 'position', 'description', 'contact_name', 'phone', 'email', 'social_links', 'video_url', 'internal_notes', 'image_consent'];
 
     /** Qué claves de `$data` pertenecen a cada campo fijo (el logotipo y la galería traen también lo que se quita). */
     private const FIELD_KEYS = [
@@ -34,6 +34,12 @@ final class SponsorRules
         'phone' => ['phone'],
         'email' => ['email'],
         'images' => ['images', 'remove_images'],
+        'social_links' => ['social_links'],
+        'video_url' => ['video_url'],
+        'logo_dark' => ['logo_dark', 'remove_logo_dark'],
+        'brochure' => ['brochure', 'remove_brochure'],
+        'image_consent' => ['image_consent'],
+        'internal_notes' => ['internal_notes'],
     ];
 
     /**
@@ -55,6 +61,10 @@ final class SponsorRules
             'contact_name' => [$required('contact_name') ? 'required' : 'nullable', 'string', 'max:160'],
             'phone' => ContactFieldRules::phone($required('phone')),
             'email' => ContactFieldRules::email($required('email')),
+            'social_links' => [$required('social_links') ? 'required' : 'nullable', 'string', 'max:1000'],
+            'video_url' => [$required('video_url') ? 'required' : 'nullable', 'string', 'max:2048', 'url:http,https'],
+            'image_consent' => [$required('image_consent') ? 'accepted' : 'nullable', 'boolean'],
+            'internal_notes' => [$required('internal_notes') ? 'required' : 'nullable', 'string', 'max:2000'],
         ];
     }
 

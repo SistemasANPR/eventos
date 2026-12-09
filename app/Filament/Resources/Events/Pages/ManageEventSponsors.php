@@ -195,6 +195,34 @@ class ManageEventSponsors extends ManageRelatedRecords
                     ->columns(5)
                     ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->images()->exists()),
             ],
+            // Plan 040, F4: campos recomendados (nacen ocultos; el equipo los activa en el editor del formulario).
+            'social_links' => Textarea::make('social_links')->label(__('sponsors.fields.social_links'))->helperText(__('sponsors.fields.social_links_help'))->rows(3)->maxLength(1000),
+            'video_url' => TextInput::make('video_url')->label(__('sponsors.fields.video_url'))->helperText(__('sponsors.fields.video_url_help'))->url()->maxLength(2048),
+            'logo_dark' => [
+                FileUpload::make('logo_dark')
+                    ->label(__('sponsors.fields.logo_dark'))
+                    ->helperText(__('sponsors.fields.logo_dark_help'))
+                    ->image()
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(2 * 1024)
+                    ->storeFiles(false),
+                Toggle::make('remove_logo_dark')
+                    ->label(__('sponsors.fields.remove_logo_dark'))
+                    ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->logo_dark_path !== null),
+            ],
+            'brochure' => [
+                FileUpload::make('brochure')
+                    ->label(__('sponsors.fields.brochure'))
+                    ->helperText(__('sponsors.fields.brochure_help'))
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->maxSize(2 * 1024)
+                    ->storeFiles(false),
+                Toggle::make('remove_brochure')
+                    ->label(__('sponsors.fields.remove_brochure'))
+                    ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->brochure_path !== null),
+            ],
+            'image_consent' => Toggle::make('image_consent')->label(__('sponsors.fields.image_consent'))->helperText(__('sponsors.fields.image_consent_help')),
+            'internal_notes' => Textarea::make('internal_notes')->label(__('sponsors.fields.internal_notes'))->helperText(__('sponsors.fields.internal_help'))->rows(3)->maxLength(2000),
             'position' => TextInput::make('position')->label(__('sponsors.fields.position'))->helperText(__('sponsors.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
         ]);
     }
@@ -224,7 +252,7 @@ class ManageEventSponsors extends ManageRelatedRecords
             ->modalWidth('2xl')
             ->schema(fn (): array => $this->components())
             ->fillForm(fn (Model $record): array => [
-                ...$this->sponsor($record)->only(['name', 'sponsor_category_id', 'website_url', 'description', 'contact_name', 'phone', 'email', 'position']),
+                ...$this->sponsor($record)->only(['name', 'sponsor_category_id', 'website_url', 'description', 'contact_name', 'phone', 'email', 'social_links', 'video_url', 'image_consent', 'internal_notes', 'position']),
                 ...ExtraFieldsInput::fill($this->sponsor($record)),
             ])
             ->visible(fn (Model $record): bool => Gate::allows('update', $record))
@@ -261,18 +289,21 @@ class ManageEventSponsors extends ManageRelatedRecords
      */
     private static function input(array $data): array
     {
-        $logo = $data['logo'] ?? null;
-        unset($data['logo']);
+        // Archivos únicos: el logotipo, su versión oscura y el folleto.
+        foreach (['logo', 'logo_dark', 'brochure'] as $field) {
+            $upload = $data[$field] ?? null;
+            unset($data[$field]);
 
-        foreach (is_array($logo) ? $logo : [$logo] as $file) {
-            if ($file instanceof UploadedFile) {
-                $data['logo'] = $file;
-                break;
+            foreach (is_array($upload) ? $upload : [$upload] as $file) {
+                if ($file instanceof UploadedFile) {
+                    $data[$field] = $file;
+                    break;
+                }
             }
-        }
 
-        if (($data['remove_logo'] ?? false) !== true) {
-            unset($data['remove_logo']);
+            if (($data["remove_{$field}"] ?? false) !== true) {
+                unset($data["remove_{$field}"]);
+            }
         }
 
         $images = $data['images'] ?? [];

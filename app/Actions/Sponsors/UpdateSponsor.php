@@ -15,6 +15,7 @@ use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
 use App\Support\Extras\FormFields;
 use App\Support\Sponsors\SponsorRules;
+use App\Support\Sponsors\StoresSponsorDocuments;
 use App\Support\Sponsors\StoresSponsorImages;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
@@ -38,7 +39,7 @@ use Throwable;
  */
 final class UpdateSponsor
 {
-    use AuthorizesInOrganization, StoresSponsorImages, StoresSponsorLogo;
+    use AuthorizesInOrganization, StoresSponsorDocuments, StoresSponsorImages, StoresSponsorLogo;
 
     /** @param  array<string, mixed>  $data */
     public function handle(User $actor, Sponsor $sponsor, array $data): Sponsor
@@ -66,7 +67,7 @@ final class UpdateSponsor
 
                     $given = SponsorRules::trimmed($data);
                     $validated = Validator::make(
-                        [...$sponsor->only([...SponsorRules::TEXT_FIELDS, 'sponsor_category_id', 'position']), ...$given],
+                        [...$sponsor->only([...SponsorRules::TEXT_FIELDS, 'sponsor_category_id', 'image_consent', 'position']), ...$given],
                         SponsorRules::rules($event->id, $form),
                         [],
                         SponsorRules::attributes($form),
@@ -93,6 +94,9 @@ final class UpdateSponsor
                         throw ValidationException::withMessages(['logo' => __('form_questions.errors.file_required', ['label' => $form['logo']['label']])]);
                     }
 
+                    $documents = $this->documentAttributes($sponsor, $data, $form, $event, $storedImages, $removedImages);
+                    $attributes += $documents;
+
                     // Sin la clave, las respuestas a las preguntas del evento no cambian; con ella, se aplican (ver `ExtraFields`).
                     if (array_key_exists('extra_fields', $data)) {
                         $attributes['extra_fields'] = ExtraFields::resolve(
@@ -104,6 +108,9 @@ final class UpdateSponsor
                     $sponsor->forceFill($attributes)->save();
 
                     $changed = array_values(array_diff(array_keys($sponsor->getChanges()), ['logo_path', 'updated_at']));
+
+                    $changed = array_values(array_diff($changed, ['logo_dark_path', 'brochure_path']));
+                    $changed = [...$changed, ...array_map(static fn (string $column): string => str_replace('_path', '', $column), array_keys($documents))];
 
                     if ($logoChanged) {
                         $changed[] = 'logo';
