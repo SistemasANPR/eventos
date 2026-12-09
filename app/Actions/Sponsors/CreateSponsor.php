@@ -14,6 +14,7 @@ use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
 use App\Support\Extras\FormFields;
 use App\Support\Sponsors\SponsorRules;
+use App\Support\Sponsors\StoresSponsorImages;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -34,7 +35,7 @@ use Throwable;
  */
 final class CreateSponsor
 {
-    use AuthorizesInOrganization, StoresSponsorLogo;
+    use AuthorizesInOrganization, StoresSponsorImages, StoresSponsorLogo;
 
     /** @param  array<string, mixed>  $data */
     public function handle(User $actor, Event $event, array $data): Sponsor
@@ -46,9 +47,10 @@ final class CreateSponsor
 
             $storedLogo = null;
             $storedExtras = [];
+            $storedImages = [];
 
             try {
-                return DB::transaction(function () use ($actor, $event, $data, &$storedLogo, &$storedExtras): Sponsor {
+                return DB::transaction(function () use ($actor, $event, $data, &$storedLogo, &$storedExtras, &$storedImages): Sponsor {
                     // Se bloquea el evento para que dos altas simultáneas no tomen el mismo orden.
                     Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
@@ -71,6 +73,13 @@ final class CreateSponsor
                         $attributes['logo_path'] = $storedLogo;
                     }
 
+                    $files = $this->uploadedImages($data);
+                    $this->assertWithinLimit(0, count($files));
+
+                    if (($form['images']['required'] ?? false) && $files === []) {
+                        throw ValidationException::withMessages(['images' => __('form_questions.errors.file_required', ['label' => $form['images']['label']])]);
+                    }
+
                     $unused = [];
                     $attributes['extra_fields'] = ExtraFields::resolve(
                         $event, ExtraFieldDefinition::SCOPE_SPONSOR, ProgramImageType::SponsorLogo, is_array($data['extra_fields'] ?? null) ? $data['extra_fields'] : null, null, null, $storedExtras, $unused,
@@ -80,6 +89,8 @@ final class CreateSponsor
                     $sponsor->event_id = $event->id;
                     $sponsor->forceFill($attributes)->save();
 
+                    $this->attachImages($sponsor, $event, $files, $storedImages);
+
                     activity()
                         ->causedBy($actor)
                         ->performedOn($sponsor)
@@ -88,6 +99,7 @@ final class CreateSponsor
                             'organization_id' => $sponsor->organization_id,
                             'event_id' => $event->id,
                             'sponsor_id' => $sponsor->id,
+                            'images' => count($files),
                         ])
                         ->log('sponsor_created');
 
@@ -99,6 +111,7 @@ final class CreateSponsor
                 }
 
                 ExtraFields::discard($event, $storedExtras);
+                $this->discardImages($event, $storedImages);
 
                 throw $exception;
             }

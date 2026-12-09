@@ -14,12 +14,16 @@ use App\Models\Event;
 use App\Models\ExtraFieldDefinition;
 use App\Models\Sponsor;
 use App\Models\SponsorCategory;
+use App\Models\SponsorImage;
 use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
+use App\Support\Sponsors\SponsorRules;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -34,6 +38,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -168,6 +173,28 @@ class ManageEventSponsors extends ManageRelatedRecords
                     ->label(__('sponsors.fields.remove_logo'))
                     ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->logo_path !== null),
             ],
+            'description' => Textarea::make('description')->label(__('sponsors.fields.description'))->rows(3)->maxLength(2000),
+            'contact_name' => TextInput::make('contact_name')->label(__('sponsors.fields.contact_name'))->helperText(__('sponsors.fields.internal_help'))->maxLength(160),
+            'phone' => TextInput::make('phone')->label(__('sponsors.fields.phone'))->helperText(__('sponsors.fields.internal_help'))->tel()->maxLength(40),
+            'email' => TextInput::make('email')->label(__('sponsors.fields.email'))->helperText(__('sponsors.fields.internal_help'))->email()->maxLength(254),
+            // Galería: como la del hospedaje, se suben sin guardar y la Action las guarda por su contenido.
+            'images' => [
+                FileUpload::make('images')
+                    ->label(__('sponsors.fields.images'))
+                    ->helperText(__('sponsors.fields.images_help'))
+                    ->image()
+                    ->multiple()
+                    ->maxFiles(SponsorRules::MAX_IMAGES)
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(2 * 1024)
+                    ->storeFiles(false),
+                CheckboxList::make('remove_images')
+                    ->label(__('sponsors.fields.remove_images'))
+                    ->options(fn (?Model $record): array => $record instanceof Sponsor ? self::currentImages($record) : [])
+                    ->allowHtml()
+                    ->columns(5)
+                    ->visible(fn (?Model $record): bool => $record instanceof Sponsor && $record->images()->exists()),
+            ],
             'position' => TextInput::make('position')->label(__('sponsors.fields.position'))->helperText(__('sponsors.fields.position_help'))->numeric()->integer()->minValue(0)->maxValue(9999),
         ]);
     }
@@ -197,7 +224,7 @@ class ManageEventSponsors extends ManageRelatedRecords
             ->modalWidth('2xl')
             ->schema(fn (): array => $this->components())
             ->fillForm(fn (Model $record): array => [
-                ...$this->sponsor($record)->only(['name', 'sponsor_category_id', 'website_url', 'position']),
+                ...$this->sponsor($record)->only(['name', 'sponsor_category_id', 'website_url', 'description', 'contact_name', 'phone', 'email', 'position']),
                 ...ExtraFieldsInput::fill($this->sponsor($record)),
             ])
             ->visible(fn (Model $record): bool => Gate::allows('update', $record))
@@ -248,7 +275,33 @@ class ManageEventSponsors extends ManageRelatedRecords
             unset($data['remove_logo']);
         }
 
+        $images = $data['images'] ?? [];
+        unset($data['images']);
+        $files = array_values(array_filter(is_array($images) ? $images : [$images], fn (mixed $file): bool => $file instanceof UploadedFile));
+
+        if ($files !== []) {
+            $data['images'] = $files;
+        }
+
+        if (! is_array($data['remove_images'] ?? null) || $data['remove_images'] === []) {
+            unset($data['remove_images']);
+        }
+
         return ExtraFieldsInput::input($data);
+    }
+
+    /**
+     * Imágenes de la galería como opciones de casilla: su miniatura incrustada (`data:`, hecha en el servidor).
+     *
+     * @return array<string, string>
+     */
+    private static function currentImages(Sponsor $sponsor): array
+    {
+        return $sponsor->images->mapWithKeys(fn (SponsorImage $image): array => [
+            $image->id => (new HtmlString(
+                '<img src="'.e((string) MediaThumbnail::dataUri($image->path, 160)).'" alt="" style="height:4rem;width:auto;border-radius:0.375rem">',
+            ))->toHtml(),
+        ])->all();
     }
 
     private function sponsor(Model $record): Sponsor

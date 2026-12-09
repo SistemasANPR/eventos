@@ -9,17 +9,20 @@ use App\Models\Event;
 use App\Models\ExtraFieldDefinition;
 use App\Models\Organization;
 use App\Models\Sponsor;
+use App\Models\SponsorImage;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
 use App\Support\Extras\FormFields;
 use App\Support\Sponsors\SponsorRules;
+use App\Support\Sponsors\StoresSponsorImages;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -35,7 +38,7 @@ use Throwable;
  */
 final class UpdateSponsor
 {
-    use AuthorizesInOrganization, StoresSponsorLogo;
+    use AuthorizesInOrganization, StoresSponsorImages, StoresSponsorLogo;
 
     /** @param  array<string, mixed>  $data */
     public function handle(User $actor, Sponsor $sponsor, array $data): Sponsor
@@ -50,9 +53,11 @@ final class UpdateSponsor
             $replacedLogo = null;
             $storedExtras = [];
             $removedExtras = [];
+            $storedImages = [];
+            $removedImages = [];
 
             try {
-                $sponsor = DB::transaction(function () use ($actor, $sponsor, $event, $data, &$storedLogo, &$replacedLogo, &$storedExtras, &$removedExtras): Sponsor {
+                $sponsor = DB::transaction(function () use ($actor, $sponsor, $event, $data, &$storedLogo, &$replacedLogo, &$storedExtras, &$removedExtras, &$storedImages, &$removedImages): Sponsor {
                     $sponsor->refresh();
 
                     // El formulario del evento decide qué se pide: lo oculto no cambia y lo obligatorio se exige.
@@ -104,6 +109,34 @@ final class UpdateSponsor
                         $changed[] = 'logo';
                     }
 
+                    $removeIds = array_values(array_filter(
+                        is_array($data['remove_images'] ?? null) ? $data['remove_images'] : [],
+                        static fn (mixed $id): bool => is_string($id) && Str::isUuid($id),
+                    ));
+                    // Solo las imágenes de ESTE patrocinador: un identificador ajeno se ignora.
+                    $toRemove = $removeIds === []
+                        ? collect()
+                        : SponsorImage::query()->where('sponsor_id', $sponsor->id)->whereKey($removeIds)->get();
+                    $files = $this->uploadedImages($data);
+                    $remaining = SponsorImage::query()->where('sponsor_id', $sponsor->id)->count() - $toRemove->count();
+
+                    $this->assertWithinLimit($remaining, count($files));
+
+                    if (($form['images']['required'] ?? false) && $remaining + count($files) < 1) {
+                        throw ValidationException::withMessages(['images' => __('form_questions.errors.file_required', ['label' => $form['images']['label']])]);
+                    }
+
+                    foreach ($toRemove as $image) {
+                        $removedImages[] = $image->path;
+                        $image->delete();
+                    }
+
+                    $this->attachImages($sponsor, $event, $files, $storedImages);
+
+                    if ($toRemove->isNotEmpty() || $files !== []) {
+                        $changed[] = 'images';
+                    }
+
                     activity()
                         ->causedBy($actor)
                         ->performedOn($sponsor)
@@ -124,6 +157,7 @@ final class UpdateSponsor
                 }
 
                 ExtraFields::discard($event, $storedExtras);
+                $this->discardImages($event, $storedImages);
 
                 throw $exception;
             }
@@ -133,6 +167,7 @@ final class UpdateSponsor
             }
 
             ExtraFields::discard($event, $removedExtras);
+            $this->discardImages($event, $removedImages);
 
             return $sponsor;
         });

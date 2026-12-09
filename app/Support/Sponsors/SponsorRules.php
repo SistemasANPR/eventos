@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Sponsors;
 
 use App\Models\SponsorCategory;
+use App\Support\Extras\ContactFieldRules;
 use Closure;
 
 /**
@@ -14,17 +15,25 @@ use Closure;
  */
 final class SponsorRules
 {
-    public const TEXT_FIELDS = ['name', 'website_url'];
+    public const TEXT_FIELDS = ['name', 'website_url', 'description', 'contact_name', 'phone', 'email'];
+
+    /** Imágenes que admite la galería de un patrocinador (plan 040, F1): el mismo tope que la de un hospedaje. */
+    public const MAX_IMAGES = 10;
 
     /** Campos que se guardan tal cual vienen en `$data` (el vacío pasa a nulo salvo el nombre). */
-    private const STORED_FIELDS = ['name', 'website_url', 'sponsor_category_id', 'position'];
+    private const STORED_FIELDS = ['name', 'website_url', 'sponsor_category_id', 'position', 'description', 'contact_name', 'phone', 'email'];
 
-    /** Qué claves de `$data` pertenecen a cada campo fijo (el logotipo trae también su casilla de quitar). */
+    /** Qué claves de `$data` pertenecen a cada campo fijo (el logotipo y la galería traen también lo que se quita). */
     private const FIELD_KEYS = [
         'sponsor_category_id' => ['sponsor_category_id'],
         'website_url' => ['website_url'],
         'logo' => ['logo', 'remove_logo'],
         'position' => ['position'],
+        'description' => ['description'],
+        'contact_name' => ['contact_name'],
+        'phone' => ['phone'],
+        'email' => ['email'],
+        'images' => ['images', 'remove_images'],
     ];
 
     /**
@@ -42,6 +51,10 @@ final class SponsorRules
             'website_url' => [$required('website_url') ? 'required' : 'nullable', 'string', 'max:2048', 'url:http,https'],
             'sponsor_category_id' => [$required('sponsor_category_id') ? 'required' : 'nullable', 'string', self::categoryOfEvent($eventId)],
             'position' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'description' => [$required('description') ? 'required' : 'nullable', 'string', 'max:2000'],
+            'contact_name' => [$required('contact_name') ? 'required' : 'nullable', 'string', 'max:160'],
+            'phone' => ContactFieldRules::phone($required('phone')),
+            'email' => ContactFieldRules::email($required('email')),
         ];
     }
 
@@ -102,6 +115,11 @@ final class SponsorRules
             if ($field !== 'name' && $value === '') {
                 $attributes[$field] = null;
             }
+        }
+
+        // El correo se guarda en minúsculas: así `PersonRecords` lo localiza por su correo normalizado.
+        if (is_string($attributes['email'] ?? null)) {
+            $attributes['email'] = mb_strtolower($attributes['email']);
         }
 
         return $attributes;

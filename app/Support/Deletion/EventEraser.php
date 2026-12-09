@@ -54,7 +54,7 @@ final class EventEraser
         'decision_batches', 'event_activities', 'event_assignments', 'event_landings', 'extra_field_definitions',
         'form_definitions', 'landing_images', 'lodging_images', 'lodgings', 'mail_templates', 'privacy_notices',
         'review_assignment_scopes', 'review_assignments', 'rooms', 'rubrics', 'speaker_categories', 'speaker_speaker_category',
-        'speakers', 'sponsor_categories', 'sponsors', 'submission_files',
+        'speakers', 'sponsor_categories', 'sponsor_images', 'sponsors', 'submission_files',
         'submission_status_changes', 'submission_types', 'submissions', 'tracks',
     ];
 
@@ -86,7 +86,7 @@ final class EventEraser
         $result->add('speakers', Purge::rows(Speaker::query()->where('event_id', $id)));
         $result->add('speaker_categories', Purge::rows(SpeakerCategory::query()->where('event_id', $id)));
 
-        // 5. Hospedaje y patrocinadores (las imágenes del hospedaje salen en cascada; sus archivos, con la carpeta del evento).
+        // 5. Hospedaje y patrocinadores (las imágenes de ambos salen en cascada; sus archivos, con la carpeta del evento).
         $result->add('lodgings', Purge::rows(Lodging::query()->where('event_id', $id)));
         $result->add('sponsors', Purge::rows(Sponsor::query()->where('event_id', $id)));
         $result->add('sponsor_categories', Purge::rows(SponsorCategory::query()->where('event_id', $id)));

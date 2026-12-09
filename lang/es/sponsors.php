@@ -15,6 +15,9 @@ return [
     'deleted' => 'Patrocinador eliminado.',
     'failed' => 'No se pudo guardar el patrocinador.',
     'category_invalid' => 'El nivel elegido no pertenece a este evento.',
+    'images' => [
+        'too_many' => 'Un patrocinador admite hasta :max imágenes en su galería.',
+    ],
     'categories' => [
         'button' => 'Categorías',
         'back' => 'Patrocinadores',
@@ -41,6 +44,9 @@ return [
         'name' => 'Nombre',
         'level' => 'Nivel',
         'website_url' => 'Sitio web',
+        'contact_name' => 'Representante',
+        'phone' => 'Teléfono',
+        'email' => 'Correo electrónico',
     ],
     'fields' => [
         'name' => 'Nombre',
@@ -54,5 +60,13 @@ return [
         'remove_logo' => 'Quitar el logotipo actual',
         'position' => 'Orden',
         'position_help' => 'Si lo dejas vacío, se agrega al final.',
+        'description' => 'Acerca del patrocinador',
+        'contact_name' => 'Representante',
+        'phone' => 'Teléfono',
+        'email' => 'Correo electrónico',
+        'internal_help' => 'Dato interno: solo lo ve el equipo; no se muestra en la página pública.',
+        'images' => 'Galería',
+        'images_help' => 'JPG, PNG o WebP de hasta 2 MB cada una; hasta :max imágenes por patrocinador.',
+        'remove_images' => 'Quitar imágenes actuales',
     ],
 ];

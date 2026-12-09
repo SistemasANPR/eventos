@@ -107,8 +107,8 @@ it('CA-030-21: the form is one ordered list: the fixed fields as always, with th
     $sponsor = FormFields::resolve($event, 'sponsor', 'es');
     $lodging = FormFields::resolve($event, 'lodging', 'en');
 
-    expect(array_column($sponsor, 'key'))->toBe(['name', 'sponsor_category_id', 'website_url', 'logo', 'position'])
-        ->and(array_column($sponsor, 'label'))->toBe(['Nombre', 'Nivel', 'Sitio web', 'Logotipo', 'Orden'])
+    expect(array_column($sponsor, 'key'))->toBe(['name', 'sponsor_category_id', 'website_url', 'logo', 'position', 'description', 'contact_name', 'phone', 'email', 'images'])
+        ->and(array_column($sponsor, 'label'))->toBe(['Nombre', 'Nivel', 'Sitio web', 'Logotipo', 'Orden', 'Acerca del patrocinador', 'Representante', 'Teléfono', 'Correo electrónico', 'Galería'])
         ->and(array_column($lodging, 'key'))->toBe(['name', 'address', 'description', 'booking_url', 'rate', 'images', 'position'])
         ->and($lodging[0]['label'])->toBe('Name')
         ->and($sponsor[0]['locked'])->toBeTrue()
@@ -440,7 +440,7 @@ it('the preview shows only the visible fields, in order, with the label of the e
 
     $preview = FormFieldsEditor::previewFields($event, 'sponsor', $state);
 
-    expect(array_column($preview, 'label'))->toBe(['Nombre', 'Página', 'Logotipo', 'Orden', 'Tamaño'])
+    expect(array_column($preview, 'label'))->toBe(['Nombre', 'Página', 'Logotipo', 'Orden', 'Acerca del patrocinador', 'Representante', 'Teléfono', 'Correo electrónico', 'Galería', 'Tamaño'])
         ->and($preview[0]['required'])->toBeTrue()
         ->and($preview[1]['required'])->toBeFalse()
         ->and(end($preview)['options'])->toBe(['Chico', 'Grande']);
@@ -461,16 +461,16 @@ it('the migration keeps the questions already created after the fixed fields and
         ['label' => 'Stand', 'type' => 'photo'],
     ]));
 
-    expect(collect($questions)->pluck('position')->all())->toBe([6, 7]);
+    expect(collect($questions)->pluck('position')->all())->toBe([count(FormFields::fixedKeys('sponsor')) + 1, count(FormFields::fixedKeys('sponsor')) + 2]);
 
     $migration = require base_path('database/migrations/2026_12_02_100000_add_form_settings_to_extra_field_definitions.php');
     $migration->down();
 
     expect(Schema::hasColumn('extra_field_definitions', 'fixed_key'))->toBeFalse()
-        ->and(DB::table('extra_field_definitions')->where('event_id', $event->id)->orderBy('position')->pluck('position', 'label')->all())->toBe(['Contacto' => 1, 'Stand' => 2]);
+        ->and(DB::table('extra_field_definitions')->where('event_id', $event->id)->orderBy('position')->pluck('position', 'label')->all())->toBe(['Contacto' => count(FormFields::fixedKeys('sponsor')) - 4, 'Stand' => count(FormFields::fixedKeys('sponsor')) - 3]);
 
     $migration->up();
 
     expect(Schema::hasColumn('extra_field_definitions', 'fixed_key'))->toBeTrue()
-        ->and(DB::table('extra_field_definitions')->where('event_id', $event->id)->orderBy('position')->pluck('position', 'label')->all())->toBe(['Contacto' => 6, 'Stand' => 7]);
+        ->and(DB::table('extra_field_definitions')->where('event_id', $event->id)->orderBy('position')->pluck('position', 'label')->all())->toBe(['Contacto' => count(FormFields::fixedKeys('sponsor')) + 1, 'Stand' => count(FormFields::fixedKeys('sponsor')) + 2]);
 });

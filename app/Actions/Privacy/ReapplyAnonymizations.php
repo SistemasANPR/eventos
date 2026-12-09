@@ -12,6 +12,7 @@ use App\Models\AnonymizationLog;
 use App\Models\Contact;
 use App\Models\Organization;
 use App\Models\Speaker;
+use App\Models\Sponsor;
 use App\Models\SubmissionParticipant;
 use App\Models\User;
 use App\Support\Privacy\PersonIdentity;
@@ -110,6 +111,7 @@ final class ReapplyAnonymizations
             ->merge(SubmissionParticipant::query()->whereNull('anonymized_at')->pluck('email'))
             ->merge(Speaker::withTrashed()->whereNull('anonymized_at')->whereNotNull('email')->pluck('email'))
             ->merge(ActivityContact::query()->whereNotNull('email')->pluck('email'))
+            ->merge(Sponsor::query()->whereNotNull('email')->pluck('email'))
             ->merge(User::query()->membersOf($organization)->whereNull('anonymized_at')->pluck('email'));
 
         return $emails

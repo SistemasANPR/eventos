@@ -32,6 +32,12 @@ final class FormFields
             'website_url' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'website_url', 'help' => 'website_url_help'],
             'logo' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'logo', 'help' => 'logo_help'],
             'position' => ['type' => ExtraFieldDefinition::TYPE_NUMBER, 'label' => 'position', 'help' => 'position_help'],
+            // Plan 040, F1: campos por defecto. El representante, su teléfono y su correo son INTERNOS: nunca salen a la landing.
+            'description' => ['type' => ExtraFieldDefinition::TYPE_LONG_TEXT, 'label' => 'description'],
+            'contact_name' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'contact_name', 'help' => 'internal_help', 'public' => false],
+            'phone' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'phone', 'help' => 'internal_help', 'public' => false],
+            'email' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'email', 'help' => 'internal_help', 'public' => false],
+            'images' => ['type' => ExtraFieldDefinition::TYPE_PHOTO, 'label' => 'images', 'help' => 'images_help'],
         ],
         ExtraFieldDefinition::SCOPE_LODGING => [
             'name' => ['type' => ExtraFieldDefinition::TYPE_SHORT_TEXT, 'label' => 'name'],
@@ -162,11 +168,21 @@ final class FormFields
     /**
      * Descripción de un campo fijo: su tipo y las claves de `lang` con su etiqueta y su ayuda de siempre.
      *
-     * @return array{type: string, label: string, help?: string}
+     * @return array{type: string, label: string, help?: string, public?: bool}
      */
     public static function spec(string $scope, string $key): array
     {
         return self::CATALOG[$scope][$key];
+    }
+
+    /**
+     * Si el valor de un campo fijo puede mostrarse fuera del panel (landing, sitio público, API). Un campo INTERNO (el
+     * representante del patrocinador y sus datos de contacto) nunca sale; quien arme una vista pública debe preguntar
+     * aquí y, además, tener en cuenta que el campo esté visible en el formulario del evento (plan 040, DA-1).
+     */
+    public static function isPublic(string $scope, string $key): bool
+    {
+        return (self::CATALOG[$scope][$key]['public'] ?? true) === true;
     }
 
     /** Idioma con el que se muestran etiquetas y ayudas: el de la persona si el evento lo ofrece; si no, el del evento. */

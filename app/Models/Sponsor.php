@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Patrocinador de un evento (plan 030, DA-1). Sin `$fillable`: se crea y edita solo desde las Actions.
@@ -22,6 +23,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $sponsor_category_id
  * @property string|null $website_url
  * @property string|null $logo_path
+ * @property string|null $description
+ * @property string|null $contact_name
+ * @property string|null $phone
+ * @property string|null $email
  * @property int $position
  * @property array<string, string|array{path: string}>|null $extra_fields respuestas a las preguntas del evento: id de la pregunta => texto o {path} de la foto
  */
@@ -45,6 +50,16 @@ class Sponsor extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * Galería del patrocinador, en su orden (plan 040, F1).
+     *
+     * @return HasMany<SponsorImage, $this>
+     */
+    public function images(): HasMany
+    {
+        return $this->hasMany(SponsorImage::class)->orderBy('position');
     }
 
     /**

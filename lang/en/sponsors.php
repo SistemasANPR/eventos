@@ -41,6 +41,12 @@ return [
         'name' => 'Name',
         'level' => 'Level',
         'website_url' => 'Website',
+        'contact_name' => 'Representative',
+        'phone' => 'Phone',
+        'email' => 'Email',
+    ],
+    'images' => [
+        'too_many' => 'A sponsor allows up to :max images in its gallery.',
     ],
     'fields' => [
         'name' => 'Name',
@@ -54,5 +60,13 @@ return [
         'remove_logo' => 'Remove the current logo',
         'position' => 'Order',
         'position_help' => 'If left empty, it is added at the end.',
+        'description' => 'About the sponsor',
+        'contact_name' => 'Representative',
+        'phone' => 'Phone',
+        'email' => 'Email',
+        'internal_help' => 'Internal data: only the team sees it; it is not shown on the public page.',
+        'images' => 'Gallery',
+        'images_help' => 'JPG, PNG or WebP up to 2 MB each; up to :max images per sponsor.',
+        'remove_images' => 'Remove current images',
     ],
 ];

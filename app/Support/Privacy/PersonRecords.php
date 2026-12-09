@@ -7,6 +7,7 @@ namespace App\Support\Privacy;
 use App\Models\ActivityContact;
 use App\Models\Contact;
 use App\Models\Speaker;
+use App\Models\Sponsor;
 use App\Models\SubmissionParticipant;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
@@ -31,6 +32,7 @@ final class PersonRecords
      * @param  list<string>  $participantIds
      * @param  list<string>  $speakerIds
      * @param  list<string>  $activityContactIds  responsables de actividades (plan 035) con alguno de sus correos
+     * @param  list<string>  $sponsorIds  patrocinadores (plan 040) cuyo correo de contacto es alguno de los suyos
      * @param  list<string>  $submissionIds  propuestas donde participa
      * @param  list<string>  $primarySubmissionIds  propuestas donde es el participante principal (autor que las envió)
      */
@@ -41,6 +43,7 @@ final class PersonRecords
         public readonly array $participantIds,
         public readonly array $speakerIds,
         public readonly array $activityContactIds,
+        public readonly array $sponsorIds,
         public readonly array $submissionIds,
         public readonly array $primarySubmissionIds,
         public readonly ?string $userId,
@@ -95,6 +98,12 @@ final class PersonRecords
             ->pluck('id')
             ->all();
 
+        // El representante de un patrocinador (plan 040) se localiza solo por correo: el teléfono es de la empresa.
+        $sponsorIds = Sponsor::query()
+            ->whereRaw('lower(email) in ('.implode(',', array_fill(0, count($emails), '?')).')', $emails)
+            ->pluck('id')
+            ->all();
+
         $user = User::query()
             ->membersOf(CurrentOrganization::get())
             ->whereRaw('lower(email) = ?', [$email])
@@ -107,6 +116,7 @@ final class PersonRecords
             participantIds: $participants->pluck('id')->all(),
             speakerIds: $speakers->pluck('id')->all(),
             activityContactIds: $activityContactIds,
+            sponsorIds: $sponsorIds,
             submissionIds: $participants->pluck('submission_id')->unique()->values()->all(),
             primarySubmissionIds: $participants->where('is_primary', true)->pluck('submission_id')->unique()->values()->all(),
             userId: $user?->id,
@@ -119,6 +129,7 @@ final class PersonRecords
             && $this->participantIds === []
             && $this->speakerIds === []
             && $this->activityContactIds === []
+            && $this->sponsorIds === []
             && $this->userId === null;
     }
 }

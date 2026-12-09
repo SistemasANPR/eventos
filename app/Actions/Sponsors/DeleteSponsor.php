@@ -10,6 +10,7 @@ use App\Models\Sponsor;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
 use App\Support\Extras\ExtraFields;
+use App\Support\Sponsors\StoresSponsorImages;
 use App\Support\Sponsors\StoresSponsorLogo;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class DeleteSponsor
 {
-    use AuthorizesInOrganization, StoresSponsorLogo;
+    use AuthorizesInOrganization, StoresSponsorImages, StoresSponsorLogo;
 
     public function handle(User $actor, Sponsor $sponsor): void
     {
@@ -33,7 +34,11 @@ final class DeleteSponsor
         CurrentOrganization::run($organization, function () use ($actor, $sponsor): void {
             $this->authorizeActor($actor, 'delete', $sponsor);
 
-            DB::transaction(function () use ($actor, $sponsor): void {
+            $imagePaths = [];
+
+            DB::transaction(function () use ($actor, $sponsor, &$imagePaths): void {
+                // Las filas de la galería salen en cascada; sus archivos se borran después de confirmar.
+                $imagePaths = $sponsor->images()->pluck('path')->all();
                 $sponsor->delete();
 
                 activity()
@@ -54,7 +59,7 @@ final class DeleteSponsor
                 $this->discardLogo($event, $sponsor->logo_path);
             }
 
-            ExtraFields::discard($event, ExtraFields::paths($sponsor->extra_fields));
+            ExtraFields::discard($event, [...$imagePaths, ...ExtraFields::paths($sponsor->extra_fields)]);
         });
     }
 }
