@@ -9,7 +9,9 @@ import { BlockSettingsPanel } from '@/components/organisms/landing-editor/BlockS
 import { AddSectionControl } from '@/components/organisms/landing-editor/ContainerControls';
 import { CallSettingsForm } from '@/components/organisms/landing-editor/CallSettingsForm';
 import { EditorCanvas, type FocusRequest } from '@/components/organisms/landing-editor/EditorCanvas';
+import { HistoryPanel } from '@/components/organisms/landing-editor/HistoryPanel';
 import { LayersPanel } from '@/components/organisms/landing-editor/LayersPanel';
+import { SaveTemplateBar } from '@/components/organisms/landing-editor/SaveTemplateBar';
 import { useLandingHistory } from '@/hooks/useLandingHistory';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
 import {
@@ -62,6 +64,8 @@ import type {
     LandingEditorProps,
     LandingFieldErrors,
     LandingSaveResult,
+    LandingTemplateSummary,
+    LandingVersionSummary,
 } from '@/types/landing';
 
 export interface LandingEditorComponentProps extends LandingEditorProps {
@@ -69,7 +73,7 @@ export interface LandingEditorComponentProps extends LandingEditorProps {
     api: LandingEditorApi;
 }
 
-type Operation = 'save' | 'publish' | 'discard';
+type Operation = 'save' | 'publish' | 'discard' | 'restore';
 
 type Status =
     | { kind: 'idle' }
@@ -79,9 +83,17 @@ type Status =
     | { kind: 'invalid' }
     | { kind: 'conflict'; blocks: LandingBlockDraft[]; version: number };
 
-type Confirmation = { kind: 'remove'; blockId: string } | { kind: 'discard' } | { kind: 'template' };
+type Confirmation = { kind: 'remove'; blockId: string } | { kind: 'discard' } | { kind: 'template' } | { kind: 'restore'; versionId: string };
 
-type SidePanel = 'settings' | 'library' | 'layers';
+/** La plantilla que se está guardando: una sección (con su bloque) o la landing completa. */
+interface TemplateDraft {
+    scope: 'section' | 'landing';
+    blockId: string | null;
+    isBusy: boolean;
+    errors: string[];
+}
+
+type SidePanel = 'settings' | 'library' | 'layers' | 'history';
 
 const VIEWPORTS: readonly Viewport[] = ['mobile', 'tablet', 'desktop'];
 
@@ -128,6 +140,12 @@ export function LandingEditor({
         column: number;
     } | null>(null);
     /** Estilos copiados de un bloque, para pegarlos en otro del mismo tipo (plan 038, F3). */
+    /** Plantillas guardadas de la organización (plan 038, F5) y la que se está guardando. */
+    const [savedTemplates, setSavedTemplates] = useState<LandingTemplateSummary[]>([]);
+    const [templateError, setTemplateError] = useState<string | null>(null);
+    const [templateDraft, setTemplateDraft] = useState<TemplateDraft | null>(null);
+    /** Cambia con cada guardado o publicación para que el historial vuelva a leerse. */
+    const [historyKey, setHistoryKey] = useState(0);
     const [styleClipboard, setStyleClipboard] = useState<StyleClipboard | null>(null);
     /** Lo que se arrastra y el hueco sobre el que va (plan 038, F3). */
     const [drag, setDrag] = useState<DragSource | null>(null);
@@ -846,6 +864,7 @@ export function LandingEditor({
                 adoptServerState(result.blocks, result.version);
                 setHasUnpublished(operation === 'save');
                 setStatus({ kind: 'success', operation });
+                setHistoryKey((previous) => previous + 1);
             } else if (result.reason === 'conflict') {
                 setStatus({
                     kind: 'conflict',
@@ -889,6 +908,146 @@ export function LandingEditor({
             setStatus({ kind: 'idle' });
         }
     };
+
+    /* ---- Plantillas guardadas e historial (plan 038, F5) ---- */
+
+    const { listTemplates, saveTemplate, applyTemplate, deleteTemplate, listVersions, restoreVersion } = api;
+    // Las plantillas son de la landing de un evento; la de una convocatoria no las ofrece.
+    const hasTemplates = kind === 'event' && listTemplates !== undefined && saveTemplate !== undefined && applyTemplate !== undefined && deleteTemplate !== undefined;
+    const hasHistory = listVersions !== undefined && restoreVersion !== undefined;
+
+    useEffect(() => {
+        if (!hasTemplates || listTemplates === undefined) {
+            return;
+        }
+
+        let isCurrent = true;
+
+        listTemplates()
+            .then((result) => {
+                if (isCurrent) {
+                    setSavedTemplates(result.templates);
+                }
+            })
+            .catch(() => {
+                if (isCurrent) {
+                    setTemplateError(t('landing_editor.templates.error'));
+                }
+            });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [hasTemplates, listTemplates, t]);
+
+    const firstError = (errors: LandingFieldErrors): string[] => Object.values(errors).flat();
+
+    /** Inserta los bloques de una plantilla tras la sección `afterIndex`: queda como cambio sin guardar. */
+    const handleInsertTemplate = async (templateId: string, afterIndex: number | null): Promise<void> => {
+        if (applyTemplate === undefined || !canAdd) {
+            return;
+        }
+
+        setTemplateError(null);
+
+        try {
+            const result = await applyTemplate(templateId);
+
+            if (!result.ok) {
+                setTemplateError(firstError(result.errors).join(' '));
+
+                return;
+            }
+
+            const at = insertIndexAfter(blocks, afterIndex);
+
+            commit([...blocks.slice(0, at), ...result.blocks, ...blocks.slice(at)]);
+            setSelectedId(result.blocks[0]?.id ?? null);
+            setSidePanel('settings');
+            setAnnouncement(t('landing_editor.templates.inserted', { count: String(result.blocks.length) }));
+        } catch {
+            setTemplateError(t('landing_editor.templates.error'));
+        }
+    };
+
+    const handleDeleteTemplate = async (templateId: string): Promise<void> => {
+        if (deleteTemplate === undefined) {
+            return;
+        }
+
+        setTemplateError(null);
+
+        try {
+            const result = await deleteTemplate(templateId);
+
+            if (result.ok) {
+                setSavedTemplates((previous) => previous.filter((item) => item.id !== templateId));
+            } else {
+                setTemplateError(firstError(result.errors).join(' '));
+            }
+        } catch {
+            setTemplateError(t('landing_editor.templates.error'));
+        }
+    };
+
+    const handleSaveTemplate = async (name: string): Promise<void> => {
+        if (saveTemplate === undefined || templateDraft === null) {
+            return;
+        }
+
+        const section = templateDraft.blockId === null ? null : (locateBlock(blocks, templateDraft.blockId)?.block ?? null);
+        const payload = templateDraft.scope === 'section' ? (section === null ? [] : [section]) : blocks;
+
+        setTemplateDraft({ ...templateDraft, isBusy: true, errors: [] });
+
+        try {
+            const result = await saveTemplate(name, templateDraft.scope, payload);
+
+            if (result.ok) {
+                setSavedTemplates((previous) => [result.template, ...previous]);
+                setTemplateDraft(null);
+                setAnnouncement(t('landing_editor.templates.saved'));
+            } else {
+                setTemplateDraft({ ...templateDraft, isBusy: false, errors: firstError(result.errors) });
+            }
+        } catch {
+            setTemplateDraft({ ...templateDraft, isBusy: false, errors: [t('landing_editor.templates.error')] });
+        }
+    };
+
+    /** Restaura una versión del historial como borrador (el organizador ya confirmó). */
+    const runRestore = async (versionId: string): Promise<void> => {
+        setConfirmation(null);
+
+        if (restoreVersion === undefined) {
+            return;
+        }
+
+        setStatus({ kind: 'busy', operation: 'restore' });
+        setErrors({});
+
+        try {
+            const result: LandingSaveResult = await restoreVersion(versionId, version);
+
+            if (result.ok) {
+                adoptServerState(result.blocks, result.version);
+                setHasUnpublished(true);
+                setStatus({ kind: 'success', operation: 'restore' });
+                setHistoryKey((previous) => previous + 1);
+            } else if (result.reason === 'conflict') {
+                setStatus({ kind: 'conflict', blocks: result.blocks, version: result.version });
+            } else {
+                setErrors(result.errors);
+                setStatus({ kind: 'invalid' });
+            }
+        } catch {
+            setStatus({ kind: 'error' });
+        }
+    };
+
+    const sectionTemplates = hasTemplates
+        ? { items: savedTemplates, error: templateError, onDelete: (templateId: string) => void handleDeleteTemplate(templateId) }
+        : undefined;
 
     const hasPendingWork = isDirty || hasUnpublished;
 
@@ -950,6 +1109,17 @@ export function LandingEditor({
                     >
                         {t('landing_editor.action.discard')}
                     </button>
+                    {hasTemplates && (
+                        <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setTemplateDraft({ scope: 'landing', blockId: null, isBusy: false, errors: [] })}
+                            data-testid="save-landing-template"
+                            className={cn(BUTTON_SECONDARY, FOCUS_RING)}
+                        >
+                            {t('landing_editor.action.save_landing_template')}
+                        </button>
+                    )}
                     {publicUrl !== null && (
                         <a href={publicUrl} target="_blank" rel="noopener noreferrer" className={cn(BUTTON_SECONDARY, FOCUS_RING)}>
                             {t('landing_editor.action.view')}
@@ -965,6 +1135,18 @@ export function LandingEditor({
                 hasUnpublished={hasUnpublished}
                 t={t}
             />
+
+            {templateDraft !== null && (
+                <SaveTemplateBar
+                    scope={templateDraft.scope}
+                    initialName=""
+                    isBusy={templateDraft.isBusy}
+                    errors={templateDraft.errors}
+                    onSave={(name) => void handleSaveTemplate(name)}
+                    onCancel={() => setTemplateDraft(null)}
+                    t={t}
+                />
+            )}
 
             {status.kind === 'conflict' && (
                 <div role="alert" className="flex flex-col gap-3 rounded-lg border border-warning bg-warning-bg p-4 text-warning">
@@ -988,6 +1170,17 @@ export function LandingEditor({
                     confirmLabel={t('landing_editor.confirm.discard_confirm')}
                     cancelLabel={t('landing_editor.confirm.cancel')}
                     onConfirm={() => void runDiscard()}
+                    onCancel={handleCancelConfirmation}
+                />
+            )}
+
+            {confirmation?.kind === 'restore' && (
+                <ConfirmBar
+                    title={t('landing_editor.confirm.restore_title')}
+                    description={t('landing_editor.confirm.restore_body')}
+                    confirmLabel={t('landing_editor.confirm.restore_confirm')}
+                    cancelLabel={t('landing_editor.confirm.cancel')}
+                    onConfirm={() => void runRestore(confirmation.versionId)}
                     onCancel={handleCancelConfirmation}
                 />
             )}
@@ -1131,6 +1324,7 @@ export function LandingEditor({
                                         variant="end"
                                         isDisabled={!canAdd}
                                         onAdd={(structure) => handleAddContainer(structure, null)}
+                                        templates={sectionTemplates === undefined ? undefined : { ...sectionTemplates, onInsert: (templateId) => void handleInsertTemplate(templateId, null) }}
                                         t={t}
                                     />
                                 </div>
@@ -1151,6 +1345,11 @@ export function LandingEditor({
                                 onMove={handleMove}
                                 onDuplicate={handleDuplicate}
                                 onRemove={(blockId) => setConfirmation({ kind: 'remove', blockId })}
+                                templates={sectionTemplates}
+                                onInsertTemplate={(templateId, afterIndex) => void handleInsertTemplate(templateId, afterIndex)}
+                                onSaveTemplate={
+                                    hasTemplates ? (blockId) => setTemplateDraft({ scope: 'section', blockId, isBusy: false, errors: [] }) : undefined
+                                }
                                 onAddToColumn={handleAddToColumn}
                                 onAddContainer={handleAddContainer}
                                 drag={drag}
@@ -1176,8 +1375,8 @@ export function LandingEditor({
                     aria-label={t('landing_editor.side.label')}
                     className={cn('flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4', isPreview && 'hidden')}
                 >
-                    <div role="group" aria-label={t('landing_editor.side.switch')} className="flex gap-2">
-                        {(['settings', 'library', 'layers'] as const).map((option) => (
+                    <div role="group" aria-label={t('landing_editor.side.switch')} className="flex flex-wrap gap-2">
+                        {(hasHistory ? (['settings', 'library', 'layers', 'history'] as const) : (['settings', 'library', 'layers'] as const)).map((option) => (
                             <button
                                 key={option}
                                 type="button"
@@ -1207,7 +1406,16 @@ export function LandingEditor({
                             {t('landing_editor.call_settings.back')}
                         </button>
                     )}
-                    {sidePanel === 'layers' ? (
+                    {sidePanel === 'history' && hasHistory && listVersions !== undefined ? (
+                        <HistoryPanel
+                            onLoad={listVersions}
+                            onRestore={(item: LandingVersionSummary) => setConfirmation({ kind: 'restore', versionId: item.id })}
+                            refreshKey={historyKey}
+                            locale={locale}
+                            isBusy={isBusy}
+                            t={t}
+                        />
+                    ) : sidePanel === 'layers' ? (
                         <LayersPanel
                             blocks={blocks}
                             selectedId={selectedId}

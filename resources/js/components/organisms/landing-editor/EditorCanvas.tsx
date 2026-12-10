@@ -5,7 +5,7 @@ import { ViewportFrame, type Viewport } from '@/components/molecules/ViewportFra
 import { buildLandingView, navForBlocks } from '@/components/organisms/call-landing/landing-view';
 import { Footer, TopBar } from '@/components/organisms/call-landing/LandingParts';
 import { CanvasToolbar } from '@/components/organisms/landing-editor/CanvasToolbar';
-import { AddSectionControl, AddWidgetZone } from '@/components/organisms/landing-editor/ContainerControls';
+import { AddSectionControl, AddWidgetZone, type SectionTemplates } from '@/components/organisms/landing-editor/ContainerControls';
 import { LandingRenderer, renderNestedBlock } from '@/components/organisms/LandingRenderer';
 import { columnsGridClass, COLUMN_STACK_CLASS, FLEX_COLUMN_CLASS } from '@/components/organisms/landing/LandingColumnsBlock';
 import { buildLandingContent } from '@/lib/call-landing-content';
@@ -42,6 +42,10 @@ interface EditorCanvasProps {
     onMove: (blockId: string, direction: -1 | 1) => void;
     onDuplicate: (blockId: string) => void;
     onRemove: (blockId: string) => void;
+    /** Plantillas guardadas (plan 038, F5): el «+» entre secciones las ofrece y la barra de una sección permite guardarla como plantilla. */
+    templates?: Omit<SectionTemplates, 'onInsert'>;
+    onInsertTemplate?: (templateId: string, afterIndex: number) => void;
+    onSaveTemplate?: (blockId: string) => void;
     /** «Agregar» de una columna del contenedor: abre el panel de widgets para agregar a ese hueco. */
     onAddToColumn: (columnsId: string, column: number) => void;
     /** Agrega una sección con esa estructura tras la sección `afterIndex` (en el nivel superior). */
@@ -100,6 +104,9 @@ export function EditorCanvas({
     onMove,
     onDuplicate,
     onRemove,
+    templates,
+    onInsertTemplate,
+    onSaveTemplate,
     onAddToColumn,
     onAddContainer,
     drag,
@@ -344,7 +351,7 @@ export function EditorCanvas({
     };
 
     /** Barra flotante del elemento seleccionado: las mismas acciones reales arriba y dentro de una columna. */
-    const renderToolbar = (blockId: string, name: string, isDuplicable: boolean): ReactNode => (
+    const renderToolbar = (blockId: string, name: string, isDuplicable: boolean, canSaveTemplate = false): ReactNode => (
         <CanvasToolbar
             name={name}
             canDuplicate={isDuplicable}
@@ -352,6 +359,7 @@ export function EditorCanvas({
             onEdit={() => onEdit(blockId)}
             onDuplicate={() => onDuplicate(blockId)}
             onRemove={() => onRemove(blockId)}
+            onSaveTemplate={canSaveTemplate && onSaveTemplate !== undefined ? () => onSaveTemplate(blockId) : undefined}
             onMore={(button) => {
                 const rect = button.getBoundingClientRect();
 
@@ -583,6 +591,11 @@ export function EditorCanvas({
                         isOpen={openInsert === draft.id}
                         onOpenChange={(isOpen) => setOpenInsert(isOpen ? draft.id : null)}
                         onAdd={(structure) => onAddContainer(structure, index)}
+                        templates={
+                            templates === undefined || onInsertTemplate === undefined
+                                ? undefined
+                                : { ...templates, onInsert: (templateId) => onInsertTemplate(templateId, index) }
+                        }
                         t={t}
                     />
                 </div>
@@ -626,7 +639,7 @@ export function EditorCanvas({
                         {t('landing_editor.canvas.fixed_note', { block: name })}
                     </p>
                 )}
-                {isSelected && !isFixed && renderToolbar(block.id, name, canDuplicate)}
+                {isSelected && !isFixed && renderToolbar(block.id, name, canDuplicate, block.type === 'columns')}
                 {/* `inert`: los enlaces y botones del bloque no se activan en el editor; el clic llega al contorno. */}
                 <div
                     ref={register(block.id)}

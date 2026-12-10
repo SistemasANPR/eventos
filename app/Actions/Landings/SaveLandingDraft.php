@@ -8,6 +8,7 @@ use App\Exceptions\Domain\LandingVersionConflict;
 use App\Models\Event;
 use App\Models\EventLanding;
 use App\Models\LandingImage;
+use App\Models\LandingVersion;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
@@ -25,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  * imágenes que referencian deben ser de ESTA landing y no estar borradas. Los identificadores de los
  * bloques los fija el servidor (CA-022-14). Control optimista: `$expectedVersion` es la versión desde la
  * que editó el cliente; si otra edición se guardó antes se lanza `LandingVersionConflict` y no se pisa
- * nada (CA-022-15). Un guardado idéntico a lo guardado no cambia nada ni sube la versión.
+ * nada (CA-022-15). Un guardado idéntico a lo guardado no cambia nada ni sube la versión. Cada guardado que cambia algo deja una foto en el
+ * historial (plan 038, F5, `RecordLandingVersion`), salvo que quien llama pida lo contrario.
  *
  * @param  mixed  $blocks  lista de bloques tal como llega del editor (no se confía en ella)
  *
@@ -37,15 +39,18 @@ final class SaveLandingDraft
 {
     use AuthorizesInOrganization;
 
-    public function handle(User $actor, EventLanding $landing, mixed $blocks, int $expectedVersion): EventLanding
+    public function __construct(private readonly RecordLandingVersion $record) {}
+
+    /** @param  bool  $recordVersion  `false` cuando quien llama guarda su propia foto (`PublishEventLanding`) */
+    public function handle(User $actor, EventLanding $landing, mixed $blocks, int $expectedVersion, bool $recordVersion = true): EventLanding
     {
         $organization = Organization::query()->findOrFail($landing->organization_id);
 
-        return CurrentOrganization::run($organization, function () use ($actor, $landing, $blocks, $expectedVersion): EventLanding {
+        return CurrentOrganization::run($organization, function () use ($actor, $landing, $blocks, $expectedVersion, $recordVersion): EventLanding {
             $event = Event::query()->findOrFail($landing->event_id);
             $this->authorizeActor($actor, 'updateLanding', $event);
 
-            return DB::transaction(function () use ($event, $landing, $blocks, $expectedVersion): EventLanding {
+            return DB::transaction(function () use ($actor, $event, $landing, $blocks, $expectedVersion, $recordVersion): EventLanding {
                 $current = EventLanding::query()->whereKey($landing->id)->lockForUpdate()->firstOrFail();
 
                 if ($current->version !== $expectedVersion) {
@@ -60,6 +65,10 @@ final class SaveLandingDraft
                 }
 
                 $current->forceFill(['draft_blocks' => $clean, 'version' => $current->version + 1])->save();
+
+                if ($recordVersion) {
+                    $this->record->handle($actor, $current, $clean, LandingVersion::KIND_DRAFT);
+                }
 
                 return $current;
             });

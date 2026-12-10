@@ -9,6 +9,7 @@ use App\Exceptions\Domain\LandingVersionConflict;
 use App\Models\Event;
 use App\Models\EventLanding;
 use App\Models\LandingImage;
+use App\Models\LandingVersion;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Auth\AuthorizesInOrganization;
@@ -29,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  * guardado, sin exigir versión.
  *
  * Idempotente: si el borrador ya es lo publicado no cambia nada, no sube la versión ni duplica la
- * auditoría. Las imágenes que ya no usa ningún bloque se marcan como eliminadas y dejan de servirse (el
+ * auditoría. Las imágenes que ya no usa ningún bloque publicado ni ninguna versión del historial se marcan como eliminadas y dejan de servirse (el
  * archivo se borra tras confirmar la transacción).
  *
  * @param  mixed  $blocks
@@ -45,6 +46,7 @@ final class PublishEventLanding
     public function __construct(
         private readonly SaveLandingDraft $saveDraft,
         private readonly DeleteProgramImage $deleteImage,
+        private readonly RecordLandingVersion $record,
     ) {}
 
     public function handle(User $actor, EventLanding $landing, mixed $blocks = null, ?int $expectedVersion = null): EventLanding
@@ -59,7 +61,7 @@ final class PublishEventLanding
                 $current = EventLanding::query()->whereKey($landing->id)->lockForUpdate()->firstOrFail();
 
                 if ($blocks !== null) {
-                    $current = $this->saveDraft->handle($actor, $current, $blocks, $expectedVersion ?? $current->version);
+                    $current = $this->saveDraft->handle($actor, $current, $blocks, $expectedVersion ?? $current->version, recordVersion: false);
                 }
 
                 if (! $current->hasUnpublishedChanges()) {
@@ -72,6 +74,9 @@ final class PublishEventLanding
                     'published_by' => $actor->id,
                     'version' => $current->version + 1,
                 ])->save();
+
+                // La foto de lo publicado va al historial (plan 038, F5); sus imágenes se conservan mientras la versión exista.
+                $this->record->handle($actor, $current, $current->published_blocks ?? [], LandingVersion::KIND_PUBLISHED);
 
                 $removed = $this->removeUnusedImages($current);
 
@@ -107,6 +112,11 @@ final class PublishEventLanding
     private function removeUnusedImages(EventLanding $landing): array
     {
         $used = LandingBlocks::imageIds($landing->published_blocks ?? []);
+
+        // Las imágenes de una versión del historial se conservan: restaurarla las necesita (plan 038, F5).
+        foreach (LandingVersion::query()->where('event_landing_id', $landing->id)->pluck('blocks') as $blocks) {
+            $used = [...$used, ...LandingBlocks::imageIds((array) $blocks)];
+        }
         $paths = [];
 
         foreach (LandingImage::query()->where('event_landing_id', $landing->id)->whereNotIn('id', $used)->get() as $image) {

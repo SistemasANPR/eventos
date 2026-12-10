@@ -15,6 +15,7 @@ use App\Models\EventLanding;
 use App\Models\ExtraFieldDefinition;
 use App\Models\FormDefinition;
 use App\Models\LandingImage;
+use App\Models\LandingVersion;
 use App\Models\Lodging;
 use App\Models\MailTemplate;
 use App\Models\PrivacyNotice;
@@ -52,7 +53,7 @@ final class EventEraser
     public const TABLES = [
         'activity_activity_category', 'activity_categories', 'activity_contacts', 'activity_speaker', 'call_for_submissions',
         'decision_batches', 'event_activities', 'event_assignments', 'event_landings', 'extra_field_definitions',
-        'form_definitions', 'landing_images', 'lodging_images', 'lodgings', 'mail_templates', 'privacy_notices',
+        'form_definitions', 'landing_images', 'landing_versions', 'lodging_images', 'lodgings', 'mail_templates', 'privacy_notices',
         'review_assignment_scopes', 'review_assignments', 'rooms', 'rubrics', 'speaker_categories', 'speaker_speaker_category',
         'speakers', 'sponsor_categories', 'sponsor_images', 'sponsors', 'submission_files',
         'submission_status_changes', 'submission_types', 'submissions', 'tracks',
@@ -72,6 +73,7 @@ final class EventEraser
 
         // 2. Landings (del evento y de sus convocatorias) y reglas de reparto.
         $result->add('landing_images', Purge::rows(LandingImage::query()->where('event_id', $id)));
+        $result->add('landing_versions', Purge::rows(LandingVersion::query()->where('event_id', $id)));
         $result->add('landings', Purge::rows(EventLanding::query()->where('event_id', $id)));
         $result->add('review_scopes', Purge::rows(ReviewScopeRule::query()->where('event_id', $id)));
 

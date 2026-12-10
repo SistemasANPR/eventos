@@ -154,7 +154,7 @@ it('CA-038-43: an image needs its file and the alternative text in the base lang
     expect($blocks)->toHaveCount(1)
         ->and($blocks[0]['alt'])->toBe('Foto del parque')
         ->and($blocks[0]['width'])->toBe('wide')
-        ->and($blocks[0]['imageUrl'])->toContain($image?->id ?? 'x');
+        ->and($blocks[0]['imageUrl'])->toContain($image->id);
 });
 
 it('CA-038-43: an image that no longer exists is not published', function (): void {

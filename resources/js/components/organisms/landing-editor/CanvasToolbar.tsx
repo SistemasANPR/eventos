@@ -12,6 +12,8 @@ interface CanvasToolbarProps {
     onEdit: () => void;
     onDuplicate: () => void;
     onRemove: () => void;
+    /** «Guardar como plantilla» (plan 038, F5): solo en una sección del nivel superior y si el editor ofrece plantillas. */
+    onSaveTemplate?: () => void;
     /** Abre el menú de más acciones, anclado al botón. */
     onMore: (button: HTMLButtonElement) => void;
     t: Translate;
@@ -35,7 +37,7 @@ interface Tool {
  * una ayuda emergente (`title`). Cada botón ejecuta la acción real. Aparece únicamente con un elemento seleccionado, sobre su esquina
  * superior derecha, sin ocupar una fila entera. Usar en: `EditorCanvas`.
  */
-export function CanvasToolbar({ name, canDuplicate, onMove, onEdit, onDuplicate, onRemove, onMore, t }: CanvasToolbarProps) {
+export function CanvasToolbar({ name, canDuplicate, onMove, onEdit, onDuplicate, onRemove, onSaveTemplate, onMore, t }: CanvasToolbarProps) {
     const tools: Tool[] = [
         {
             key: 'move',
@@ -58,6 +60,16 @@ export function CanvasToolbar({ name, canDuplicate, onMove, onEdit, onDuplicate,
             isDisabled: !canDuplicate,
             onClick: onDuplicate,
         },
+        ...(onSaveTemplate === undefined
+            ? []
+            : [
+                  {
+                      key: 'template',
+                      icon: 'folder' as const,
+                      label: t('landing_editor.action.save_template'),
+                      onClick: onSaveTemplate,
+                  },
+              ]),
         {
             key: 'remove',
             icon: 'trash',

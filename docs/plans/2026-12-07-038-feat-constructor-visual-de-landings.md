@@ -1,7 +1,7 @@
 # feat: Constructor visual de landings (estilo Elementor)
 
 - **Fecha:** 2026-12-07
-- **Estado:** Aprobado (Gabriel, 2026-12-07); F0 pendiente de Docker
+- **Estado:** Terminado en código (F0 a F5); la verificación manual en navegador a 375 y 1280 px queda pendiente (ver las líneas `Manual:` de §7). Propuesta de datos de F5 aprobada por Gabriel el 2026-12-10 (`docs/database-design.md` §8.7)
 - **Esfuerzo:** L
 - **Deuda relacionada:** ninguna. Amplía los planes 022 y 033 y absorbe la petición del bloque «Editor de texto» (trabajo parcial `html_text` sin confirmar, ver §2).
 
@@ -171,6 +171,7 @@ Cada uno tiene prueba cuyo nombre lo cita, o línea `Manual:`.
 - **CA-038-43:** *Dado* los widgets Encabezado, Imagen, Separador e Icono, *cuando* se guardan, *entonces* cumplen sus listas cerradas (nivel h1 a h6, alt obligatorio en la imagen, iconos del set propio) y se publican; ninguno acepta HTML ni CSS libre (`BasicWidgetsTest.php`).
 - **CA-038-44:** *Dado* una sección o una landing, *cuando* se guarda como plantilla, se inserta o se elimina, *entonces* la plantilla guarda los bloques ya saneados, se inserta con identificadores nuevos como un borrador (sin tocar lo publicado), respeta los límites de nodos y tamaño, y queda en la auditoría sin su contenido (`LandingTemplatesTest.php`).
 - **CA-038-45:** *Dado* una landing, *cuando* se publica o se guarda una versión a mano, *entonces* se crea un registro del historial con autor y fecha, se conservan las últimas 30 por landing y la restauración deja el borrador igual a esa versión sin cambiar lo publicado (`LandingVersionsTest.php`; amplía CA-038-18).
+  Manual: en el editor, guardar una sección como plantilla, insertarla desde el «+» entre secciones, eliminarla; publicar, abrir «Historial» y restaurar una versión; comprobar a 375 y 1280 px que la barra de plantilla y el panel no desbordan.
 - **CA-038-18:** *Dado* una landing publicada, *cuando* se restaura una versión del historial, *entonces* el borrador toma esos bloques y queda registrada en la auditoría.
 
 ## 8. Riesgos

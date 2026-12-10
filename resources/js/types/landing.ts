@@ -1025,6 +1025,29 @@ export type LandingDiscardResult = {
     blocks: LandingBlockDraft[];
 };
 
+/** Una plantilla guardada de la organización (plan 038, F5): una sección o la landing completa. */
+export interface LandingTemplateSummary {
+    id: string;
+    name: string;
+    scope: 'section' | 'landing';
+}
+
+/** Una versión del historial de la landing (plan 038, F5): al publicar, al guardar el borrador o justo antes de restaurar otra. */
+export interface LandingVersionSummary {
+    id: string;
+    kind: 'published' | 'draft' | 'restore';
+    /** Fecha ISO 8601 (UTC); se muestra con `Intl`. */
+    createdAt: string | null;
+    author: string | null;
+    blockCount: number;
+}
+
+export type LandingTemplateListResult = { ok: true; templates: LandingTemplateSummary[] };
+export type LandingTemplateSaveResult = { ok: true; template: LandingTemplateSummary } | { ok: false; errors: LandingFieldErrors };
+export type LandingTemplateApplyResult = { ok: true; blocks: LandingBlockDraft[] } | { ok: false; errors: LandingFieldErrors };
+export type LandingTemplateDeleteResult = { ok: true } | { ok: false; errors: LandingFieldErrors };
+export type LandingVersionListResult = { ok: true; versions: LandingVersionSummary[] };
+
 export type LandingUploadResult = { ok: true; image: DraftImageRef } | { ok: false; errors: string[] };
 
 /**
@@ -1040,6 +1063,14 @@ export interface LandingEditorApi {
     discard: () => Promise<LandingDiscardResult>;
     /** Sube una imagen (JPEG, PNG o WebP) y devuelve su identificador y la URL con que el editor la ve. */
     uploadImage: (file: File) => Promise<LandingUploadResult>;
+    /** Plantillas guardadas (plan 038, F5). Sin estos métodos el editor no las ofrece. La landing de una convocatoria no las tiene. */
+    listTemplates?: () => Promise<LandingTemplateListResult>;
+    saveTemplate?: (name: string, scope: 'section' | 'landing', blocks: LandingBlockDraft[]) => Promise<LandingTemplateSaveResult>;
+    applyTemplate?: (templateId: string) => Promise<LandingTemplateApplyResult>;
+    deleteTemplate?: (templateId: string) => Promise<LandingTemplateDeleteResult>;
+    /** Historial de versiones (plan 038, F5): listar y restaurar una como borrador. Sin estos métodos no hay pestaña «Historial». */
+    listVersions?: () => Promise<LandingVersionListResult>;
+    restoreVersion?: (versionId: string, version: number) => Promise<LandingSaveResult>;
     /** Solo en el editor de una convocatoria: guarda sus ajustes generales (categoría, idiomas, textos, fechas y enlaces). */
     saveCallSettings?: (data: CallSettingsPayload) => Promise<CallSettingsResult>;
 }
