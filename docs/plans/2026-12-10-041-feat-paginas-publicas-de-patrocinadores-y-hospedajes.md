@@ -93,8 +93,8 @@ Una prueba por criterio con su `CA-041-n` en el nombre; Pest para rutas, campos 
 
 | Fase | Commit | Fecha | Notas |
 |---|---|---|---|
-| F0 | pendiente | | |
-| F1 | pendiente | | |
-| F2 | pendiente | | |
-| F3 | pendiente | | |
-| F4 | pendiente | | |
+| F0 | `48418ff` | 2026-12-10 |  |
+| F1 | `6d414d1` | 2026-12-10 |  |
+| F2 | `4d72e93` | 2026-12-10 |  |
+| F3 | `8179c99` | 2026-12-10 |  |
+| F4 | `3017f1b` | 2026-12-10 | Metadatos, propuesta de datos y cierre; DT-84 resuelta en `71dd31c` |
