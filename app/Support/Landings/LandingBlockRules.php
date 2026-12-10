@@ -164,7 +164,7 @@ final class LandingBlockRules
                 'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
             ],
             LandingBlockType::EventInfo => [],
-            LandingBlockType::Calls, LandingBlockType::Tracks => ['title' => $title],
+            LandingBlockType::Calls, LandingBlockType::Tracks, LandingBlockType::Lodgings => ['title' => $title],
             LandingBlockType::Category => [
                 // La categoría de propuesta (`SubmissionType`) de la que el bloque toma su nombre y sus convocatorias.
                 'submissionTypeId' => ['kind' => 'uuid', 'required' => true],

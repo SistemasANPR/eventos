@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\LandingPage;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Support\Landings\LandingBlocks;
 use Database\Factories\EventLandingFactory;
@@ -25,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string $organization_id
  * @property string $event_id
  * @property string|null $call_id
+ * @property string|null $page página pública propia (`LandingPage`): patrocinadores u hospedajes (plan 041); `null` en la landing del evento y en la de una convocatoria
+ * @property bool $show_directory en una página, si debajo de la landing se muestra el directorio de registrados (plan 041)
  * @property list<array<string, mixed>> $draft_blocks
  * @property list<array<string, mixed>>|null $published_blocks
  * @property int $version
@@ -48,6 +51,7 @@ class EventLanding extends Model
             'draft_blocks' => 'array',
             'published_blocks' => 'array',
             'version' => 'integer',
+            'show_directory' => 'boolean',
             'published_at' => 'datetime',
         ];
     }
@@ -58,13 +62,19 @@ class EventLanding extends Model
      */
     public static function currentPublished(Event $event): ?self
     {
-        return self::query()->where('event_id', $event->id)->whereNull('call_id')->whereNotNull('published_blocks')->first();
+        return self::query()->where('event_id', $event->id)->whereNull('call_id')->whereNull('page')->whereNotNull('published_blocks')->first();
     }
 
     /** La landing PROPIA de una convocatoria, si ya tiene versión publicada (plan 033); si no, `null`. */
     public static function currentPublishedForCall(CallForSubmissions $call): ?self
     {
         return self::query()->where('call_id', $call->id)->whereNotNull('published_blocks')->first();
+    }
+
+    /** La landing de una página pública (patrocinadores u hospedajes) si ya tiene versión publicada (plan 041); si no, `null`. */
+    public static function currentPublishedForPage(Event $event, LandingPage $page): ?self
+    {
+        return self::query()->where('event_id', $event->id)->where('page', $page->value)->whereNotNull('published_blocks')->first();
     }
 
     /**
@@ -81,6 +91,18 @@ class EventLanding extends Model
     public function isForCall(): bool
     {
         return $this->call_id !== null;
+    }
+
+    /** ¿Es la landing de una página pública (patrocinadores u hospedajes)? */
+    public function isForPage(): bool
+    {
+        return $this->page !== null;
+    }
+
+    /** La página de esta landing, o `null` si es la del evento o la de una convocatoria. */
+    public function landingPage(): ?LandingPage
+    {
+        return $this->page === null ? null : LandingPage::from($this->page);
     }
 
     public function isPublished(): bool

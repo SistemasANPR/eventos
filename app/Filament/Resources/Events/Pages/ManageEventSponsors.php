@@ -98,9 +98,21 @@ class ManageEventSponsors extends ManageRelatedRecords
     }
 
     /** @return array<int, Action> */
+    /** Botón «Editar página»: abre el editor de la landing de la página pública (plan 041). El editor vuelve a comprobar el permiso en el servidor. */
+    private function pageAction(): Action
+    {
+        return Action::make('editPage')
+            ->label(__('landings.pages.edit_page'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->color('gray')
+            ->outlined()
+            ->url(fn (): string => EventResource::getUrl('page-landing', ['record' => $this->event(), 'page' => 'sponsors']))
+            ->visible(fn (): bool => Gate::allows('viewLanding', $this->event()));
+    }
+
     protected function getHeaderActions(): array
     {
-        return [$this->categoriesAction(), $this->formAction(), $this->createAction()];
+        return [$this->pageAction(), $this->categoriesAction(), $this->formAction(), $this->createAction()];
     }
 
     /** Botón «Categorías» (con su conteo) que lleva al catálogo de niveles del evento. */

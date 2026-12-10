@@ -57,7 +57,7 @@ final class SaveLandingDraft
                     throw new LandingVersionConflict;
                 }
 
-                $clean = LandingBlocks::validate($event, $blocks, LandingBlocks::ids($current->draft_blocks), $current->isForCall());
+                $clean = LandingBlocks::validate($event, $blocks, LandingBlocks::ids($current->draft_blocks), $current->isForCall(), $current->isForPage());
                 $this->assertImagesBelong($current, $clean);
 
                 if (LandingBlocks::same($current->draft_blocks, $clean)) {

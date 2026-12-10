@@ -359,7 +359,7 @@ class EditEventLanding extends ViewRecord
     protected function blocksFor(EventLanding $landing): array
     {
         return LandingBlocks::forEditor(
-            $landing->isForCall() ? $landing->draft_blocks : LandingChrome::ensure($landing->draft_blocks, $this->event(), $this->organization()),
+            ($landing->isForCall() || $landing->isForPage()) ? $landing->draft_blocks : LandingChrome::ensure($landing->draft_blocks, $this->event(), $this->organization()),
             $this->event()->offeredLocales(),
             LandingImageUrls::forEditor($this->event(), $this->organization(), $landing),
         );
@@ -368,7 +368,7 @@ class EditEventLanding extends ViewRecord
     /** La landing se vuelve a leer en cada llamada: nunca se confía en una copia que el cliente pudiera haber desactualizado. */
     protected function landing(): EventLanding
     {
-        return EventLanding::query()->where('event_id', $this->event()->id)->whereNull('call_id')->firstOrFail();
+        return EventLanding::query()->where('event_id', $this->event()->id)->whereNull('call_id')->whereNull('page')->firstOrFail();
     }
 
     protected function organization(): Organization

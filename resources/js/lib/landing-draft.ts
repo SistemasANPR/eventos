@@ -57,6 +57,7 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
         case 'calls':
         case 'tracks':
         case 'sponsors':
+        case 'lodgings':
             return [{ path: 'title', text: block.title, isRequired: false }];
         case 'category':
             return [
@@ -266,6 +267,14 @@ export function resolveDraftBlock(
                 type: 'calls',
                 title: optional(block.title),
                 calls: preview.calls,
+            };
+        case 'lodgings':
+            return {
+                id: block.id,
+                type: 'lodgings',
+                title: optional(block.title),
+                lodgings: preview.lodgings?.items ?? [],
+                pageUrl: preview.lodgings?.pageUrl ?? null,
             };
         case 'tracks':
             return {

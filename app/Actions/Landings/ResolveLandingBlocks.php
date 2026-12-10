@@ -7,10 +7,13 @@ namespace App\Actions\Landings;
 use App\Enums\CallState;
 use App\Enums\CallStatus;
 use App\Enums\LandingBlockType;
+use App\Enums\LandingPage;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
 use App\Models\EventLanding;
+use App\Models\Lodging;
 use App\Models\Organization;
+use App\Models\Sponsor;
 use App\Models\SubmissionType;
 use App\Models\Track;
 use App\Support\Calls\CallLandingData;
@@ -25,6 +28,7 @@ use App\Support\Landings\CallBlocksResolver;
 use App\Support\Landings\LandingBlockRules;
 use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingColumns;
+use App\Support\Landings\LodgingsBlockResolver;
 use App\Support\Landings\MapEmbed;
 use App\Support\Landings\SponsorsBlockResolver;
 use App\Support\Landings\VideoEmbed;
@@ -185,6 +189,10 @@ final class ResolveLandingBlocks
                 'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
                 'tracks' => $shared['tracks'] ??= $this->tracks($event, $locale),
             ],
+            // Directorio de hospedajes (plan 041): se lee del evento al mostrar la página y solo con campos públicos.
+            LandingBlockType::Lodgings => [
+                'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
+            ] + (new LodgingsBlockResolver($event, $organization))->resolve(),
             LandingBlockType::Faq => [
                 'title' => $this->nullable($this->text($event, $block['title'] ?? null, $locale)),
                 'items' => $this->faqItems($event, $block, $locale),
@@ -322,7 +330,7 @@ final class ResolveLandingBlocks
             'url' => $this->link($block['url'] ?? null),
             'logoUrl' => ($block['logo'] ?? 'show') === 'hide' ? null : PublicEventData::logoUrl($event, $organization),
             'style' => (string) ($block['style'] ?? 'brand'),
-            'links' => $this->links($event, $block['links'] ?? null, $locale),
+            'links' => [...$this->links($event, $block['links'] ?? null, $locale), ...$this->directoryLinks($event, $organization, $locale)],
             'cta' => $this->cta($event, $block, $locale),
             'calls' => $this->menuCalls($event, $organization, $block, $locale),
         ];
@@ -351,6 +359,34 @@ final class ResolveLandingBlocks
     private function link(mixed $url): ?string
     {
         return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /**
+     * Los enlaces automáticos del menú a las páginas de patrocinadores y de hospedajes (plan 041, CA-041-11): solo con la página PUBLICADA, el
+     * evento publicado y al menos un registro; sin ellos no hay enlace (no se ofrece una página vacía ni inexistente).
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    private function directoryLinks(Event $event, Organization $organization, string $locale): array
+    {
+        if (! $event->isPublished()) {
+            return [];
+        }
+
+        $links = [];
+
+        foreach ([[LandingPage::Sponsors, Sponsor::class], [LandingPage::Lodgings, Lodging::class]] as [$page, $model]) {
+            $hasRecords = $model::query()->where('organization_id', $organization->id)->where('event_id', $event->id)->exists();
+
+            if ($hasRecords && EventLanding::currentPublishedForPage($event, $page) !== null) {
+                $links[] = [
+                    'label' => (string) trans('landings.pages.'.$page->value.'.title', [], $locale),
+                    'url' => route($page->routeName(), ['organization' => $organization->slug, 'event' => $event->slug], false),
+                ];
+            }
+        }
+
+        return $links;
     }
 
     /** @return list<array{label: string, url: string}> */
@@ -468,6 +504,7 @@ final class ResolveLandingBlocks
             'event' => $this->eventInfo($event, $organization, $locale),
             'calls' => $this->calls($event, $organization, $locale),
             'tracks' => $this->tracks($event, $locale),
+            'lodgings' => $this->lodgingsPreview($event, $organization),
             'categories' => $this->categoryChoices($event, $organization, $locale),
             'sponsors' => (new SponsorsBlockResolver($event, $organization, $locale))->preview(),
             'menuCalls' => $this->menuCallChoices($event, $locale),
@@ -692,6 +729,14 @@ final class ResolveLandingBlocks
         }
 
         return $calls;
+    }
+
+    /** @return array{items: list<array{name: string, address: ?string, stars: ?int, rate: ?string, bookingUrl: ?string}>, pageUrl: ?string} */
+    private function lodgingsPreview(Event $event, Organization $organization): array
+    {
+        $resolved = (new LodgingsBlockResolver($event, $organization))->resolve();
+
+        return ['items' => $resolved['lodgings'], 'pageUrl' => $resolved['pageUrl']];
     }
 
     /** @return list<array{name: string, description: ?string}> */

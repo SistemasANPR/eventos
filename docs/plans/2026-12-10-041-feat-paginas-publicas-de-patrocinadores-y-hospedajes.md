@@ -4,7 +4,7 @@
 > `composer check:criteria` lee el **Estado** y los criterios de este archivo: no cambiar el formato de esas líneas.
 
 - **Fecha:** 2026-12-10
-- **Estado:** Aprobado (Gabriel, 2026-12-10, por delegación de Antonio; pidió una landing por cada uno, con la liga `/patrocinadores` y `/hospedajes`, que muestre arriba el diseño y abajo los registrados «tipo directorio»)
+- **Estado:** Terminado en código (F0 a F4; la revisión en navegador a 375 y 1280 px y la migración en Railway quedan por hacer). Aprobado (Gabriel, 2026-12-10, por delegación de Antonio; pidió una landing por cada uno, con la liga `/patrocinadores` y `/hospedajes`, que muestre arriba el diseño y abajo los registrados «tipo directorio»)
 - **Esfuerzo:** L
 - **Deuda relacionada:** cierra DT-84 (ningún bloque ni página pública muestra hospedajes). Depende de los planes 030, 038 y 040.
 
@@ -59,7 +59,8 @@ Hoy los patrocinadores y los hospedajes que se registran en el panel solo se ven
 - **CA-041-11:** *Dado* los bloques «Directorio de patrocinadores» y «Directorio de hospedajes», *cuando* se agregan a una landing, *entonces* muestran la lista del evento (DT-84) y respetan los campos públicos.
 - **CA-041-12:** *Dado* un identificador o slug de otra organización, *cuando* se consulta una de estas páginas, *entonces* responde 404 y no filtra datos (aislamiento, guardianas de Tenancy).
 - **CA-041-13:** *Dado* el título, la descripción y la imagen social de la página, *cuando* se renderiza con SSR, *entonces* trae metadatos propios; una página sin publicar no es indexable.
-- **CA-041-14:** *Dado* un teléfono 375 px y uno de 1280 px, *cuando* se ve la página, *entonces* las tarjetas se reacomodan, sin desbordes y con la consola sin errores. Manual: verlo en navegador.
+- **CA-041-14:** *Dado* un teléfono 375 px y uno de 1280 px, *cuando* se ve la página, *entonces* las tarjetas se reacomodan, sin desbordes y con la consola sin errores.
+  Manual: abrir `/{organización}/events/{evento}/sponsors` y `/lodgings` a 375 y a 1280 px con la consola abierta; pendiente de hacerse en navegador (no se ejecutó en esta sesión).
 
 ## 5. Datos (propuesta para `docs/database-design.md` §6)
 
@@ -85,13 +86,15 @@ Una prueba por criterio con su `CA-041-n` en el nombre; Pest para rutas, campos 
 
 - Campo de «publicado» por registro (DA-4).
 - Mapa con todos los hospedajes.
+- Las preguntas propias del evento (`extra_fields`) y la galería de patrocinadores no se muestran en el directorio (no hay ruta pública de imagen para la galería; las preguntas pueden pedir datos que no son para el público).
+- El directorio de patrocinadores dentro de otra landing usa el bloque «Patrocinadores» que ya existía (DT-84 pedía solo hospedajes); el de hospedajes es el bloque nuevo `lodgings`.
 
 ## 9. Registro de avance
 
 | Fase | Commit | Fecha | Notas |
 |---|---|---|---|
-| F0 | pendiente | | |
-| F1 | pendiente | | |
-| F2 | pendiente | | |
-| F3 | pendiente | | |
-| F4 | pendiente | | |
+| F0 | `48418ff` | 2026-12-10 |  |
+| F1 | `6d414d1` | 2026-12-10 |  |
+| F2 | `4d72e93` | 2026-12-10 |  |
+| F3 | `8179c99` | 2026-12-10 |  |
+| F4 | `3017f1b` | 2026-12-10 | Metadatos, propuesta de datos y cierre; DT-84 resuelta en `71dd31c` |

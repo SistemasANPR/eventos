@@ -94,3 +94,9 @@ export const TOOLBAR_PANEL = 'flex flex-col gap-2 rounded-md border border-borde
 
 /** Casilla con su texto en los ajustes de un bloque del editor de landings: objetivo táctil de 44 px. */
 export const CHECKBOX_ROW = 'flex min-h-11 items-center gap-3 text-base text-text sm:min-h-9';
+
+/** Fila de controles de una barra de búsqueda o de ajustes: en columna en móvil y alineada al pie desde `sm`. */
+export const CONTROL_ROW = 'flex flex-col gap-3 sm:flex-row sm:items-end';
+
+/** Enlace de texto en negrita y subrayado, con objetivo táctil de 44 px (acciones de tarjetas del directorio). */
+export const LINK_ACTION = 'inline-flex min-h-11 items-center text-base font-semibold text-primary underline underline-offset-4';

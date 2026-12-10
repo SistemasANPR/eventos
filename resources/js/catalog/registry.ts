@@ -443,6 +443,15 @@ export const registry: CatalogEntry[] = [
         preview: 'demo',
     },
     {
+        name: 'DirectoryList',
+        path: 'organisms/DirectoryList',
+        level: 'organism',
+        category: 'Data display',
+        useWhen: 'El directorio público de patrocinadores o de hospedajes de un evento: búsqueda, filtro por categoría, tarjetas y paginación del servidor',
+        avoidFor: 'Listas del panel o contenido que no sea de patrocinadores u hospedajes',
+        preview: 'none',
+    },
+    {
         name: 'LandingHeroBlock',
         path: 'organisms/landing/LandingHeroBlock',
         level: 'organism',
@@ -638,6 +647,15 @@ export const registry: CatalogEntry[] = [
         category: 'Landing',
         useWhen: 'Los patrocinadores del evento agrupados por su categoría, con su logotipo y enlace a su sitio web',
         avoidFor: 'Usarlo fuera de LandingRenderer; los ponentes o las convocatorias (otros bloques de la landing)',
+        preview: 'none',
+    },
+    {
+        name: 'LandingLodgingsBlock',
+        path: 'organisms/landing/LandingLodgingsBlock',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'El directorio de hospedajes del evento dentro de una landing: tarjetas con estrellas, dirección, tarifa y reserva',
+        avoidFor: 'Usarlo fuera de LandingRenderer; la lista completa con búsqueda es DirectoryList',
         preview: 'none',
     },
     {

@@ -252,6 +252,7 @@ export function BlockSettingsPanel({
             case 'event_info':
                 return <p className="text-base text-text-muted">{t('landing_editor.settings.event_info_note')}</p>;
             case 'calls':
+            case 'lodgings':
             case 'tracks':
                 return (
                     <>

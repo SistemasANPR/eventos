@@ -7,6 +7,15 @@ declare(strict_types=1);
  * The fixed labels of the public page live in `public.php`.
  */
 return [
+    // Public sponsors and lodging pages (plan 041): the cover that each page's template brings.
+    'pages' => [
+        'hide_directory' => 'Hide the directory',
+        'show_directory' => 'Show the directory',
+        'directory_saved' => 'Directory updated.',
+        'edit_page' => 'Edit page',
+        'sponsors' => ['title' => 'Sponsors', 'subtitle' => 'The organizations that make this event possible.'],
+        'lodgings' => ['title' => 'Lodging', 'subtitle' => 'Recommended hotels and accommodations for your stay.'],
+    ],
     'errors' => [
         'invalid' => 'The value is not valid.',
         'required' => 'This field is required.',
@@ -47,6 +56,7 @@ return [
         'navigation' => 'Design landing',
         'title' => 'Landing of :name',
         'call_title' => 'Editor of :call · :name',
+        'page_title' => 'Editor of :page · :name',
         'saved' => 'Draft saved.',
         'published' => 'Landing updated.',
         'discarded' => 'Changes discarded.',

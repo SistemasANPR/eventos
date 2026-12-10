@@ -9,6 +9,7 @@ use App\Filament\Resources\Events\Pages\EditCallLanding;
 use App\Filament\Resources\Events\Pages\EditEvent;
 use App\Filament\Resources\Events\Pages\EditEventLanding;
 use App\Filament\Resources\Events\Pages\EditEventLodgingForm;
+use App\Filament\Resources\Events\Pages\EditEventPageLanding;
 use App\Filament\Resources\Events\Pages\EditEventSponsorForm;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Filament\Resources\Events\Pages\ManageEventActivities;
@@ -111,6 +112,8 @@ class EventResource extends Resource
             // Editor visual de la landing del evento (plan 022, F4).
             'landing' => EditEventLanding::route('/{record}/landing'),
             // Editor de la landing propia de una convocatoria (plan 033).
+            // Editor de la landing de la página pública de patrocinadores u hospedajes (plan 041).
+            'page-landing' => EditEventPageLanding::route('/{record}/pages/{page}/landing'),
             'call-landing' => EditCallLanding::route('/{record}/calls/{call}/landing'),
             // Nombre = ruta del recurso anidado (`FormDefinitionResource`): Filament lo usa como su índice.
             'form-definitions' => ManageEventFormDefinitions::route('/{record}/form-definitions'),

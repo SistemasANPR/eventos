@@ -25,6 +25,7 @@ export type LandingBlockType =
     | 'tracks'
     | 'category'
     | 'sponsors'
+    | 'lodgings'
     | 'faq'
     | 'image_gallery'
     | 'button'
@@ -297,6 +298,23 @@ export interface PublicCallsBlock extends PublicBlockBase {
     calls: PublicLandingCall[];
 }
 
+/** Un hospedaje del bloque «Directorio de hospedajes»: solo campos públicos (plan 041). */
+export interface PublicLodgingCard {
+    name: string;
+    address: string | null;
+    stars: number | null;
+    rate: string | null;
+    bookingUrl: string | null;
+}
+
+export interface PublicLodgingsBlock extends PublicBlockBase {
+    type: 'lodgings';
+    title: string | null;
+    lodgings: PublicLodgingCard[];
+    /** Página de hospedajes del evento, si está publicada; con ella el bloque ofrece «Ver todos». */
+    pageUrl: string | null;
+}
+
 export interface PublicTracksBlock extends PublicBlockBase {
     type: 'tracks';
     title: string | null;
@@ -523,6 +541,7 @@ export type PublicLandingBlock =
     | PublicTracksBlock
     | PublicCategoryBlock
     | PublicSponsorsBlock
+    | PublicLodgingsBlock
     | PublicFaqBlock
     | PublicImageGalleryBlock
     | PublicButtonBlock
@@ -673,6 +692,11 @@ export interface DraftEventInfoBlock extends DraftBlockBase {
 
 export interface DraftCallsBlock extends DraftBlockBase {
     type: 'calls';
+    title: LocalizedText;
+}
+
+export interface DraftLodgingsBlock extends DraftBlockBase {
+    type: 'lodgings';
     title: LocalizedText;
 }
 
@@ -899,6 +923,7 @@ export type LandingBlockDraft =
     | DraftTracksBlock
     | DraftCategoryBlock
     | DraftSponsorsBlock
+    | DraftLodgingsBlock
     | DraftFaqBlock
     | DraftImageGalleryBlock
     | DraftButtonBlock
@@ -953,6 +978,8 @@ export interface LandingPreviewData {
     event: Omit<PublicEventInfoBlock, 'id' | 'type'>;
     calls: PublicLandingCall[];
     tracks: PublicTrack[];
+    /** Hospedajes del evento (solo campos públicos) y la página de hospedajes si está publicada: el lienzo dibuja el bloque con ellos. */
+    lodgings?: { items: PublicLodgingCard[]; pageUrl: string | null };
     /** Categorías de propuesta del evento (las archivadas, marcadas) con sus convocatorias publicadas: el editor elige entre ellas. */
     categories?: PreviewCategory[];
     /** Patrocinadores del evento por categoría: el lienzo dibuja el bloque con ellos y Ajustes los lista. */
@@ -997,7 +1024,7 @@ export interface LandingEditorProps {
     /** `true` si el borrador difiere de la versión publicada al abrir el editor. */
     hasUnpublishedChanges: boolean;
     /** `call` en el editor de la landing de una convocatoria (plan 033): ofrece sus secciones y su plantilla. */
-    kind?: 'event' | 'call';
+    kind?: 'event' | 'call' | 'page';
     /** En el editor de una convocatoria: dirección del editor del evento, donde se edita el encabezado y el pie. */
     eventEditorUrl?: string | null;
     /** La plantilla de convocatoria, lista para aplicar; `null` en el editor del evento. */
