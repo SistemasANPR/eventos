@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { ButtonBlockForm } from '@/components/organisms/landing-editor/ButtonBlockForm';
 import { CustomHtmlBlockForm } from '@/components/organisms/landing-editor/CustomHtmlBlockForm';
+import { VideoBlockForm } from '@/components/organisms/landing-editor/VideoBlockForm';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
 import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
 import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
@@ -193,6 +194,18 @@ export function BlockSettingsPanel({
                     <ButtonBlockForm
                         block={block}
                         viewport={viewport}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'video':
+                return (
+                    <VideoBlockForm
+                        block={block}
                         onChange={onChange}
                         locale={activeLocale}
                         defaultLocale={defaultLocale}

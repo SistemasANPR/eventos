@@ -26,6 +26,7 @@ use App\Support\Landings\LandingBlockRules;
 use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingColumns;
 use App\Support\Landings\SponsorsBlockResolver;
+use App\Support\Landings\VideoEmbed;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
@@ -54,6 +55,7 @@ use Illuminate\Support\Arr;
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
  * - `button` (plan 038, F2): `label`, `url`, `newTab`, `variant`, `size`, `align`, `fullWidth`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite sin etiqueta o sin enlace.
+ * - `video` (plan 038, F5): `provider` (`youtube` o `vimeo`), `embedUrl` (siempre sin cookies), `watchUrl`, `title`, `ratio`, `width`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite si la dirección no se reconoce.
  * - `site_header` (plan 033, DA-10): `brand`, `tagline`, `url`, `logoUrl`, `style`, `links: [{label, url}]`, `cta: {label, url}|null`
  *   y `calls: [{label, url}]` (las convocatorias del menú); `site_footer`: `title`, `text`, `links`, `cta` y `copyright`.
  * - `columns` (plan 033, DA-12, «Columnas / Contenedor»): `ratio` (solo con dos columnas), `valign`, `gap` y `columns: [{blocks}, ...]` (de 1 a 4), cada bloque ya resuelto como uno de nivel superior.
@@ -127,6 +129,13 @@ final class ResolveLandingBlocks
 
             // Un botón sin etiqueta o sin enlace no se muestra: sería un botón roto.
             return $button === null ? null : $base + $button;
+        }
+
+        if ($type === LandingBlockType::Video) {
+            $video = $this->videoBlock($event, $block, $locale);
+
+            // Un video con una dirección que ya no se reconoce no se muestra: nada de un marco roto o de otro servidor.
+            return $video === null ? null : $base + $video;
         }
 
         if ($type === LandingBlockType::CustomHtml) {
@@ -701,6 +710,38 @@ final class ResolveLandingBlocks
 
         $anchor = $block['anchor'] ?? null;
         $out['anchor'] = is_string($anchor) && $anchor !== '' ? $anchor : null;
+
+        return $out;
+    }
+
+    /**
+     * El widget Video (plan 038, F5, DA-11): la dirección guardada se vuelve a reconocer al mostrar (lo guardado antes o editado a mano
+     * no se confía) y el marco sale siempre de `VideoEmbed`: YouTube sin cookies o Vimeo con `dnt=1`. `null` si ya no se reconoce.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function videoBlock(Event $event, array $block, string $locale): ?array
+    {
+        $video = is_string($block['url'] ?? null) ? VideoEmbed::parse($block['url']) : null;
+
+        if ($video === null) {
+            return null;
+        }
+
+        $title = $this->text($event, $block['title'] ?? null, $locale);
+        $out = [
+            'provider' => $video['provider'],
+            'embedUrl' => VideoEmbed::embedUrl($video),
+            'watchUrl' => VideoEmbed::watchUrl($video),
+            'title' => $title === '' ? null : $title,
+        ];
+
+        foreach (LandingBlockRules::schema(LandingBlockType::Video) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
 
         return $out;
     }

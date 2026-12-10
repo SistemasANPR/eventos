@@ -28,6 +28,7 @@ export type LandingBlockType =
     | 'faq'
     | 'image_gallery'
     | 'button'
+    | 'video'
     | 'spacer'
     | 'columns'
     | 'site_header'
@@ -130,13 +131,38 @@ export interface PublicHtmlTextBlock extends PublicBlockBase, HtmlTextOptions {
     anchor: string | null;
 }
 
-/** Opciones comunes del widget «HTML personalizado» (plan 038, F4). */
-export interface CustomHtmlOptions {
+/** Lo que comparten los widgets sencillos en su pestaña Avanzado (plan 038, F4 y F5): margen vertical y ocultar por dispositivo. */
+export interface WidgetBasicOptions {
     marginTop: HtmlTextSpace;
     marginBottom: HtmlTextSpace;
     hideMobile: HtmlTextToggle;
     hideTablet: HtmlTextToggle;
     hideDesktop: HtmlTextToggle;
+}
+
+/** Opciones comunes del widget «HTML personalizado» (plan 038, F4). */
+export type CustomHtmlOptions = WidgetBasicOptions;
+
+/** Proporciones y anchos del widget Video (plan 038, F5). */
+export type VideoRatio = '16-9' | '4-3' | '1-1';
+export type VideoWidth = 'full' | 'wide' | 'narrow';
+
+/** Opciones del widget Video (plan 038, F5, DA-11): proporción y ancho, más lo común de los widgets sencillos. */
+export interface VideoOptions extends WidgetBasicOptions {
+    ratio: VideoRatio;
+    width: VideoWidth;
+}
+
+/** Video incrustado: el servidor reduce la dirección a proveedor e id y entrega el marco ya construido, siempre sin cookies. */
+export interface PublicVideoBlock extends PublicBlockBase, VideoOptions {
+    type: 'video';
+    provider: 'youtube' | 'vimeo';
+    /** Dirección del marco (`youtube-nocookie.com` o `player.vimeo.com` con `dnt=1`); nunca viene del texto del organizador. */
+    embedUrl: string;
+    /** La dirección del video, para el enlace de respaldo. */
+    watchUrl: string;
+    /** Título accesible del marco, o `null` (se usa uno genérico). */
+    title: string | null;
 }
 
 /** «HTML personalizado»: el HTML y el CSS ya saneados por el servidor; el CSS viene acotado a `.{scope}` (vacío en la vista previa del editor). */
@@ -400,6 +426,7 @@ export type PublicLandingBlock =
     | PublicRichTextBlock
     | PublicHtmlTextBlock
     | PublicCustomHtmlBlock
+    | PublicVideoBlock
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
@@ -512,6 +539,13 @@ export interface DraftCustomHtmlBlock extends DraftBlockBase, CustomHtmlOptions 
     html: LocalizedText;
     css: string;
     anchor: string;
+}
+
+/** Video del borrador: la dirección de YouTube o Vimeo (el servidor la reduce a su forma canónica) y su título accesible por idioma. */
+export interface DraftVideoBlock extends DraftBlockBase, VideoOptions {
+    type: 'video';
+    url: string;
+    title: LocalizedText;
 }
 
 export interface DraftEventInfoBlock extends DraftBlockBase {
@@ -735,6 +769,7 @@ export type LandingBlockDraft =
     | DraftRichTextBlock
     | DraftHtmlTextBlock
     | DraftCustomHtmlBlock
+    | DraftVideoBlock
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock

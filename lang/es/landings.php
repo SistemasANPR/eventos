@@ -27,6 +27,7 @@ return [
         'anchor_taken' => 'Ese ancla ya la usa otro bloque o una sección de la página. Elige otra.',
         'url_https' => 'El enlace debe ser una dirección https externa.',
         'link' => 'El enlace debe ser una dirección https externa o un ancla de la página (por ejemplo #fechas).',
+        'video_url' => 'Pega la dirección de un video de YouTube o de Vimeo (por ejemplo https://www.youtube.com/watch?v=... o https://vimeo.com/123456789).',
         'image_not_found' => 'La imagen no existe en esta landing.',
         'image_limit' => 'La landing ya tiene :max imágenes; quita alguna antes de subir otra.',
         'image_in_use' => 'La imagen está en la versión publicada; quítala de los bloques y actualiza primero.',

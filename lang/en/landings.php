@@ -27,6 +27,7 @@ return [
         'anchor_taken' => 'Another block or a section of the page already uses that anchor. Choose another one.',
         'url_https' => 'The link must be an external https address.',
         'link' => 'The link must be an external https address or an anchor of the page (for example #dates).',
+        'video_url' => 'Paste the address of a YouTube or Vimeo video (for example https://www.youtube.com/watch?v=... or https://vimeo.com/123456789).',
         'image_not_found' => 'The image does not exist in this landing.',
         'image_limit' => 'The landing already has :max images; remove one before uploading another.',
         'image_in_use' => 'The image is in the published version; remove it from the blocks and update first.',

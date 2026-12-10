@@ -10,6 +10,7 @@ import type {
     PublicLandingBlock,
     PublicSponsorGroup,
 } from '@/types/landing';
+import { parseVideoUrl, videoEmbedUrl, videoWatchUrl } from '@/lib/video-embed';
 
 /** Texto en el idioma pedido; si falta o está vacío, el del idioma base (plan 022, DA-5); si tampoco, vacío. */
 export function pickText(text: LocalizedText, locale: string, defaultLocale: string): string {
@@ -155,6 +156,8 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             ];
         case 'button':
             return [{ path: 'label', text: block.label, isRequired: block.url !== '' }];
+        case 'video':
+            return [{ path: 'title', text: block.title, isRequired: false }];
         case 'event_info':
         case 'spacer':
             return [];
@@ -319,6 +322,21 @@ export function resolveDraftBlock(
             const { label, ...options } = block;
 
             return { ...options, id: block.id, type: 'button', label: text(label) };
+        }
+        case 'video': {
+            const { url, title, ...options } = block;
+            const video = parseVideoUrl(url);
+
+            // Sin una dirección reconocida el lienzo muestra el aviso de «pega una dirección»; el servidor omite un video así al publicar.
+            return {
+                ...options,
+                id: block.id,
+                type: 'video',
+                provider: video?.provider ?? 'youtube',
+                embedUrl: video === null ? '' : videoEmbedUrl(video),
+                watchUrl: video === null ? '' : videoWatchUrl(video),
+                title: optional(title),
+            };
         }
         case 'spacer':
             return { id: block.id, type: 'spacer', size: block.size };

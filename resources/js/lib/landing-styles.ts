@@ -35,6 +35,7 @@ const STYLE_KEYS: Partial<Record<LandingBlockType, readonly string[]>> = {
     button: ['variant', 'size', 'align', 'fullWidth', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
     category: ['tone', 'align'],
     sponsors: ['tone', 'align', 'logoSize'],
+    video: ['ratio', 'width', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
     spacer: ['size'],
     columns: ['ratio', 'valign', 'gap'],
 };

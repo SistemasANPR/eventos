@@ -15,6 +15,7 @@ import type {
     LandingColumnRatio,
     LocalizedText,
     NestableBlockDraft,
+    VideoOptions,
 } from '@/types/landing';
 
 /** Tipos que ofrece la biblioteca, en el orden en que se muestran (DA-3). */
@@ -31,6 +32,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'faq',
     'image_gallery',
     'button',
+    'video',
     'columns',
     'spacer',
 ];
@@ -88,6 +90,7 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'faq',
     'image_gallery',
     'button',
+    'video',
     'spacer',
     'call_dates',
     'call_axes',
@@ -160,6 +163,17 @@ export const DEFAULT_HTML_TEXT_OPTIONS: HtmlTextOptions = {
 
 /** Valores de un «HTML personalizado» nuevo (plan 038, F4). */
 export const DEFAULT_CUSTOM_HTML_OPTIONS: CustomHtmlOptions = {
+    marginTop: '0',
+    marginBottom: '0',
+    hideMobile: 'off',
+    hideTablet: 'off',
+    hideDesktop: 'off',
+};
+
+/** Valores de un video nuevo (plan 038, F5): los del servidor, sin cambiar el aspecto de la página. */
+export const DEFAULT_VIDEO_OPTIONS: VideoOptions = {
+    ratio: '16-9',
+    width: 'full',
     marginTop: '0',
     marginBottom: '0',
     hideMobile: 'off',
@@ -294,6 +308,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             return { id, type, title: emptyText(locales), images: [] };
         case 'button':
             return { id, type, label: emptyText(locales), url: '', ...DEFAULT_BUTTON_OPTIONS };
+        case 'video':
+            return { id, type, url: '', title: emptyText(locales), ...DEFAULT_VIDEO_OPTIONS };
         case 'spacer':
             return { id, type, size: 'md' };
         case 'columns':

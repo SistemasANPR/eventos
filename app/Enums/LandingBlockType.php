@@ -19,6 +19,7 @@ namespace App\Enums;
  * una vez cada uno, y las páginas de sus convocatorias los leen de ahí.
  * `custom_html` (plan 038, F4) es el widget «HTML personalizado»: HTML por idioma y CSS propio, saneados en el servidor; sin JavaScript.
  * `button` (plan 038, F2) es el widget Botón: etiqueta por idioma, enlace (https o ancla), aspecto y alineación; no lee datos del evento.
+ * `video` (plan 038, F5) es el widget Video: una dirección de YouTube o Vimeo que el servidor reduce a proveedor e identificador y pinta en modo sin cookies (`VideoEmbed`).
  */
 enum LandingBlockType: string
 {
@@ -35,6 +36,7 @@ enum LandingBlockType: string
     case ImageGallery = 'image_gallery';
     case Spacer = 'spacer';
     case Button = 'button';
+    case Video = 'video';
     case Columns = 'columns';
     case SiteHeader = 'site_header';
     case SiteFooter = 'site_footer';
@@ -66,7 +68,7 @@ enum LandingBlockType: string
     public function isNestable(): bool
     {
         return in_array($this, [
-            self::RichText, self::HtmlText, self::CustomHtml, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer, self::Button,
+            self::RichText, self::HtmlText, self::CustomHtml, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer, self::Button, self::Video,
             self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
         ], true);
     }

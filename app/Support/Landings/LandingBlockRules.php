@@ -231,6 +231,20 @@ final class LandingBlockRules
                 'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
                 'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
             ],
+            LandingBlockType::Video => [
+                // Contenido: la dirección de un video de YouTube o Vimeo (el servidor la reduce a proveedor e id) y su título accesible.
+                'url' => ['kind' => 'video', 'required' => true],
+                'title' => ['kind' => 'text', 'max' => 100],
+                // Estilo: proporción y ancho de listas cerradas.
+                'ratio' => ['kind' => 'enum', 'values' => ['16-9', '4-3', '1-1'], 'default' => '16-9'],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                // Avanzado: margen vertical y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
             LandingBlockType::CustomHtml => [
                 // Código (plan 038, F4): HTML por idioma y CSS propio, siempre saneados en el servidor. Sin JavaScript (DA-2).
                 'html' => ['kind' => 'custom_html', 'max' => self::MAX_CUSTOM_HTML_CHARACTERS, 'required' => true],
@@ -400,7 +414,7 @@ final class LandingBlockRules
                 'text', 'rich', 'html', 'custom_html' => self::presentText($value, $locales),
                 'css' => is_string($value) ? $value : '',
                 'enum' => (string) ($value ?? $field['default']),
-                'url', 'link', 'slug', 'uuid' => is_string($value) ? $value : '',
+                'url', 'link', 'slug', 'uuid', 'video' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
                 'nested' => self::presentColumns($value, $locales, $imageUrl, $keyPrefix),
@@ -532,6 +546,7 @@ final class LandingBlockRules
                 'enum' => self::option($value, $field, $fieldPath, $errors),
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
+                'video' => self::video($value, $required, $fieldPath, $errors),
                 'slug' => self::slug($value, $required, $fieldPath, $errors, (int) ($field['max'] ?? 100)),
                 'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
@@ -720,6 +735,33 @@ final class LandingBlockRules
         }
 
         return $url;
+    }
+
+    /**
+     * Dirección de un video de YouTube o Vimeo (plan 038, F5, DA-11): se reconoce con `VideoEmbed` y se guarda la dirección canónica
+     * (sin parámetros, hora de inicio ni listas); cualquier otra dirección se rechaza.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function video(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        $video = is_string($value) ? VideoEmbed::parse($value) : null;
+
+        if ($video === null) {
+            $errors[$path] = self::message('landings.errors.video_url');
+
+            return null;
+        }
+
+        return VideoEmbed::watchUrl($video);
     }
 
     /** @param  array<string, string>  $errors */
