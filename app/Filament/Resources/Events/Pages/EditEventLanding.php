@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Events\Pages;
 
+use App\Actions\Landings\ApplyLandingTemplate;
 use App\Actions\Landings\CreateEventLanding;
+use App\Actions\Landings\DeleteLandingTemplate;
 use App\Actions\Landings\DiscardLandingDraft;
 use App\Actions\Landings\PublishEventLanding;
 use App\Actions\Landings\ResolveLandingBlocks;
+use App\Actions\Landings\RestoreLandingVersion;
 use App\Actions\Landings\SaveLandingDraft;
+use App\Actions\Landings\SaveLandingTemplate;
 use App\Actions\Landings\UploadLandingImage;
 use App\Exceptions\Domain\LandingVersionConflict;
 use App\Filament\Resources\Events\EventResource;
@@ -16,6 +20,8 @@ use App\Filament\Resources\Events\Tables\EventsTable;
 use App\Filament\Support\ActionErrors;
 use App\Models\Event;
 use App\Models\EventLanding;
+use App\Models\LandingTemplate;
+use App\Models\LandingVersion;
 use App\Models\Organization;
 use App\Support\Landings\LandingBlocks;
 use App\Support\Landings\LandingChrome;
@@ -28,6 +34,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Renderless;
@@ -195,6 +202,133 @@ class EditEventLanding extends ViewRecord
         $url = LandingImageUrls::forEditor($this->event(), $this->organization(), $this->landing())($image->id);
 
         return ['ok' => true, 'image' => ['id' => $image->id, 'url' => (string) $url]];
+    }
+
+    /**
+     * Las plantillas guardadas de la organización (plan 038, F5), de la más reciente a la más antigua. Solo la landing de un evento
+     * ofrece plantillas: la de una convocatoria no (sus secciones son propias de la convocatoria).
+     *
+     * @return array{ok: bool, templates: list<array{id: string, name: string, scope: string}>}
+     */
+    #[Renderless]
+    public function listTemplates(): array
+    {
+        Gate::authorize('manageLandingTemplates', $this->event());
+
+        $templates = LandingTemplate::query()->latest('created_at')->latest('id')->limit(LandingTemplate::MAX_PER_ORGANIZATION)->get();
+
+        return [
+            'ok' => true,
+            'templates' => $templates->map(static fn (LandingTemplate $template): array => ['id' => $template->id, 'name' => $template->name, 'scope' => $template->scope])->values()->all(),
+        ];
+    }
+
+    /**
+     * «Guardar como plantilla»: una sección o la landing completa.
+     *
+     * @param  array<array-key, mixed>  $blocks
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function saveTemplate(string $name, string $scope, array $blocks): array
+    {
+        if ($this->landing()->isForCall()) {
+            return ['ok' => false, 'errors' => ['blocks' => [__('landings.errors.template_not_for_calls')]]];
+        }
+
+        try {
+            $template = app(SaveLandingTemplate::class)->handle(ActionErrors::actor(), $this->event(), $name, $scope, $blocks);
+        } catch (ValidationException $exception) {
+            return ['ok' => false, 'errors' => $exception->errors()];
+        }
+
+        Notification::make()->title(__('landings.editor.template_saved'))->success()->send();
+
+        return ['ok' => true, 'template' => ['id' => $template->id, 'name' => $template->name, 'scope' => $template->scope]];
+    }
+
+    /**
+     * Los bloques de una plantilla, con identificadores nuevos, para que el editor los inserte en su borrador.
+     *
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function applyTemplate(string $templateId): array
+    {
+        try {
+            return ['ok' => true, 'blocks' => app(ApplyLandingTemplate::class)->handle(ActionErrors::actor(), $this->event(), $templateId)];
+        } catch (ModelNotFoundException) {
+            return ['ok' => false, 'errors' => ['template' => [__('landings.errors.template_gone')]]];
+        }
+    }
+
+    /** @return array<string, mixed> */
+    #[Renderless]
+    public function deleteTemplate(string $templateId): array
+    {
+        try {
+            app(DeleteLandingTemplate::class)->handle(ActionErrors::actor(), $this->event(), $templateId);
+        } catch (ModelNotFoundException) {
+            return ['ok' => false, 'errors' => ['template' => [__('landings.errors.template_gone')]]];
+        }
+
+        Notification::make()->title(__('landings.editor.template_deleted'))->success()->send();
+
+        return ['ok' => true];
+    }
+
+    /**
+     * El historial de la landing (plan 038, F5): las últimas versiones, de la más reciente a la más antigua.
+     *
+     * @return array{ok: bool, versions: list<array<string, mixed>>}
+     */
+    #[Renderless]
+    public function listVersions(): array
+    {
+        Gate::authorize('restoreLandingVersion', $this->event());
+
+        $versions = LandingVersion::query()
+            ->where('event_landing_id', $this->landing()->id)
+            ->with('author:id,name')
+            ->latest('created_at')->latest('id')
+            ->limit(LandingVersion::KEEP)
+            ->get();
+
+        return [
+            'ok' => true,
+            'versions' => $versions->map(static fn (LandingVersion $version): array => [
+                'id' => $version->id,
+                'kind' => $version->kind,
+                'createdAt' => $version->created_at?->toIso8601String(),
+                'author' => $version->author?->name,
+                'blockCount' => count($version->blocks),
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Restaura una versión como borrador (el editor ya pidió confirmación).
+     *
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function restoreVersion(string $versionId, int $version): array
+    {
+        try {
+            $restored = app(RestoreLandingVersion::class)->handle(ActionErrors::actor(), $this->landing(), $versionId, $version);
+        } catch (ValidationException $exception) {
+            return ['ok' => false, 'reason' => 'invalid', 'errors' => $exception->errors()];
+        } catch (LandingVersionConflict) {
+            $current = $this->landing();
+
+            return ['ok' => false, 'reason' => 'conflict', 'version' => $current->version, 'blocks' => $this->blocksFor($current)];
+        } catch (ModelNotFoundException) {
+            return ['ok' => false, 'reason' => 'invalid', 'errors' => ['version' => [__('landings.errors.version_gone')]]];
+        }
+
+        Notification::make()->title(__('landings.editor.version_restored'))->success()->send();
+
+        return ['ok' => true, 'version' => $restored->version, 'blocks' => $this->blocksFor($restored)];
     }
 
     /**

@@ -96,11 +96,14 @@ describe('Elements panel (plan 038, F2)', () => {
         expect(screen.getByText('landing_editor.library.no_results')).toBeInTheDocument();
     });
 
-    it('CA-038-2: widgets that do not exist yet are disabled with «Próximamente»; the Globales tab is an empty state', () => {
+    it('CA-038-2: every basic widget exists after F5 (none is left as «Próximamente»); the Globales tab is an empty state', () => {
         render(<BlockLibrary canAdd onAdd={() => undefined} onAddStructure={() => undefined} t={t} />);
 
-        expect(screen.getByTestId('widget-video')).toBeDisabled();
-        expect(screen.getByTestId('widget-video')).toHaveTextContent('landing_editor.library.soon');
+        for (const id of ['heading', 'image', 'video', 'divider', 'map', 'icon']) {
+            expect(screen.getByTestId(`widget-${id}`)).toBeEnabled();
+        }
+
+        expect(screen.queryByText('landing_editor.library.soon')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'landing_editor.library.tab.globals' }));
 

@@ -25,7 +25,9 @@ use App\Support\Landings\CallBlocksResolver;
 use App\Support\Landings\LandingBlockRules;
 use App\Support\Landings\LandingChrome;
 use App\Support\Landings\LandingColumns;
+use App\Support\Landings\MapEmbed;
 use App\Support\Landings\SponsorsBlockResolver;
+use App\Support\Landings\VideoEmbed;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
@@ -54,6 +56,9 @@ use Illuminate\Support\Arr;
  * - `image_gallery`: `title` e `images: [{url, alt}]`.
  * - `spacer`: `size`.
  * - `button` (plan 038, F2): `label`, `url`, `newTab`, `variant`, `size`, `align`, `fullWidth`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite sin etiqueta o sin enlace.
+ * - `video` (plan 038, F5): `provider` (`youtube` o `vimeo`), `embedUrl` (siempre sin cookies), `watchUrl`, `title`, `ratio`, `width`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite si la dirección no se reconoce.
+ * - `heading` (`text`, `level`, alineaciones), `image` (`imageUrl`, `alt`, `width`, `align`), `divider` (`line`, `width`) e `icon` (`icon`, `label`, `size`, `color`, `align`), todos con márgenes y ocultar por dispositivo (plan 038, F5). El encabezado sin texto y la imagen que no existe se omiten.
+ * - `map` (plan 038, F5): `mode` (`embed` con clave configurada, `link` sin ella), `embedUrl` (o `null`), `linkUrl`, `query`, `title`, `zoom`, `height`, márgenes y ocultar por dispositivo. La clave sale de la configuración y no se guarda. Se omite sin dirección.
  * - `site_header` (plan 033, DA-10): `brand`, `tagline`, `url`, `logoUrl`, `style`, `links: [{label, url}]`, `cta: {label, url}|null`
  *   y `calls: [{label, url}]` (las convocatorias del menú); `site_footer`: `title`, `text`, `links`, `cta` y `copyright`.
  * - `columns` (plan 033, DA-12, «Columnas / Contenedor»): `ratio` (solo con dos columnas), `valign`, `gap` y `columns: [{blocks}, ...]` (de 1 a 4), cada bloque ya resuelto como uno de nivel superior.
@@ -129,6 +134,27 @@ final class ResolveLandingBlocks
             return $button === null ? null : $base + $button;
         }
 
+        if (in_array($type, [LandingBlockType::Heading, LandingBlockType::Image], true)) {
+            $widget = $this->contentWidget($type, $event, $block, $locale, $imageUrl);
+
+            // Un encabezado sin texto o una imagen que ya no existe no se muestran: nada de un bloque vacío o roto.
+            return $widget === null ? null : $base + $widget;
+        }
+
+        if ($type === LandingBlockType::Map) {
+            $map = $this->mapBlock($event, $block, $locale);
+
+            // Un mapa sin dirección no se muestra.
+            return $map === null ? null : $base + $map;
+        }
+
+        if ($type === LandingBlockType::Video) {
+            $video = $this->videoBlock($event, $block, $locale);
+
+            // Un video con una dirección que ya no se reconoce no se muestra: nada de un marco roto o de otro servidor.
+            return $video === null ? null : $base + $video;
+        }
+
         if ($type === LandingBlockType::CustomHtml) {
             $custom = $this->customHtml($event, $block, $locale);
 
@@ -168,6 +194,10 @@ final class ResolveLandingBlocks
                 'images' => $this->gallery($event, $block, $locale, $imageUrl),
             ],
             LandingBlockType::Spacer => ['size' => (string) ($block['size'] ?? 'md')],
+            LandingBlockType::Divider => $this->widgetOptions(LandingBlockType::Divider, $block),
+            LandingBlockType::Icon => [
+                'label' => $this->nullable($this->text($event, $block['label'] ?? null, $locale)),
+            ] + $this->widgetOptions(LandingBlockType::Icon, $block),
             LandingBlockType::SiteHeader => $this->siteHeaderBlock($event, $organization, $block, $locale),
             LandingBlockType::SiteFooter => $this->siteFooterBlock($event, $organization, $block, $locale),
             LandingBlockType::Columns => $this->columnsBlock($event, $organization, $block, $locale, $imageUrl, $call, $shared),
@@ -442,6 +472,8 @@ final class ResolveLandingBlocks
             'sponsors' => (new SponsorsBlockResolver($event, $organization, $locale))->preview(),
             'menuCalls' => $this->menuCallChoices($event, $locale),
             'logoUrl' => PublicEventData::logoUrl($event, $organization),
+            // Solo si hay clave de la Maps Embed API (nunca la clave): el editor avisa cuando el mapa quedará como enlace.
+            'mapsConfigured' => MapEmbed::isConfigured(),
         ];
 
         if ($call !== null) {
@@ -701,6 +733,116 @@ final class ResolveLandingBlocks
 
         $anchor = $block['anchor'] ?? null;
         $out['anchor'] = is_string($anchor) && $anchor !== '' ? $anchor : null;
+
+        return $out;
+    }
+
+    /**
+     * Encabezado e imagen suelta (plan 038, F5): el texto o la imagen en el idioma pedido más las opciones de lista cerrada. `null` si
+     * el encabezado no tiene texto o la imagen ya no existe (borrada o de otra landing).
+     *
+     * @param  array<string, mixed>  $block
+     * @param  Closure(string): ?string  $imageUrl
+     * @return array<string, mixed>|null
+     */
+    private function contentWidget(LandingBlockType $type, Event $event, array $block, string $locale, Closure $imageUrl): ?array
+    {
+        if ($type === LandingBlockType::Heading) {
+            $text = $this->text($event, $block['text'] ?? null, $locale);
+
+            return $text === '' ? null : ['text' => $text] + $this->widgetOptions($type, $block);
+        }
+
+        $url = $this->imageUrlOf($block['image'] ?? null, $imageUrl);
+
+        if ($url === null) {
+            return null;
+        }
+
+        return ['imageUrl' => $url, 'alt' => $this->text($event, $block['alt'] ?? null, $locale)] + $this->widgetOptions($type, $block);
+    }
+
+    /**
+     * Las opciones de lista cerrada (los campos `enum` del esquema) de un widget sencillo, con su valor por defecto.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, string>
+     */
+    private function widgetOptions(LandingBlockType $type, array $block): array
+    {
+        $out = [];
+
+        foreach (LandingBlockRules::schema($type) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * El widget Mapa (plan 038, F5, DA-3): con clave de la Maps Embed API se arma el marco; sin ella solo el enlace «Ver en Google Maps».
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function mapBlock(Event $event, array $block, string $locale): ?array
+    {
+        $query = is_string($block['query'] ?? null) ? trim($block['query']) : '';
+
+        if ($query === '' || mb_strlen($query) > MapEmbed::MAX_QUERY_LENGTH) {
+            return null;
+        }
+
+        $key = MapEmbed::key();
+        $zoom = (string) ($block['zoom'] ?? MapEmbed::DEFAULT_ZOOM);
+        $title = $this->text($event, $block['title'] ?? null, $locale);
+        $out = [
+            'mode' => $key === null ? 'link' : 'embed',
+            'embedUrl' => $key === null ? null : MapEmbed::embedUrl($query, $zoom, $key),
+            'linkUrl' => MapEmbed::linkUrl($query),
+            'query' => $query,
+            'title' => $title === '' ? null : $title,
+        ];
+
+        foreach (LandingBlockRules::schema(LandingBlockType::Map) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * El widget Video (plan 038, F5, DA-11): la dirección guardada se vuelve a reconocer al mostrar (lo guardado antes o editado a mano
+     * no se confía) y el marco sale siempre de `VideoEmbed`: YouTube sin cookies o Vimeo con `dnt=1`. `null` si ya no se reconoce.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function videoBlock(Event $event, array $block, string $locale): ?array
+    {
+        $video = is_string($block['url'] ?? null) ? VideoEmbed::parse($block['url']) : null;
+
+        if ($video === null) {
+            return null;
+        }
+
+        $title = $this->text($event, $block['title'] ?? null, $locale);
+        $out = [
+            'provider' => $video['provider'],
+            'embedUrl' => VideoEmbed::embedUrl($video),
+            'watchUrl' => VideoEmbed::watchUrl($video),
+            'title' => $title === '' ? null : $title,
+        ];
+
+        foreach (LandingBlockRules::schema(LandingBlockType::Video) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
 
         return $out;
     }

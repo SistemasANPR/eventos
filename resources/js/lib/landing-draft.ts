@@ -10,6 +10,8 @@ import type {
     PublicLandingBlock,
     PublicSponsorGroup,
 } from '@/types/landing';
+import { mapLinkUrl } from '@/lib/map-embed';
+import { parseVideoUrl, videoEmbedUrl, videoWatchUrl } from '@/lib/video-embed';
 
 /** Texto en el idioma pedido; si falta o está vacío, el del idioma base (plan 022, DA-5); si tampoco, vacío. */
 export function pickText(text: LocalizedText, locale: string, defaultLocale: string): string {
@@ -155,6 +157,17 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
             ];
         case 'button':
             return [{ path: 'label', text: block.label, isRequired: block.url !== '' }];
+        case 'video':
+        case 'map':
+            return [{ path: 'title', text: block.title, isRequired: false }];
+        case 'heading':
+            return [{ path: 'text', text: block.text, isRequired: true }];
+        case 'image':
+            return [{ path: 'alt', text: block.alt, isRequired: true }];
+        case 'icon':
+            return [{ path: 'label', text: block.label, isRequired: false }];
+        case 'divider':
+            return [];
         case 'event_info':
         case 'spacer':
             return [];
@@ -319,6 +332,55 @@ export function resolveDraftBlock(
             const { label, ...options } = block;
 
             return { ...options, id: block.id, type: 'button', label: text(label) };
+        }
+        case 'video': {
+            const { url, title, ...options } = block;
+            const video = parseVideoUrl(url);
+
+            // Sin una dirección reconocida el lienzo muestra el aviso de «pega una dirección»; el servidor omite un video así al publicar.
+            return {
+                ...options,
+                id: block.id,
+                type: 'video',
+                provider: video?.provider ?? 'youtube',
+                embedUrl: video === null ? '' : videoEmbedUrl(video),
+                watchUrl: video === null ? '' : videoWatchUrl(video),
+                title: optional(title),
+            };
+        }
+        case 'heading': {
+            const { text: headingText, ...options } = block;
+
+            return { ...options, id: block.id, type: 'heading', text: text(headingText) };
+        }
+        case 'image': {
+            const { image, alt, ...options } = block;
+
+            return { ...options, id: block.id, type: 'image', imageUrl: image?.url ?? '', alt: text(alt) };
+        }
+        case 'divider':
+            return { ...block };
+        case 'icon': {
+            const { label, ...options } = block;
+
+            return { ...options, id: block.id, type: 'icon', label: optional(label) };
+        }
+        case 'map': {
+            const { query, title, ...options } = block;
+            const text = query.trim();
+
+            // El lienzo nunca recibe la clave: muestra el enlace y un aviso de si la página publicada tendrá el mapa incrustado.
+            return {
+                ...options,
+                id: block.id,
+                type: 'map',
+                mode: 'link',
+                embedUrl: null,
+                linkUrl: mapLinkUrl(text),
+                query: text,
+                title: optional(title),
+                editorNote: preview.mapsConfigured === true ? 'ready' : 'missing_key',
+            };
         }
         case 'spacer':
             return { id: block.id, type: 'spacer', size: block.size };

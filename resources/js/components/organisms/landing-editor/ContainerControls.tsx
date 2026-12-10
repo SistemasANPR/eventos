@@ -5,6 +5,7 @@ import { FOCUS_RING } from '@/lib/classes';
 import { COLUMN_STRUCTURES, type ColumnStructure } from '@/lib/landing-blocks';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
+import type { LandingTemplateSummary } from '@/types/landing';
 
 /** Ancho relativo de cada columna de una estructura, para dibujar su vista en miniatura. */
 const STRUCTURE_WIDTHS: Record<ColumnStructure['id'], readonly number[]> = {
@@ -22,6 +23,9 @@ const SECTION_STRUCTURES: readonly ColumnStructure['id'][] = ['one', 'two', 'thr
 /** Botón redondo y pequeño del lienzo (el «+» entre secciones): objetivo táctil de 44 px en pantallas táctiles. */
 const ROUND_BUTTON =
     'inline-flex size-8 items-center justify-center rounded-full border border-editor-line bg-surface text-primary shadow-sm transition hover:border-primary hover:bg-primary hover:text-primary-contrast pointer-coarse:size-11';
+
+/** Botón pequeño de la lista de plantillas: objetivo táctil de 44 px en pantallas táctiles. */
+const TEMPLATE_BUTTON = 'inline-flex min-h-9 items-center rounded-md border border-editor-line bg-surface px-2 text-sm font-medium text-text pointer-coarse:min-h-11';
 
 /** Vista en miniatura de una estructura: tantas cajas como columnas, con sus anchos. */
 function StructureIcon({ structure }: { structure: ColumnStructure }) {
@@ -49,16 +53,92 @@ function StructureIcon({ structure }: { structure: ColumnStructure }) {
     );
 }
 
+/** Las plantillas guardadas que ofrece el «+» (plan 038, F5): la lista, insertar una y eliminar una. */
+export interface SectionTemplates {
+    items: LandingTemplateSummary[];
+    /** Hay un error al leer o usar las plantillas (se muestra junto a la lista). */
+    error: string | null;
+    onInsert: (templateId: string) => void;
+    onDelete: (templateId: string) => void;
+}
+
 interface SectionOptionsProps {
     onPick: (structure: ColumnStructure) => void;
+    templates?: SectionTemplates;
     t: Translate;
 }
 
+/** La lista de plantillas guardadas: insertar con un clic y eliminar con una confirmación en línea. */
+function TemplateList({ templates, t }: { templates: SectionTemplates; t: Translate }) {
+    const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+
+    return (
+        <div data-testid="template-list" className="flex w-full flex-col gap-2 rounded-md border border-editor-line bg-surface p-2">
+            {templates.error !== null && (
+                <p role="alert" className="text-sm font-medium text-error">
+                    {templates.error}
+                </p>
+            )}
+            {templates.items.length === 0 ? (
+                <p className="text-sm text-text-muted">{t('landing_editor.templates.empty')}</p>
+            ) : (
+                <ul className="flex flex-col gap-1">
+                    {templates.items.map((item) => (
+                        <li key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="min-w-0 flex-1 truncate font-medium text-text">{item.name}</span>
+                            <span className="text-xs text-text-muted">{t(`landing_editor.templates.scope_${item.scope}`)}</span>
+                            {pendingDelete === item.id ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setPendingDelete(null);
+                                            templates.onDelete(item.id);
+                                        }}
+                                        data-testid={`template-delete-confirm-${item.id}`}
+                                        className={cn(TEMPLATE_BUTTON, 'border-error text-error', FOCUS_RING)}
+                                    >
+                                        {t('landing_editor.templates.delete_confirm')}
+                                    </button>
+                                    <button type="button" onClick={() => setPendingDelete(null)} className={cn(TEMPLATE_BUTTON, FOCUS_RING)}>
+                                        {t('landing_editor.confirm.cancel')}
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => templates.onInsert(item.id)}
+                                        data-testid={`template-insert-${item.id}`}
+                                        className={cn(TEMPLATE_BUTTON, 'text-primary', FOCUS_RING)}
+                                    >
+                                        {t('landing_editor.templates.insert')}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPendingDelete(item.id)}
+                                        data-testid={`template-delete-${item.id}`}
+                                        className={cn(TEMPLATE_BUTTON, FOCUS_RING)}
+                                    >
+                                        {t('landing_editor.templates.delete')}
+                                    </button>
+                                </>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 /**
- * Las opciones de una sección nueva: una zona, dos columnas, tres columnas y, más adelante, una plantilla guardada (hoy deshabilitada con
- * «Próximamente»: no hay plantillas guardadas todavía, así que no ofrece una acción falsa). Usar en: `AddSectionControl`.
+ * Las opciones de una sección nueva: una zona, dos columnas, tres columnas y, si el editor ofrece plantillas (landing de un evento), una
+ * plantilla guardada de la organización. Sin plantillas disponibles (landing de una convocatoria) no hay tarjeta. Usar en: `AddSectionControl`.
  */
-function SectionOptions({ onPick, t }: SectionOptionsProps) {
+function SectionOptions({ onPick, templates, t }: SectionOptionsProps) {
+    const [showTemplates, setShowTemplates] = useState(false);
+
     return (
         <ul className="flex flex-wrap items-stretch justify-center gap-2" aria-label={t('landing_editor.container.structures')}>
             {SECTION_STRUCTURES.map((id) => {
@@ -81,18 +161,30 @@ function SectionOptions({ onPick, t }: SectionOptionsProps) {
                     </li>
                 );
             })}
-            <li>
-                <button
-                    type="button"
-                    disabled
-                    data-testid="structure-template"
-                    className="flex h-full min-w-24 cursor-not-allowed flex-col items-center gap-1 rounded-md border border-dashed border-editor-line bg-surface/60 p-2 text-xs font-medium text-text-muted"
-                >
-                    <WidgetIcon name="folder" className="h-8 w-12" />
-                    <span>{t('landing_editor.container.option.template')}</span>
-                    <span className="text-[0.7rem] font-normal">{t('landing_editor.library.soon')}</span>
-                </button>
-            </li>
+            {templates !== undefined && (
+                <>
+                    <li>
+                        <button
+                            type="button"
+                            aria-expanded={showTemplates}
+                            onClick={() => setShowTemplates(!showTemplates)}
+                            data-testid="structure-template"
+                            className={cn(
+                                'flex h-full min-w-24 flex-col items-center gap-1 rounded-md border border-editor-line bg-surface p-2 text-xs font-medium text-text hover:border-primary',
+                                FOCUS_RING,
+                            )}
+                        >
+                            <WidgetIcon name="folder" className="h-8 w-12" />
+                            <span>{t('landing_editor.container.option.template')}</span>
+                        </button>
+                    </li>
+                    {showTemplates && (
+                        <li className="basis-full">
+                            <TemplateList templates={templates} t={t} />
+                        </li>
+                    )}
+                </>
+            )}
         </ul>
     );
 }
@@ -103,6 +195,8 @@ interface AddSectionControlProps {
     /** Agrega una sección con la estructura elegida. */
     onAdd: (structure: ColumnStructure) => void;
     isDisabled: boolean;
+    /** Plantillas guardadas de la organización (plan 038, F5); sin ellas no se ofrece la tarjeta «Plantilla guardada». */
+    templates?: SectionTemplates;
     /** Con estos dos el padre controla cuál control está abierto (solo hay una zona de inserción activa); sin ellos el control lo decide solo. */
     isOpen?: boolean;
     onOpenChange?: (isOpen: boolean) => void;
@@ -114,7 +208,7 @@ interface AddSectionControlProps {
  * en pantallas táctiles); al final de la landing, un botón claro «Agregar sección». Ambos abren las mismas opciones (una zona, dos
  * columnas, tres columnas). Usar en: `EditorCanvas`, `LandingEditor` (landing vacía).
  */
-export function AddSectionControl({ variant, onAdd, isDisabled, isOpen, onOpenChange, t }: AddSectionControlProps) {
+export function AddSectionControl({ variant, onAdd, isDisabled, templates, isOpen, onOpenChange, t }: AddSectionControlProps) {
     const [ownOpen, setOwnOpen] = useState(false);
     const panelId = useId();
     const open = isOpen ?? ownOpen;
@@ -125,9 +219,14 @@ export function AddSectionControl({ variant, onAdd, isDisabled, isOpen, onOpenCh
         onAdd(structure);
     };
 
+    const handleInsert = (templateId: string): void => {
+        setOpen(false);
+        templates?.onInsert(templateId);
+    };
+
     const panel = (
         <div id={panelId} hidden={!open} className="w-full max-w-lg self-center">
-            {open && <SectionOptions onPick={handlePick} t={t} />}
+            {open && <SectionOptions onPick={handlePick} templates={templates === undefined ? undefined : { ...templates, onInsert: handleInsert }} t={t} />}
         </div>
     );
 

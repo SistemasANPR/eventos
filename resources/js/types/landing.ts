@@ -28,6 +28,12 @@ export type LandingBlockType =
     | 'faq'
     | 'image_gallery'
     | 'button'
+    | 'video'
+    | 'map'
+    | 'heading'
+    | 'image'
+    | 'divider'
+    | 'icon'
     | 'spacer'
     | 'columns'
     | 'site_header'
@@ -130,13 +136,119 @@ export interface PublicHtmlTextBlock extends PublicBlockBase, HtmlTextOptions {
     anchor: string | null;
 }
 
-/** Opciones comunes del widget «HTML personalizado» (plan 038, F4). */
-export interface CustomHtmlOptions {
+/** Lo que comparten los widgets sencillos en su pestaña Avanzado (plan 038, F4 y F5): margen vertical y ocultar por dispositivo. */
+export interface WidgetBasicOptions {
     marginTop: HtmlTextSpace;
     marginBottom: HtmlTextSpace;
     hideMobile: HtmlTextToggle;
     hideTablet: HtmlTextToggle;
     hideDesktop: HtmlTextToggle;
+}
+
+/** Opciones comunes del widget «HTML personalizado» (plan 038, F4). */
+export type CustomHtmlOptions = WidgetBasicOptions;
+
+/** Proporciones y anchos del widget Video (plan 038, F5). */
+export type VideoRatio = '16-9' | '4-3' | '1-1';
+export type VideoWidth = 'full' | 'wide' | 'narrow';
+
+/** Opciones del widget Video (plan 038, F5, DA-11): proporción y ancho, más lo común de los widgets sencillos. */
+export interface VideoOptions extends WidgetBasicOptions {
+    ratio: VideoRatio;
+    width: VideoWidth;
+}
+
+/** Video incrustado: el servidor reduce la dirección a proveedor e id y entrega el marco ya construido, siempre sin cookies. */
+export interface PublicVideoBlock extends PublicBlockBase, VideoOptions {
+    type: 'video';
+    provider: 'youtube' | 'vimeo';
+    /** Dirección del marco (`youtube-nocookie.com` o `player.vimeo.com` con `dnt=1`); nunca viene del texto del organizador. */
+    embedUrl: string;
+    /** La dirección del video, para el enlace de respaldo. */
+    watchUrl: string;
+    /** Título accesible del marco, o `null` (se usa uno genérico). */
+    title: string | null;
+}
+
+/** Opciones de lista cerrada de los widgets Encabezado, Imagen, Separador e Icono (plan 038, F5). */
+export type HeadingLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+export type WidgetAlign = 'start' | 'center' | 'end';
+export type WidgetWidth = 'full' | 'wide' | 'narrow';
+export type DividerLine = 'solid' | 'dashed' | 'dotted';
+export type IconSize = 'sm' | 'md' | 'lg';
+export type IconColor = 'primary' | 'text' | 'muted' | 'support';
+
+export interface HeadingOptions extends WidgetBasicOptions {
+    level: HeadingLevel;
+    align: WidgetAlign;
+    alignTablet: Inheritable<WidgetAlign>;
+    alignMobile: Inheritable<WidgetAlign>;
+}
+
+export interface ImageOptions extends WidgetBasicOptions {
+    width: WidgetWidth;
+    align: WidgetAlign;
+}
+
+export interface DividerOptions extends WidgetBasicOptions {
+    line: DividerLine;
+    width: WidgetWidth;
+}
+
+export interface IconOptions extends WidgetBasicOptions {
+    icon: LandingIconName;
+    size: IconSize;
+    color: IconColor;
+    align: WidgetAlign;
+}
+
+/** Encabezado: el texto en el idioma pedido y su nivel (h1 a h6). */
+export interface PublicHeadingBlock extends PublicBlockBase, HeadingOptions {
+    type: 'heading';
+    text: string;
+}
+
+/** Imagen suelta: `imageUrl` vacío solo ocurre en el lienzo del editor (aún sin imagen); el servidor omite una imagen que no existe. */
+export interface PublicImageBlock extends PublicBlockBase, ImageOptions {
+    type: 'image';
+    imageUrl: string;
+    alt: string;
+}
+
+export interface PublicDividerBlock extends PublicBlockBase, DividerOptions {
+    type: 'divider';
+}
+
+/** Icono del conjunto propio de la landing; con `label` es informativo, sin él es decorativo. */
+export interface PublicIconBlock extends PublicBlockBase, IconOptions {
+    type: 'icon';
+    label: string | null;
+}
+
+/** Zoom y altura del widget Mapa (plan 038, F5). */
+export type MapZoom = '10' | '12' | '14' | '16' | '18';
+export type MapHeight = 'sm' | 'md' | 'lg';
+
+/** Opciones del widget Mapa (plan 038, F5, DA-3): zoom y altura, más lo común de los widgets sencillos. */
+export interface MapOptions extends WidgetBasicOptions {
+    zoom: MapZoom;
+    height: MapHeight;
+}
+
+/** Mapa: con clave de la Maps Embed API el servidor entrega `embedUrl` (`mode: 'embed'`); sin ella solo el enlace de respaldo. */
+export interface PublicMapBlock extends PublicBlockBase, MapOptions {
+    type: 'map';
+    mode: 'embed' | 'link';
+    /** La dirección del marco, o `null` sin clave. La clave no se guarda en la landing: se lee de la configuración al mostrar. */
+    embedUrl: string | null;
+    /** Enlace «Ver en Google Maps»; no necesita clave. */
+    linkUrl: string;
+    /** La dirección o el lugar, para mostrarla junto al enlace. */
+    query: string;
+    /** Título accesible del marco, o `null` (se usa uno genérico). */
+    title: string | null;
+    /** Solo en el lienzo del editor: si el servidor tiene la clave (`ready`) o el mapa quedará como enlace (`missing_key`). */
+    editorNote?: 'ready' | 'missing_key';
 }
 
 /** «HTML personalizado»: el HTML y el CSS ya saneados por el servidor; el CSS viene acotado a `.{scope}` (vacío en la vista previa del editor). */
@@ -400,6 +512,12 @@ export type PublicLandingBlock =
     | PublicRichTextBlock
     | PublicHtmlTextBlock
     | PublicCustomHtmlBlock
+    | PublicVideoBlock
+    | PublicMapBlock
+    | PublicHeadingBlock
+    | PublicImageBlock
+    | PublicDividerBlock
+    | PublicIconBlock
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
@@ -512,6 +630,41 @@ export interface DraftCustomHtmlBlock extends DraftBlockBase, CustomHtmlOptions 
     html: LocalizedText;
     css: string;
     anchor: string;
+}
+
+/** Video del borrador: la dirección de YouTube o Vimeo (el servidor la reduce a su forma canónica) y su título accesible por idioma. */
+export interface DraftVideoBlock extends DraftBlockBase, VideoOptions {
+    type: 'video';
+    url: string;
+    title: LocalizedText;
+}
+
+/** Mapa del borrador: la dirección o el lugar (un texto, no por idioma) y su título accesible por idioma. Nunca lleva la clave de Google. */
+export interface DraftMapBlock extends DraftBlockBase, MapOptions {
+    type: 'map';
+    query: string;
+    title: LocalizedText;
+}
+
+export interface DraftHeadingBlock extends DraftBlockBase, HeadingOptions {
+    type: 'heading';
+    text: LocalizedText;
+}
+
+/** Imagen suelta del borrador: la imagen subida (o `null` aún) y su texto alternativo por idioma, obligatorio en el idioma base. */
+export interface DraftImageBlock extends DraftBlockBase, ImageOptions {
+    type: 'image';
+    image: DraftImageRef | null;
+    alt: LocalizedText;
+}
+
+export interface DraftDividerBlock extends DraftBlockBase, DividerOptions {
+    type: 'divider';
+}
+
+export interface DraftIconBlock extends DraftBlockBase, IconOptions {
+    type: 'icon';
+    label: LocalizedText;
 }
 
 export interface DraftEventInfoBlock extends DraftBlockBase {
@@ -735,6 +888,12 @@ export type LandingBlockDraft =
     | DraftRichTextBlock
     | DraftHtmlTextBlock
     | DraftCustomHtmlBlock
+    | DraftVideoBlock
+    | DraftMapBlock
+    | DraftHeadingBlock
+    | DraftImageBlock
+    | DraftDividerBlock
+    | DraftIconBlock
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock
@@ -800,6 +959,8 @@ export interface LandingPreviewData {
     sponsors?: PreviewSponsors;
     /** Logotipo del evento (si lo tiene), para el encabezado del sitio. */
     logoUrl?: string | null;
+    /** `true` si el servidor tiene la clave de la Maps Embed API (nunca la clave): si no, el widget Mapa se muestra como enlace. */
+    mapsConfigured?: boolean;
     /** Convocatorias publicadas, para elegir las del menú del encabezado. */
     menuCalls?: { slug: string; title: string }[];
     /** Solo en el editor de una convocatoria (plan 033): lo que sus secciones leen de ella. */
@@ -864,6 +1025,29 @@ export type LandingDiscardResult = {
     blocks: LandingBlockDraft[];
 };
 
+/** Una plantilla guardada de la organización (plan 038, F5): una sección o la landing completa. */
+export interface LandingTemplateSummary {
+    id: string;
+    name: string;
+    scope: 'section' | 'landing';
+}
+
+/** Una versión del historial de la landing (plan 038, F5): al publicar, al guardar el borrador o justo antes de restaurar otra. */
+export interface LandingVersionSummary {
+    id: string;
+    kind: 'published' | 'draft' | 'restore';
+    /** Fecha ISO 8601 (UTC); se muestra con `Intl`. */
+    createdAt: string | null;
+    author: string | null;
+    blockCount: number;
+}
+
+export type LandingTemplateListResult = { ok: true; templates: LandingTemplateSummary[] };
+export type LandingTemplateSaveResult = { ok: true; template: LandingTemplateSummary } | { ok: false; errors: LandingFieldErrors };
+export type LandingTemplateApplyResult = { ok: true; blocks: LandingBlockDraft[] } | { ok: false; errors: LandingFieldErrors };
+export type LandingTemplateDeleteResult = { ok: true } | { ok: false; errors: LandingFieldErrors };
+export type LandingVersionListResult = { ok: true; versions: LandingVersionSummary[] };
+
 export type LandingUploadResult = { ok: true; image: DraftImageRef } | { ok: false; errors: string[] };
 
 /**
@@ -879,6 +1063,14 @@ export interface LandingEditorApi {
     discard: () => Promise<LandingDiscardResult>;
     /** Sube una imagen (JPEG, PNG o WebP) y devuelve su identificador y la URL con que el editor la ve. */
     uploadImage: (file: File) => Promise<LandingUploadResult>;
+    /** Plantillas guardadas (plan 038, F5). Sin estos métodos el editor no las ofrece. La landing de una convocatoria no las tiene. */
+    listTemplates?: () => Promise<LandingTemplateListResult>;
+    saveTemplate?: (name: string, scope: 'section' | 'landing', blocks: LandingBlockDraft[]) => Promise<LandingTemplateSaveResult>;
+    applyTemplate?: (templateId: string) => Promise<LandingTemplateApplyResult>;
+    deleteTemplate?: (templateId: string) => Promise<LandingTemplateDeleteResult>;
+    /** Historial de versiones (plan 038, F5): listar y restaurar una como borrador. Sin estos métodos no hay pestaña «Historial». */
+    listVersions?: () => Promise<LandingVersionListResult>;
+    restoreVersion?: (versionId: string, version: number) => Promise<LandingSaveResult>;
     /** Solo en el editor de una convocatoria: guarda sus ajustes generales (categoría, idiomas, textos, fechas y enlaces). */
     saveCallSettings?: (data: CallSettingsPayload) => Promise<CallSettingsResult>;
 }

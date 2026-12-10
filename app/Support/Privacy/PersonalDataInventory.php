@@ -19,6 +19,8 @@ use App\Models\ExtraFieldDefinition;
 use App\Models\FormDefinition;
 use App\Models\KnownDevice;
 use App\Models\LandingImage;
+use App\Models\LandingTemplate;
+use App\Models\LandingVersion;
 use App\Models\Lodging;
 use App\Models\LodgingImage;
 use App\Models\MailDispatch;
@@ -182,6 +184,8 @@ final class PersonalDataInventory
         EventLanding::class => 'Contenido de la página pública redactado por la organización.',
         FormDefinition::class => 'Definición del formulario (campos y reglas), sin respuestas de personas.',
         LandingImage::class => 'Imágenes de la página pública cargadas por la organización.',
+        LandingTemplate::class => 'Plantillas de bloques de la página pública redactadas por la organización: sin personas (solo el id de quien las guardó).',
+        LandingVersion::class => 'Historial de versiones de la página pública: contenido de la organización, sin personas (solo el id de quien guardó).',
         Lodging::class => 'Hoteles recomendados del evento (nombre, dirección, descripción, logotipo, sitio web, teléfono y correo del negocio): datos de un negocio que registra la organización, sin personas; su teléfono y correo son los del establecimiento, no de un individuo; las respuestas a las preguntas del formulario del evento son del negocio, no de asistentes ni autores.',
         ExtraFieldDefinition::class => 'Preguntas del formulario de hospedajes y patrocinadores (título, tipo, opciones) definidas por la organización: sin personas.',
         SponsorCategory::class => 'Catálogo de niveles de patrocinador (Oro, Plata, Bronce...) definido por la organización: sin personas.',

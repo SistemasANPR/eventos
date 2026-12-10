@@ -3,6 +3,9 @@ import { useId } from 'react';
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { ButtonBlockForm } from '@/components/organisms/landing-editor/ButtonBlockForm';
 import { CustomHtmlBlockForm } from '@/components/organisms/landing-editor/CustomHtmlBlockForm';
+import { BasicWidgetForm } from '@/components/organisms/landing-editor/BasicWidgetForm';
+import { MapBlockForm } from '@/components/organisms/landing-editor/MapBlockForm';
+import { VideoBlockForm } from '@/components/organisms/landing-editor/VideoBlockForm';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
 import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
 import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
@@ -62,6 +65,8 @@ interface BlockSettingsPanelProps {
     sponsorGroups?: PreviewSponsorGroup[];
     /** Temas activos del evento, que el bloque «Temas» muestra por sí solo. */
     tracks?: PublicTrack[];
+    /** `true` si el servidor tiene la clave de la Maps Embed API; si no, el widget Mapa queda como enlace. */
+    isMapConfigured?: boolean;
     errors: LandingFieldErrors;
     /** El dispositivo que muestra el lienzo: los ajustes con valor por dispositivo se editan para él (plan 038, F4). */
     viewport?: Viewport;
@@ -90,6 +95,7 @@ export function BlockSettingsPanel({
     categories = [],
     sponsorGroups = [],
     tracks = [],
+    isMapConfigured = false,
     errors,
     viewport = 'desktop',
     t,
@@ -198,6 +204,48 @@ export function BlockSettingsPanel({
                         defaultLocale={defaultLocale}
                         fieldErrors={fieldErrors}
                         fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'video':
+                return (
+                    <VideoBlockForm
+                        block={block}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'heading':
+            case 'image':
+            case 'divider':
+            case 'icon':
+                return (
+                    <BasicWidgetForm
+                        block={block}
+                        viewport={viewport}
+                        onChange={onChange}
+                        onUpload={onUpload}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'map':
+                return (
+                    <MapBlockForm
+                        block={block}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        isMapConfigured={isMapConfigured}
                         t={t}
                     />
                 );

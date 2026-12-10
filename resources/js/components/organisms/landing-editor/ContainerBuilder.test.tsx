@@ -137,8 +137,7 @@ describe('container builder (plan 038, F1 y simplificación)', () => {
         expect(screen.getByTestId('structure-one')).toBeEnabled();
         expect(screen.getByTestId('structure-two')).toBeEnabled();
         expect(screen.getByTestId('structure-three')).toBeEnabled();
-        expect(screen.getByTestId('structure-template')).toBeDisabled();
-        expect(screen.getByTestId('structure-template')).toHaveTextContent('landing_editor.library.soon');
+        expect(screen.queryByTestId('structure-template')).not.toBeInTheDocument();
         // Las estructuras raras (4 columnas, 30/70) ya no se ofrecen aquí.
         expect(screen.queryByTestId('structure-four')).not.toBeInTheDocument();
         expect(screen.queryByTestId('structure-thirty_seventy')).not.toBeInTheDocument();

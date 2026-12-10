@@ -72,6 +72,20 @@ final class EventPolicy
         return $this->allows($user, 'events.manage', $event);
     }
 
+    /**
+     * Plantillas guardadas y versiones del historial de la landing (plan 038, F5): mismo permiso, `events.manage`, sin permiso nuevo.
+     * Guardar, insertar y eliminar plantillas, y restaurar una versión como borrador.
+     */
+    public function manageLandingTemplates(User $user, Event $event): bool
+    {
+        return $this->allows($user, 'events.manage', $event);
+    }
+
+    public function restoreLandingVersion(User $user, Event $event): bool
+    {
+        return $this->allows($user, 'events.manage', $event);
+    }
+
     private function allows(User $user, string $permission, ?Event $event = null): bool
     {
         if (! CurrentOrganization::has()) {

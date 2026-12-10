@@ -7,6 +7,7 @@ namespace App\Support\Deletion;
 use App\Models\CallForSubmissions;
 use App\Models\EventLanding;
 use App\Models\LandingImage;
+use App\Models\LandingVersion;
 use App\Models\ReviewScopeRule;
 use App\Models\Submission;
 use App\Models\SubmissionFile;
@@ -34,6 +35,7 @@ final class CallEraser
         $landings = static fn (): Builder => Purge::including(EventLanding::query())->where('call_id', $call->id)->select('id');
         $result->files->addMedia(Purge::including(LandingImage::query())->whereIn('event_landing_id', $landings())->pluck('path'));
         $result->add('landing_images', Purge::rows(LandingImage::query()->whereIn('event_landing_id', $landings())));
+        $result->add('landing_versions', Purge::rows(LandingVersion::query()->whereIn('event_landing_id', $landings())));
         $result->add('landings', Purge::rows(EventLanding::query()->where('call_id', $call->id)));
 
         $result->add('review_scopes', Purge::rows(ReviewScopeRule::query()->where('call_id', $call->id)));

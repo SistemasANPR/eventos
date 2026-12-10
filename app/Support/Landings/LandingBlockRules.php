@@ -76,6 +76,9 @@ final class LandingBlockRules
     public const INHERIT = 'inherit';
 
     /** Escala cerrada de margen y relleno del bloque «Editor de texto» (unidades de espaciado del tema). */
+    /** El conjunto propio de iconos del widget Icono (el mismo de `call-landing/Icon.tsx`; una prueba vigila que coincidan). */
+    public const ICONS = ['hoja', 'personas', 'plano', 'chip', 'ciudad', 'monedas', 'calendario', 'reloj', 'premio', 'pin', 'check', 'doc', 'enviar', 'lupa', 'micro', 'impresora', 'flecha'];
+
     public const SPACES = ['0', '1', '2', '3', '4', '6', '8'];
 
     /** Anclas que ya usan las secciones de la página: un bloque no puede tomarlas. */
@@ -225,6 +228,82 @@ final class LandingBlockRules
                 'sizeTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'md', 'lg'], 'default' => self::INHERIT],
                 'sizeMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'md', 'lg'], 'default' => self::INHERIT],
                 // Avanzado: margen vertical de la escala cerrada y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Video => [
+                // Contenido: la dirección de un video de YouTube o Vimeo (el servidor la reduce a proveedor e id) y su título accesible.
+                'url' => ['kind' => 'video', 'required' => true],
+                'title' => ['kind' => 'text', 'max' => 100],
+                // Estilo: proporción y ancho de listas cerradas.
+                'ratio' => ['kind' => 'enum', 'values' => ['16-9', '4-3', '1-1'], 'default' => '16-9'],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                // Avanzado: margen vertical y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Heading => [
+                // Contenido: el texto por idioma y el nivel de encabezado (h1–h6).
+                'text' => ['kind' => 'text', 'max' => 160, 'required' => true],
+                'level' => ['kind' => 'enum', 'values' => ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], 'default' => 'h2'],
+                // Estilo: alineación por dispositivo (escritorio manda; tableta y móvil la heredan salvo valor propio).
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Image => [
+                // Contenido: la imagen (del disco de landings, ya validada al subirla) y su texto alternativo, obligatorio en el idioma base.
+                'image' => ['kind' => 'image', 'required' => true],
+                'alt' => ['kind' => 'text', 'max' => 160, 'required' => true],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'center'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Divider => [
+                'line' => ['kind' => 'enum', 'values' => ['solid', 'dashed', 'dotted'], 'default' => 'solid'],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Icon => [
+                // El conjunto propio de iconos de la landing (`Icon` de call-landing); sin etiqueta el icono es decorativo.
+                'icon' => ['kind' => 'enum', 'values' => self::ICONS, 'default' => 'check'],
+                'label' => ['kind' => 'text', 'max' => 100],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'color' => ['kind' => 'enum', 'values' => ['primary', 'text', 'muted', 'support'], 'default' => 'primary'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'center'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Map => [
+                // Contenido: la dirección o el lugar (texto único, no por idioma) y un título accesible por idioma. La clave de Google nunca se guarda aquí.
+                'query' => ['kind' => 'query', 'required' => true],
+                'title' => ['kind' => 'text', 'max' => 100],
+                // Estilo: zoom y altura de listas cerradas.
+                'zoom' => ['kind' => 'enum', 'values' => MapEmbed::ZOOMS, 'default' => MapEmbed::DEFAULT_ZOOM],
+                'height' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                // Avanzado: margen vertical y ocultar por dispositivo.
                 'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
                 'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
                 'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
@@ -400,7 +479,7 @@ final class LandingBlockRules
                 'text', 'rich', 'html', 'custom_html' => self::presentText($value, $locales),
                 'css' => is_string($value) ? $value : '',
                 'enum' => (string) ($value ?? $field['default']),
-                'url', 'link', 'slug', 'uuid' => is_string($value) ? $value : '',
+                'url', 'link', 'slug', 'uuid', 'video', 'query' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
                 'nested' => self::presentColumns($value, $locales, $imageUrl, $keyPrefix),
@@ -532,6 +611,8 @@ final class LandingBlockRules
                 'enum' => self::option($value, $field, $fieldPath, $errors),
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
+                'video' => self::video($value, $required, $fieldPath, $errors),
+                'query' => self::mapQuery($value, $required, $fieldPath, $errors),
                 'slug' => self::slug($value, $required, $fieldPath, $errors, (int) ($field['max'] ?? 100)),
                 'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
@@ -720,6 +801,60 @@ final class LandingBlockRules
         }
 
         return $url;
+    }
+
+    /**
+     * Dirección de un video de YouTube o Vimeo (plan 038, F5, DA-11): se reconoce con `VideoEmbed` y se guarda la dirección canónica
+     * (sin parámetros, hora de inicio ni listas); cualquier otra dirección se rechaza.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function video(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        $video = is_string($value) ? VideoEmbed::parse($value) : null;
+
+        if ($video === null) {
+            $errors[$path] = self::message('landings.errors.video_url');
+
+            return null;
+        }
+
+        return VideoEmbed::watchUrl($video);
+    }
+
+    /**
+     * Dirección o lugar del widget Mapa (plan 038, F5): una sola línea de texto sin caracteres de control, de hasta
+     * `MapEmbed::MAX_QUERY_LENGTH`. Solo viaja codificada como parámetro de Google, nunca como parte de una dirección.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function mapQuery(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        $text = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', $value)) : '';
+
+        if ($text === '') {
+            if ($required || ($value !== null && $value !== '')) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (mb_strlen($text) > MapEmbed::MAX_QUERY_LENGTH || preg_match('/\p{C}/u', $text) === 1) {
+            $errors[$path] = self::message('landings.errors.map_query');
+
+            return null;
+        }
+
+        return $text;
     }
 
     /** @param  array<string, string>  $errors */
