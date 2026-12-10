@@ -19,7 +19,7 @@ import type { LandingBlockType } from '@/types/landing';
 
 interface BlockLibraryProps {
     /** Editor del evento o de una convocatoria: esta última suma las secciones de su plantilla (plan 033). */
-    kind?: 'event' | 'call';
+    kind?: 'event' | 'call' | 'page';
     /** Con la plantilla disponible (editor de una convocatoria), ofrece aplicarla; sin ella no hay botón. */
     onApplyTemplate?: () => void;
     /** `false` al llegar al máximo de bloques de la landing. */
