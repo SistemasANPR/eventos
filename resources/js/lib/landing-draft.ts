@@ -10,6 +10,7 @@ import type {
     PublicLandingBlock,
     PublicSponsorGroup,
 } from '@/types/landing';
+import { mapLinkUrl } from '@/lib/map-embed';
 import { parseVideoUrl, videoEmbedUrl, videoWatchUrl } from '@/lib/video-embed';
 
 /** Texto en el idioma pedido; si falta o está vacío, el del idioma base (plan 022, DA-5); si tampoco, vacío. */
@@ -157,6 +158,7 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
         case 'button':
             return [{ path: 'label', text: block.label, isRequired: block.url !== '' }];
         case 'video':
+        case 'map':
             return [{ path: 'title', text: block.title, isRequired: false }];
         case 'event_info':
         case 'spacer':
@@ -336,6 +338,23 @@ export function resolveDraftBlock(
                 embedUrl: video === null ? '' : videoEmbedUrl(video),
                 watchUrl: video === null ? '' : videoWatchUrl(video),
                 title: optional(title),
+            };
+        }
+        case 'map': {
+            const { query, title, ...options } = block;
+            const text = query.trim();
+
+            // El lienzo nunca recibe la clave: muestra el enlace y un aviso de si la página publicada tendrá el mapa incrustado.
+            return {
+                ...options,
+                id: block.id,
+                type: 'map',
+                mode: 'link',
+                embedUrl: null,
+                linkUrl: mapLinkUrl(text),
+                query: text,
+                title: optional(title),
+                editorNote: preview.mapsConfigured === true ? 'ready' : 'missing_key',
             };
         }
         case 'spacer':

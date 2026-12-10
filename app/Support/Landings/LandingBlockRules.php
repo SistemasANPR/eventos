@@ -245,6 +245,20 @@ final class LandingBlockRules
                 'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
                 'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
             ],
+            LandingBlockType::Map => [
+                // Contenido: la dirección o el lugar (texto único, no por idioma) y un título accesible por idioma. La clave de Google nunca se guarda aquí.
+                'query' => ['kind' => 'query', 'required' => true],
+                'title' => ['kind' => 'text', 'max' => 100],
+                // Estilo: zoom y altura de listas cerradas.
+                'zoom' => ['kind' => 'enum', 'values' => MapEmbed::ZOOMS, 'default' => MapEmbed::DEFAULT_ZOOM],
+                'height' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                // Avanzado: margen vertical y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
             LandingBlockType::CustomHtml => [
                 // Código (plan 038, F4): HTML por idioma y CSS propio, siempre saneados en el servidor. Sin JavaScript (DA-2).
                 'html' => ['kind' => 'custom_html', 'max' => self::MAX_CUSTOM_HTML_CHARACTERS, 'required' => true],
@@ -414,7 +428,7 @@ final class LandingBlockRules
                 'text', 'rich', 'html', 'custom_html' => self::presentText($value, $locales),
                 'css' => is_string($value) ? $value : '',
                 'enum' => (string) ($value ?? $field['default']),
-                'url', 'link', 'slug', 'uuid', 'video' => is_string($value) ? $value : '',
+                'url', 'link', 'slug', 'uuid', 'video', 'query' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
                 'nested' => self::presentColumns($value, $locales, $imageUrl, $keyPrefix),
@@ -547,6 +561,7 @@ final class LandingBlockRules
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
                 'video' => self::video($value, $required, $fieldPath, $errors),
+                'query' => self::mapQuery($value, $required, $fieldPath, $errors),
                 'slug' => self::slug($value, $required, $fieldPath, $errors, (int) ($field['max'] ?? 100)),
                 'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
@@ -762,6 +777,33 @@ final class LandingBlockRules
         }
 
         return VideoEmbed::watchUrl($video);
+    }
+
+    /**
+     * Dirección o lugar del widget Mapa (plan 038, F5): una sola línea de texto sin caracteres de control, de hasta
+     * `MapEmbed::MAX_QUERY_LENGTH`. Solo viaja codificada como parámetro de Google, nunca como parte de una dirección.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function mapQuery(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        $text = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', $value)) : '';
+
+        if ($text === '') {
+            if ($required || ($value !== null && $value !== '')) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (mb_strlen($text) > MapEmbed::MAX_QUERY_LENGTH || preg_match('/\p{C}/u', $text) === 1) {
+            $errors[$path] = self::message('landings.errors.map_query');
+
+            return null;
+        }
+
+        return $text;
     }
 
     /** @param  array<string, string>  $errors */

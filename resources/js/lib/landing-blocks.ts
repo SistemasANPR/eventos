@@ -15,6 +15,7 @@ import type {
     LandingColumnRatio,
     LocalizedText,
     NestableBlockDraft,
+    MapOptions,
     VideoOptions,
 } from '@/types/landing';
 
@@ -33,6 +34,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'image_gallery',
     'button',
     'video',
+    'map',
     'columns',
     'spacer',
 ];
@@ -91,6 +93,7 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'image_gallery',
     'button',
     'video',
+    'map',
     'spacer',
     'call_dates',
     'call_axes',
@@ -174,6 +177,17 @@ export const DEFAULT_CUSTOM_HTML_OPTIONS: CustomHtmlOptions = {
 export const DEFAULT_VIDEO_OPTIONS: VideoOptions = {
     ratio: '16-9',
     width: 'full',
+    marginTop: '0',
+    marginBottom: '0',
+    hideMobile: 'off',
+    hideTablet: 'off',
+    hideDesktop: 'off',
+};
+
+/** Valores de un mapa nuevo (plan 038, F5): los del servidor. */
+export const DEFAULT_MAP_OPTIONS: MapOptions = {
+    zoom: '14',
+    height: 'md',
     marginTop: '0',
     marginBottom: '0',
     hideMobile: 'off',
@@ -310,6 +324,8 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             return { id, type, label: emptyText(locales), url: '', ...DEFAULT_BUTTON_OPTIONS };
         case 'video':
             return { id, type, url: '', title: emptyText(locales), ...DEFAULT_VIDEO_OPTIONS };
+        case 'map':
+            return { id, type, query: '', title: emptyText(locales), ...DEFAULT_MAP_OPTIONS };
         case 'spacer':
             return { id, type, size: 'md' };
         case 'columns':

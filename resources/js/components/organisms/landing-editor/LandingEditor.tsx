@@ -1252,6 +1252,7 @@ export function LandingEditor({
                             categories={preview.categories}
                             sponsorGroups={preview.sponsors?.groups}
                             tracks={preview.tracks}
+                            isMapConfigured={preview.mapsConfigured === true}
                             errors={errors}
                             viewport={viewport}
                             t={t}

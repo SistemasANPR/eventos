@@ -19,6 +19,7 @@ import { LandingFaqBlock } from '@/components/organisms/landing/LandingFaqBlock'
 import { LandingGalleryBlock } from '@/components/organisms/landing/LandingGalleryBlock';
 import { LandingHeroBlock } from '@/components/organisms/landing/LandingHeroBlock';
 import { LandingCustomHtmlBlock } from '@/components/organisms/landing/LandingCustomHtmlBlock';
+import { LandingMapBlock } from '@/components/organisms/landing/LandingMapBlock';
 import { LandingVideoBlock } from '@/components/organisms/landing/LandingVideoBlock';
 import { LandingHtmlTextBlock } from '@/components/organisms/landing/LandingHtmlTextBlock';
 import { LandingRichTextBlock } from '@/components/organisms/landing/LandingRichTextBlock';
@@ -161,6 +162,8 @@ function renderEventBlock(
             return <LandingButtonBlock block={block} t={t} />;
         case 'video':
             return <LandingVideoBlock block={block} t={t} />;
+        case 'map':
+            return <LandingMapBlock block={block} t={t} />;
         case 'spacer':
             return <LandingSpacerBlock block={block} />;
         case 'columns':

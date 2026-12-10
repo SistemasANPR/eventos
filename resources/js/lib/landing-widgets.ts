@@ -17,6 +17,7 @@ const ICONS: Record<LandingBlockType, WidgetIconName> = {
     columns: 'container',
     button: 'button',
     video: 'video',
+    map: 'map',
     spacer: 'spacer',
     site_header: 'hero',
     site_footer: 'hero',
@@ -63,6 +64,6 @@ export const BASIC_WIDGETS: readonly WidgetCard[] = [
     { id: 'button', icon: 'button', labelKey: 'landing_editor.block.button', type: 'button' },
     { id: 'divider', icon: 'divider', labelKey: 'landing_editor.library.widget.divider' },
     { id: 'spacer', icon: 'spacer', labelKey: 'landing_editor.block.spacer', type: 'spacer' },
-    { id: 'map', icon: 'map', labelKey: 'landing_editor.library.widget.map' },
+    { id: 'map', icon: 'map', labelKey: 'landing_editor.block.map', type: 'map' },
     { id: 'icon', icon: 'star', labelKey: 'landing_editor.library.widget.icon' },
 ];

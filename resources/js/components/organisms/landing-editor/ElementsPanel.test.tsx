@@ -99,8 +99,8 @@ describe('Elements panel (plan 038, F2)', () => {
     it('CA-038-2: widgets that do not exist yet are disabled with «Próximamente»; the Globales tab is an empty state', () => {
         render(<BlockLibrary canAdd onAdd={() => undefined} onAddStructure={() => undefined} t={t} />);
 
-        expect(screen.getByTestId('widget-map')).toBeDisabled();
-        expect(screen.getByTestId('widget-map')).toHaveTextContent('landing_editor.library.soon');
+        expect(screen.getByTestId('widget-heading')).toBeDisabled();
+        expect(screen.getByTestId('widget-heading')).toHaveTextContent('landing_editor.library.soon');
 
         fireEvent.click(screen.getByRole('button', { name: 'landing_editor.library.tab.globals' }));
 

@@ -29,6 +29,7 @@ export type LandingBlockType =
     | 'image_gallery'
     | 'button'
     | 'video'
+    | 'map'
     | 'spacer'
     | 'columns'
     | 'site_header'
@@ -163,6 +164,32 @@ export interface PublicVideoBlock extends PublicBlockBase, VideoOptions {
     watchUrl: string;
     /** Título accesible del marco, o `null` (se usa uno genérico). */
     title: string | null;
+}
+
+/** Zoom y altura del widget Mapa (plan 038, F5). */
+export type MapZoom = '10' | '12' | '14' | '16' | '18';
+export type MapHeight = 'sm' | 'md' | 'lg';
+
+/** Opciones del widget Mapa (plan 038, F5, DA-3): zoom y altura, más lo común de los widgets sencillos. */
+export interface MapOptions extends WidgetBasicOptions {
+    zoom: MapZoom;
+    height: MapHeight;
+}
+
+/** Mapa: con clave de la Maps Embed API el servidor entrega `embedUrl` (`mode: 'embed'`); sin ella solo el enlace de respaldo. */
+export interface PublicMapBlock extends PublicBlockBase, MapOptions {
+    type: 'map';
+    mode: 'embed' | 'link';
+    /** La dirección del marco, o `null` sin clave. La clave no se guarda en la landing: se lee de la configuración al mostrar. */
+    embedUrl: string | null;
+    /** Enlace «Ver en Google Maps»; no necesita clave. */
+    linkUrl: string;
+    /** La dirección o el lugar, para mostrarla junto al enlace. */
+    query: string;
+    /** Título accesible del marco, o `null` (se usa uno genérico). */
+    title: string | null;
+    /** Solo en el lienzo del editor: si el servidor tiene la clave (`ready`) o el mapa quedará como enlace (`missing_key`). */
+    editorNote?: 'ready' | 'missing_key';
 }
 
 /** «HTML personalizado»: el HTML y el CSS ya saneados por el servidor; el CSS viene acotado a `.{scope}` (vacío en la vista previa del editor). */
@@ -427,6 +454,7 @@ export type PublicLandingBlock =
     | PublicHtmlTextBlock
     | PublicCustomHtmlBlock
     | PublicVideoBlock
+    | PublicMapBlock
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
@@ -545,6 +573,13 @@ export interface DraftCustomHtmlBlock extends DraftBlockBase, CustomHtmlOptions 
 export interface DraftVideoBlock extends DraftBlockBase, VideoOptions {
     type: 'video';
     url: string;
+    title: LocalizedText;
+}
+
+/** Mapa del borrador: la dirección o el lugar (un texto, no por idioma) y su título accesible por idioma. Nunca lleva la clave de Google. */
+export interface DraftMapBlock extends DraftBlockBase, MapOptions {
+    type: 'map';
+    query: string;
     title: LocalizedText;
 }
 
@@ -770,6 +805,7 @@ export type LandingBlockDraft =
     | DraftHtmlTextBlock
     | DraftCustomHtmlBlock
     | DraftVideoBlock
+    | DraftMapBlock
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock
@@ -835,6 +871,8 @@ export interface LandingPreviewData {
     sponsors?: PreviewSponsors;
     /** Logotipo del evento (si lo tiene), para el encabezado del sitio. */
     logoUrl?: string | null;
+    /** `true` si el servidor tiene la clave de la Maps Embed API (nunca la clave): si no, el widget Mapa se muestra como enlace. */
+    mapsConfigured?: boolean;
     /** Convocatorias publicadas, para elegir las del menú del encabezado. */
     menuCalls?: { slug: string; title: string }[];
     /** Solo en el editor de una convocatoria (plan 033): lo que sus secciones leen de ella. */
