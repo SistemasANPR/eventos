@@ -56,7 +56,7 @@ final class RestoreLandingVersion
                 // Una versión de otra landing, evento u organización no se ve: 404 por el filtro y la condición de landing.
                 $snapshot = LandingVersion::query()->where('event_landing_id', $current->id)->whereKey($versionId)->firstOrFail();
 
-                $clean = LandingBlocks::validate($event, $snapshot->blocks, LandingBlocks::ids($snapshot->blocks), $current->isForCall());
+                $clean = LandingBlocks::validate($event, $snapshot->blocks, LandingBlocks::ids($snapshot->blocks), $current->isForCall(), $current->isForPage());
                 $this->assertImagesExist($current, $clean);
 
                 if (LandingBlocks::same($current->draft_blocks, $clean)) {

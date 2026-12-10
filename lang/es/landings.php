@@ -7,6 +7,15 @@ declare(strict_types=1);
  * editor y etiquetas del panel. Las etiquetas fijas de la página pública viven en `public.php`.
  */
 return [
+    // Páginas públicas de patrocinadores y de hospedajes (plan 041): portada que trae la plantilla de cada una.
+    'pages' => [
+        'hide_directory' => 'Ocultar el directorio',
+        'show_directory' => 'Mostrar el directorio',
+        'directory_saved' => 'Directorio actualizado.',
+        'edit_page' => 'Editar página',
+        'sponsors' => ['title' => 'Patrocinadores', 'subtitle' => 'Las organizaciones que hacen posible este evento.'],
+        'lodgings' => ['title' => 'Hospedaje', 'subtitle' => 'Hoteles y alojamientos recomendados para tu estancia.'],
+    ],
     'errors' => [
         'invalid' => 'El valor no es válido.',
         'required' => 'Este campo es obligatorio.',
@@ -47,6 +56,7 @@ return [
         'navigation' => 'Diseñar landing',
         'title' => 'Landing de :name',
         'call_title' => 'Editor de :call · :name',
+        'page_title' => 'Editor de :page · :name',
         'saved' => 'Borrador guardado.',
         'published' => 'Landing actualizada.',
         'discarded' => 'Cambios descartados.',

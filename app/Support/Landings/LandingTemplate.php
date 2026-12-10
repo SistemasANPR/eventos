@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Landings;
 
 use App\Enums\LandingBlockType;
+use App\Enums\LandingPage;
 use App\Models\Event;
 use Illuminate\Support\Str;
 use LogicException;
@@ -62,6 +63,25 @@ final class LandingTemplate
                 LandingBlockType::CallPromos,
             ],
         );
+    }
+
+    /**
+     * Plantilla de la landing de una página pública (plan 041): una portada con el título y la descripción de la página en cada
+     * idioma del evento. El directorio de registrados va debajo, lo pinta la propia página; no es un bloque guardado.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function pageBlocks(Event $event, LandingPage $page): array
+    {
+        $title = [];
+        $subtitle = [];
+
+        foreach ($event->offeredLocales() as $locale) {
+            $title[$locale] = (string) trans("landings.pages.{$page->value}.title", [], $locale);
+            $subtitle[$locale] = (string) trans("landings.pages.{$page->value}.subtitle", [], $locale);
+        }
+
+        return [self::block($event, LandingBlockType::Hero, ['title' => $title, 'subtitle' => $subtitle, 'tone' => 'light'])];
     }
 
     /**
