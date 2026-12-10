@@ -30,6 +30,10 @@ export type LandingBlockType =
     | 'button'
     | 'video'
     | 'map'
+    | 'heading'
+    | 'image'
+    | 'divider'
+    | 'icon'
     | 'spacer'
     | 'columns'
     | 'site_header'
@@ -164,6 +168,61 @@ export interface PublicVideoBlock extends PublicBlockBase, VideoOptions {
     watchUrl: string;
     /** Título accesible del marco, o `null` (se usa uno genérico). */
     title: string | null;
+}
+
+/** Opciones de lista cerrada de los widgets Encabezado, Imagen, Separador e Icono (plan 038, F5). */
+export type HeadingLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+export type WidgetAlign = 'start' | 'center' | 'end';
+export type WidgetWidth = 'full' | 'wide' | 'narrow';
+export type DividerLine = 'solid' | 'dashed' | 'dotted';
+export type IconSize = 'sm' | 'md' | 'lg';
+export type IconColor = 'primary' | 'text' | 'muted' | 'support';
+
+export interface HeadingOptions extends WidgetBasicOptions {
+    level: HeadingLevel;
+    align: WidgetAlign;
+    alignTablet: Inheritable<WidgetAlign>;
+    alignMobile: Inheritable<WidgetAlign>;
+}
+
+export interface ImageOptions extends WidgetBasicOptions {
+    width: WidgetWidth;
+    align: WidgetAlign;
+}
+
+export interface DividerOptions extends WidgetBasicOptions {
+    line: DividerLine;
+    width: WidgetWidth;
+}
+
+export interface IconOptions extends WidgetBasicOptions {
+    icon: LandingIconName;
+    size: IconSize;
+    color: IconColor;
+    align: WidgetAlign;
+}
+
+/** Encabezado: el texto en el idioma pedido y su nivel (h1 a h6). */
+export interface PublicHeadingBlock extends PublicBlockBase, HeadingOptions {
+    type: 'heading';
+    text: string;
+}
+
+/** Imagen suelta: `imageUrl` vacío solo ocurre en el lienzo del editor (aún sin imagen); el servidor omite una imagen que no existe. */
+export interface PublicImageBlock extends PublicBlockBase, ImageOptions {
+    type: 'image';
+    imageUrl: string;
+    alt: string;
+}
+
+export interface PublicDividerBlock extends PublicBlockBase, DividerOptions {
+    type: 'divider';
+}
+
+/** Icono del conjunto propio de la landing; con `label` es informativo, sin él es decorativo. */
+export interface PublicIconBlock extends PublicBlockBase, IconOptions {
+    type: 'icon';
+    label: string | null;
 }
 
 /** Zoom y altura del widget Mapa (plan 038, F5). */
@@ -455,6 +514,10 @@ export type PublicLandingBlock =
     | PublicCustomHtmlBlock
     | PublicVideoBlock
     | PublicMapBlock
+    | PublicHeadingBlock
+    | PublicImageBlock
+    | PublicDividerBlock
+    | PublicIconBlock
     | PublicEventInfoBlock
     | PublicCallsBlock
     | PublicTracksBlock
@@ -581,6 +644,27 @@ export interface DraftMapBlock extends DraftBlockBase, MapOptions {
     type: 'map';
     query: string;
     title: LocalizedText;
+}
+
+export interface DraftHeadingBlock extends DraftBlockBase, HeadingOptions {
+    type: 'heading';
+    text: LocalizedText;
+}
+
+/** Imagen suelta del borrador: la imagen subida (o `null` aún) y su texto alternativo por idioma, obligatorio en el idioma base. */
+export interface DraftImageBlock extends DraftBlockBase, ImageOptions {
+    type: 'image';
+    image: DraftImageRef | null;
+    alt: LocalizedText;
+}
+
+export interface DraftDividerBlock extends DraftBlockBase, DividerOptions {
+    type: 'divider';
+}
+
+export interface DraftIconBlock extends DraftBlockBase, IconOptions {
+    type: 'icon';
+    label: LocalizedText;
 }
 
 export interface DraftEventInfoBlock extends DraftBlockBase {
@@ -806,6 +890,10 @@ export type LandingBlockDraft =
     | DraftCustomHtmlBlock
     | DraftVideoBlock
     | DraftMapBlock
+    | DraftHeadingBlock
+    | DraftImageBlock
+    | DraftDividerBlock
+    | DraftIconBlock
     | DraftEventInfoBlock
     | DraftCallsBlock
     | DraftTracksBlock

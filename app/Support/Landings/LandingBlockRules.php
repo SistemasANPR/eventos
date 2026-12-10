@@ -76,6 +76,9 @@ final class LandingBlockRules
     public const INHERIT = 'inherit';
 
     /** Escala cerrada de margen y relleno del bloque «Editor de texto» (unidades de espaciado del tema). */
+    /** El conjunto propio de iconos del widget Icono (el mismo de `call-landing/Icon.tsx`; una prueba vigila que coincidan). */
+    public const ICONS = ['hoja', 'personas', 'plano', 'chip', 'ciudad', 'monedas', 'calendario', 'reloj', 'premio', 'pin', 'check', 'doc', 'enviar', 'lupa', 'micro', 'impresora', 'flecha'];
+
     public const SPACES = ['0', '1', '2', '3', '4', '6', '8'];
 
     /** Anclas que ya usan las secciones de la página: un bloque no puede tomarlas. */
@@ -239,6 +242,54 @@ final class LandingBlockRules
                 'ratio' => ['kind' => 'enum', 'values' => ['16-9', '4-3', '1-1'], 'default' => '16-9'],
                 'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
                 // Avanzado: margen vertical y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Heading => [
+                // Contenido: el texto por idioma y el nivel de encabezado (h1–h6).
+                'text' => ['kind' => 'text', 'max' => 160, 'required' => true],
+                'level' => ['kind' => 'enum', 'values' => ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], 'default' => 'h2'],
+                // Estilo: alineación por dispositivo (escritorio manda; tableta y móvil la heredan salvo valor propio).
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Image => [
+                // Contenido: la imagen (del disco de landings, ya validada al subirla) y su texto alternativo, obligatorio en el idioma base.
+                'image' => ['kind' => 'image', 'required' => true],
+                'alt' => ['kind' => 'text', 'max' => 160, 'required' => true],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'center'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Divider => [
+                'line' => ['kind' => 'enum', 'values' => ['solid', 'dashed', 'dotted'], 'default' => 'solid'],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Icon => [
+                // El conjunto propio de iconos de la landing (`Icon` de call-landing); sin etiqueta el icono es decorativo.
+                'icon' => ['kind' => 'enum', 'values' => self::ICONS, 'default' => 'check'],
+                'label' => ['kind' => 'text', 'max' => 100],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'color' => ['kind' => 'enum', 'values' => ['primary', 'text', 'muted', 'support'], 'default' => 'primary'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'center'],
                 'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
                 'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
                 'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],

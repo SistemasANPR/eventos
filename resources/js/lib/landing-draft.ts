@@ -160,6 +160,14 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
         case 'video':
         case 'map':
             return [{ path: 'title', text: block.title, isRequired: false }];
+        case 'heading':
+            return [{ path: 'text', text: block.text, isRequired: true }];
+        case 'image':
+            return [{ path: 'alt', text: block.alt, isRequired: true }];
+        case 'icon':
+            return [{ path: 'label', text: block.label, isRequired: false }];
+        case 'divider':
+            return [];
         case 'event_info':
         case 'spacer':
             return [];
@@ -339,6 +347,23 @@ export function resolveDraftBlock(
                 watchUrl: video === null ? '' : videoWatchUrl(video),
                 title: optional(title),
             };
+        }
+        case 'heading': {
+            const { text: headingText, ...options } = block;
+
+            return { ...options, id: block.id, type: 'heading', text: text(headingText) };
+        }
+        case 'image': {
+            const { image, alt, ...options } = block;
+
+            return { ...options, id: block.id, type: 'image', imageUrl: image?.url ?? '', alt: text(alt) };
+        }
+        case 'divider':
+            return { ...block };
+        case 'icon': {
+            const { label, ...options } = block;
+
+            return { ...options, id: block.id, type: 'icon', label: optional(label) };
         }
         case 'map': {
             const { query, title, ...options } = block;

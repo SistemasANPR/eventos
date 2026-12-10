@@ -37,6 +37,10 @@ const STYLE_KEYS: Partial<Record<LandingBlockType, readonly string[]>> = {
     sponsors: ['tone', 'align', 'logoSize'],
     video: ['ratio', 'width', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
     map: ['zoom', 'height', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
+    heading: ['level', 'align', 'alignTablet', 'alignMobile', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
+    image: ['width', 'align', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
+    divider: ['line', 'width', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
+    icon: ['icon', 'size', 'color', 'align', 'marginTop', 'marginBottom', 'hideMobile', 'hideTablet', 'hideDesktop'],
     spacer: ['size'],
     columns: ['ratio', 'valign', 'gap'],
 };

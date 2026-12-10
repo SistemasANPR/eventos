@@ -15,6 +15,10 @@ import type {
     LandingColumnRatio,
     LocalizedText,
     NestableBlockDraft,
+    DividerOptions,
+    HeadingOptions,
+    IconOptions,
+    ImageOptions,
     MapOptions,
     VideoOptions,
 } from '@/types/landing';
@@ -35,6 +39,10 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'button',
     'video',
     'map',
+    'heading',
+    'image',
+    'divider',
+    'icon',
     'columns',
     'spacer',
 ];
@@ -94,6 +102,10 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'button',
     'video',
     'map',
+    'heading',
+    'image',
+    'divider',
+    'icon',
     'spacer',
     'call_dates',
     'call_axes',
@@ -194,6 +206,15 @@ export const DEFAULT_MAP_OPTIONS: MapOptions = {
     hideTablet: 'off',
     hideDesktop: 'off',
 };
+
+/** Lo común de los widgets sencillos nuevos: sin margen y visibles en todos los dispositivos. */
+const BASIC_DEFAULTS = { marginTop: '0', marginBottom: '0', hideMobile: 'off', hideTablet: 'off', hideDesktop: 'off' } as const;
+
+/** Valores de un encabezado, una imagen, un separador y un icono nuevos (plan 038, F5): los del servidor. */
+export const DEFAULT_HEADING_OPTIONS: HeadingOptions = { level: 'h2', align: 'start', alignTablet: 'inherit', alignMobile: 'inherit', ...BASIC_DEFAULTS };
+export const DEFAULT_IMAGE_OPTIONS: ImageOptions = { width: 'full', align: 'center', ...BASIC_DEFAULTS };
+export const DEFAULT_DIVIDER_OPTIONS: DividerOptions = { line: 'solid', width: 'full', ...BASIC_DEFAULTS };
+export const DEFAULT_ICON_OPTIONS: IconOptions = { icon: 'check', size: 'md', color: 'primary', align: 'center', ...BASIC_DEFAULTS };
 
 /** Valores de un botón nuevo (plan 038, F2). */
 export const DEFAULT_BUTTON_OPTIONS: ButtonOptions = {
@@ -324,6 +345,14 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             return { id, type, label: emptyText(locales), url: '', ...DEFAULT_BUTTON_OPTIONS };
         case 'video':
             return { id, type, url: '', title: emptyText(locales), ...DEFAULT_VIDEO_OPTIONS };
+        case 'heading':
+            return { id, type, text: emptyText(locales), ...DEFAULT_HEADING_OPTIONS };
+        case 'image':
+            return { id, type, image: null, alt: emptyText(locales), ...DEFAULT_IMAGE_OPTIONS };
+        case 'divider':
+            return { id, type, ...DEFAULT_DIVIDER_OPTIONS };
+        case 'icon':
+            return { id, type, label: emptyText(locales), ...DEFAULT_ICON_OPTIONS };
         case 'map':
             return { id, type, query: '', title: emptyText(locales), ...DEFAULT_MAP_OPTIONS };
         case 'spacer':

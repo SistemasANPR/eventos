@@ -57,6 +57,7 @@ use Illuminate\Support\Arr;
  * - `spacer`: `size`.
  * - `button` (plan 038, F2): `label`, `url`, `newTab`, `variant`, `size`, `align`, `fullWidth`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite sin etiqueta o sin enlace.
  * - `video` (plan 038, F5): `provider` (`youtube` o `vimeo`), `embedUrl` (siempre sin cookies), `watchUrl`, `title`, `ratio`, `width`, `marginTop`, `marginBottom` y `hideMobile`/`hideTablet`/`hideDesktop`. Se omite si la dirección no se reconoce.
+ * - `heading` (`text`, `level`, alineaciones), `image` (`imageUrl`, `alt`, `width`, `align`), `divider` (`line`, `width`) e `icon` (`icon`, `label`, `size`, `color`, `align`), todos con márgenes y ocultar por dispositivo (plan 038, F5). El encabezado sin texto y la imagen que no existe se omiten.
  * - `map` (plan 038, F5): `mode` (`embed` con clave configurada, `link` sin ella), `embedUrl` (o `null`), `linkUrl`, `query`, `title`, `zoom`, `height`, márgenes y ocultar por dispositivo. La clave sale de la configuración y no se guarda. Se omite sin dirección.
  * - `site_header` (plan 033, DA-10): `brand`, `tagline`, `url`, `logoUrl`, `style`, `links: [{label, url}]`, `cta: {label, url}|null`
  *   y `calls: [{label, url}]` (las convocatorias del menú); `site_footer`: `title`, `text`, `links`, `cta` y `copyright`.
@@ -133,6 +134,13 @@ final class ResolveLandingBlocks
             return $button === null ? null : $base + $button;
         }
 
+        if (in_array($type, [LandingBlockType::Heading, LandingBlockType::Image], true)) {
+            $widget = $this->contentWidget($type, $event, $block, $locale, $imageUrl);
+
+            // Un encabezado sin texto o una imagen que ya no existe no se muestran: nada de un bloque vacío o roto.
+            return $widget === null ? null : $base + $widget;
+        }
+
         if ($type === LandingBlockType::Map) {
             $map = $this->mapBlock($event, $block, $locale);
 
@@ -186,6 +194,10 @@ final class ResolveLandingBlocks
                 'images' => $this->gallery($event, $block, $locale, $imageUrl),
             ],
             LandingBlockType::Spacer => ['size' => (string) ($block['size'] ?? 'md')],
+            LandingBlockType::Divider => $this->widgetOptions(LandingBlockType::Divider, $block),
+            LandingBlockType::Icon => [
+                'label' => $this->nullable($this->text($event, $block['label'] ?? null, $locale)),
+            ] + $this->widgetOptions(LandingBlockType::Icon, $block),
             LandingBlockType::SiteHeader => $this->siteHeaderBlock($event, $organization, $block, $locale),
             LandingBlockType::SiteFooter => $this->siteFooterBlock($event, $organization, $block, $locale),
             LandingBlockType::Columns => $this->columnsBlock($event, $organization, $block, $locale, $imageUrl, $call, $shared),
@@ -721,6 +733,50 @@ final class ResolveLandingBlocks
 
         $anchor = $block['anchor'] ?? null;
         $out['anchor'] = is_string($anchor) && $anchor !== '' ? $anchor : null;
+
+        return $out;
+    }
+
+    /**
+     * Encabezado e imagen suelta (plan 038, F5): el texto o la imagen en el idioma pedido más las opciones de lista cerrada. `null` si
+     * el encabezado no tiene texto o la imagen ya no existe (borrada o de otra landing).
+     *
+     * @param  array<string, mixed>  $block
+     * @param  Closure(string): ?string  $imageUrl
+     * @return array<string, mixed>|null
+     */
+    private function contentWidget(LandingBlockType $type, Event $event, array $block, string $locale, Closure $imageUrl): ?array
+    {
+        if ($type === LandingBlockType::Heading) {
+            $text = $this->text($event, $block['text'] ?? null, $locale);
+
+            return $text === '' ? null : ['text' => $text] + $this->widgetOptions($type, $block);
+        }
+
+        $url = $this->imageUrlOf($block['image'] ?? null, $imageUrl);
+
+        if ($url === null) {
+            return null;
+        }
+
+        return ['imageUrl' => $url, 'alt' => $this->text($event, $block['alt'] ?? null, $locale)] + $this->widgetOptions($type, $block);
+    }
+
+    /**
+     * Las opciones de lista cerrada (los campos `enum` del esquema) de un widget sencillo, con su valor por defecto.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, string>
+     */
+    private function widgetOptions(LandingBlockType $type, array $block): array
+    {
+        $out = [];
+
+        foreach (LandingBlockRules::schema($type) as $name => $field) {
+            if ($field['kind'] === 'enum') {
+                $out[$name] = (string) ($block[$name] ?? $field['default']);
+            }
+        }
 
         return $out;
     }

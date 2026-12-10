@@ -117,11 +117,11 @@ describe('drag and drop (plan 038, F3)', () => {
         expect(screen.queryByTestId('column-slot-1-0')).not.toBeInTheDocument();
     });
 
-    it('CA-038-7: a widget card that does not exist yet (Próximamente) cannot be dragged', () => {
+    it('CA-038-7: a widget card of an existing widget can be dragged to the canvas', () => {
         setup([hero]);
         openLibrary();
 
-        expect(screen.getByTestId('widget-heading').closest('li')).toHaveAttribute('draggable', 'false');
+        expect(screen.getByTestId('widget-heading').closest('li')).toHaveAttribute('draggable', 'true');
     });
 
     it('CA-038-7: dragging a block of the canvas above another one reorders the page', () => {

@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { ChoiceField } from '@/components/molecules/ChoiceField';
 import { ButtonBlockForm } from '@/components/organisms/landing-editor/ButtonBlockForm';
 import { CustomHtmlBlockForm } from '@/components/organisms/landing-editor/CustomHtmlBlockForm';
+import { BasicWidgetForm } from '@/components/organisms/landing-editor/BasicWidgetForm';
 import { MapBlockForm } from '@/components/organisms/landing-editor/MapBlockForm';
 import { VideoBlockForm } from '@/components/organisms/landing-editor/VideoBlockForm';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
@@ -211,6 +212,23 @@ export function BlockSettingsPanel({
                     <VideoBlockForm
                         block={block}
                         onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'heading':
+            case 'image':
+            case 'divider':
+            case 'icon':
+                return (
+                    <BasicWidgetForm
+                        block={block}
+                        viewport={viewport}
+                        onChange={onChange}
+                        onUpload={onUpload}
                         locale={activeLocale}
                         defaultLocale={defaultLocale}
                         fieldErrors={fieldErrors}
