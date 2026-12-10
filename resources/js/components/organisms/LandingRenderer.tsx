@@ -27,6 +27,7 @@ import { LandingRichTextBlock } from '@/components/organisms/landing/LandingRich
 import { LandingSiteFooter } from '@/components/organisms/landing/LandingSiteFooter';
 import { LandingSiteHeader } from '@/components/organisms/landing/LandingSiteHeader';
 import { LandingSpacerBlock } from '@/components/organisms/landing/LandingSpacerBlock';
+import { LandingLodgingsBlock } from '@/components/organisms/landing/LandingLodgingsBlock';
 import { LandingSponsorsBlock } from '@/components/organisms/landing/LandingSponsorsBlock';
 import { LandingTracksBlock } from '@/components/organisms/landing/LandingTracksBlock';
 import type { Translate } from '@/lib/translate';
@@ -155,6 +156,8 @@ function renderEventBlock(
             return <LandingCategoryBlock block={block} locale={locale} t={t} />;
         case 'sponsors':
             return <LandingSponsorsBlock block={block} t={t} />;
+        case 'lodgings':
+            return <LandingLodgingsBlock block={block} t={t} />;
         case 'faq':
             return <LandingFaqBlock block={block} t={t} />;
         case 'image_gallery':

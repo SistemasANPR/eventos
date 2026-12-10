@@ -13,7 +13,7 @@ import { HistoryPanel } from '@/components/organisms/landing-editor/HistoryPanel
 import { LayersPanel } from '@/components/organisms/landing-editor/LayersPanel';
 import { SaveTemplateBar } from '@/components/organisms/landing-editor/SaveTemplateBar';
 import { useLandingHistory } from '@/hooks/useLandingHistory';
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, FOCUS_RING, HEADING_LG } from '@/lib/classes';
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, CONTROL_ROW, FOCUS_RING, HEADING_LG } from '@/lib/classes';
 import {
     addToColumn,
     canAddBlock,
@@ -1213,7 +1213,7 @@ export function LandingEditor({
                         <h2 id="landing-canvas-title" className={HEADING_LG}>
                             {t('landing_editor.canvas.title')}
                         </h2>
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                        <div className={CONTROL_ROW}>
                             {locales.length > 1 && (
                                 <ChoiceField
                                     id="landing-view-locale"

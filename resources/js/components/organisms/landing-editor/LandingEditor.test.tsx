@@ -341,8 +341,8 @@ describe('LandingEditor', () => {
         });
         const additions = within(library).getAllByTestId(/^widget-/);
 
-        // 21 tarjetas (2 de disposición, 10 básicas y 9 del evento); el encabezado y el pie son fijos y no salen del panel.
-        expect(additions).toHaveLength(21);
+        // 22 tarjetas (2 de disposición, 10 básicas y 10 del evento); el encabezado y el pie son fijos y no salen del panel.
+        expect(additions).toHaveLength(22);
         additions.forEach((add) => expect(add).toBeDisabled());
     });
 

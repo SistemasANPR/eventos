@@ -650,6 +650,15 @@ export const registry: CatalogEntry[] = [
         preview: 'none',
     },
     {
+        name: 'LandingLodgingsBlock',
+        path: 'organisms/landing/LandingLodgingsBlock',
+        level: 'organism',
+        category: 'Landing',
+        useWhen: 'El directorio de hospedajes del evento dentro de una landing: tarjetas con estrellas, dirección, tarifa y reserva',
+        avoidFor: 'Usarlo fuera de LandingRenderer; la lista completa con búsqueda es DirectoryList',
+        preview: 'none',
+    },
+    {
         name: 'LandingTracksBlock',
         path: 'organisms/landing/LandingTracksBlock',
         level: 'organism',

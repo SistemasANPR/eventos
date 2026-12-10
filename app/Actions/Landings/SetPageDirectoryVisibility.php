@@ -29,11 +29,10 @@ final class SetPageDirectoryVisibility
             throw new LogicException('Solo la landing de una página tiene directorio.');
         }
 
-        $event = Event::query()->withoutGlobalScopes()->findOrFail($landing->event_id);
-        $organization = Organization::query()->findOrFail($event->organization_id);
+        $organization = Organization::query()->findOrFail($landing->organization_id);
 
-        return CurrentOrganization::run($organization, function () use ($actor, $landing, $event, $show): EventLanding {
-            $this->authorizeActor($actor, 'updateLanding', $event);
+        return CurrentOrganization::run($organization, function () use ($actor, $landing, $show): EventLanding {
+            $this->authorizeActor($actor, 'updateLanding', Event::query()->findOrFail($landing->event_id));
 
             $landing->forceFill(['show_directory' => $show])->save();
 

@@ -1,6 +1,18 @@
 import { PageNav } from '@/components/molecules/PageNav';
 import { useTranslation } from '@/hooks/useTranslation';
-import { BUTTON_PRIMARY, CATEGORY_CHIP, FORM_CONTROL, HEADING_MD, LIST_CARD, NOTICE_DASHED, PILL_LINK, PILL_LINK_ACTIVE, PILL_LINK_IDLE } from '@/lib/classes';
+import {
+    BUTTON_PRIMARY,
+    CATEGORY_CHIP,
+    FORM_CONTROL,
+    HEADING_MD,
+    LIST_CARD,
+    NOTICE_DASHED,
+    PILL_LINK,
+    PILL_LINK_ACTIVE,
+    PILL_LINK_IDLE,
+    CONTROL_ROW,
+    LINK_ACTION,
+} from '@/lib/classes';
 import { cn } from '@/lib/utils';
 import type { DirectoryData, DirectoryKind, DirectoryLodging, DirectorySponsor } from '@/types/directory';
 
@@ -25,7 +37,7 @@ export function DirectoryList({ kind, directory }: DirectoryListProps) {
                 {t(`directory.${kind}.heading`)}
             </h2>
 
-            <form method="get" action={directory.actionUrl} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <form method="get" action={directory.actionUrl} role="search" className={CONTROL_ROW}>
                 {directory.language !== null && <input type="hidden" name="lang" value={directory.language} />}
                 {directory.filters.category !== null && <input type="hidden" name="category" value={directory.filters.category} />}
                 <label className="flex flex-1 flex-col gap-1 text-base font-semibold text-text">
@@ -41,13 +53,21 @@ export function DirectoryList({ kind, directory }: DirectoryListProps) {
                 <nav aria-label={t('directory.categories_label')}>
                     <ul className="flex flex-wrap gap-2">
                         <li>
-                            <a href={categoryUrl(directory, null)} aria-current={directory.filters.category === null ? 'true' : undefined} className={cn(PILL_LINK, directory.filters.category === null ? PILL_LINK_ACTIVE : PILL_LINK_IDLE)}>
+                            <a
+                                href={categoryUrl(directory, null)}
+                                aria-current={directory.filters.category === null ? 'true' : undefined}
+                                className={cn(PILL_LINK, directory.filters.category === null ? PILL_LINK_ACTIVE : PILL_LINK_IDLE)}
+                            >
                                 {t('directory.all_categories')}
                             </a>
                         </li>
                         {directory.categories.map((category) => (
                             <li key={category.id}>
-                                <a href={categoryUrl(directory, category.id)} aria-current={directory.filters.category === category.id ? 'true' : undefined} className={cn(PILL_LINK, directory.filters.category === category.id ? PILL_LINK_ACTIVE : PILL_LINK_IDLE)}>
+                                <a
+                                    href={categoryUrl(directory, category.id)}
+                                    aria-current={directory.filters.category === category.id ? 'true' : undefined}
+                                    className={cn(PILL_LINK, directory.filters.category === category.id ? PILL_LINK_ACTIVE : PILL_LINK_IDLE)}
+                                >
                                     {category.name}
                                 </a>
                             </li>
@@ -62,7 +82,7 @@ export function DirectoryList({ kind, directory }: DirectoryListProps) {
                 </div>
             ) : (
                 <>
-                    <p className="text-base text-text-muted">{t('directory.total', { count: directory.total })}</p>
+                    <p className="text-base text-text-muted">{t('directory.total', { count: String(directory.total) })}</p>
                     <ul className="grid gap-4 md:grid-cols-2">
                         {kind === 'sponsors'
                             ? (directory.items as DirectorySponsor[]).map((sponsor) => (
@@ -99,8 +119,9 @@ function categoryUrl(directory: DirectoryData<unknown>, categoryId: string | nul
     }
 
     const text = query.toString();
+    const base = directory.actionUrl.split('?', 1).join('');
 
-    return text === '' ? directory.actionUrl.split('?')[0] : `${directory.actionUrl.split('?')[0]}?${text}`;
+    return text === '' ? base : `${base}?${text}`;
 }
 
 function SponsorCard({ sponsor }: { sponsor: DirectorySponsor }) {
@@ -108,12 +129,19 @@ function SponsorCard({ sponsor }: { sponsor: DirectorySponsor }) {
 
     return (
         <article className={cn(LIST_CARD, 'w-full')}>
-            {sponsor.logoUrl !== null && <img src={sponsor.logoUrl} alt={t('directory.logo_alt', { name: sponsor.name })} loading="lazy" className="h-20 w-auto max-w-full self-start object-contain" />}
+            {sponsor.logoUrl !== null && (
+                <img
+                    src={sponsor.logoUrl}
+                    alt={t('directory.logo_alt', { name: sponsor.name })}
+                    loading="lazy"
+                    className="h-20 w-auto max-w-full self-start object-contain"
+                />
+            )}
             <h3 className={HEADING_MD}>{sponsor.name}</h3>
             {sponsor.category !== null && <span className={cn(CATEGORY_CHIP, 'self-start')}>{sponsor.category}</span>}
             {sponsor.description !== null && <p className="text-base text-text">{sponsor.description}</p>}
             {sponsor.websiteUrl !== null && (
-                <a href={sponsor.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center text-base font-semibold text-primary underline underline-offset-4">
+                <a href={sponsor.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className={LINK_ACTION}>
                     {t('directory.website')}
                 </a>
             )}
@@ -126,13 +154,27 @@ function LodgingCard({ lodging }: { lodging: DirectoryLodging }) {
 
     return (
         <article className={cn(LIST_CARD, 'w-full')}>
-            {lodging.imageUrl !== null && <img src={lodging.imageUrl} alt={t('directory.image_alt', { name: lodging.name })} loading="lazy" className="aspect-video w-full rounded-xl object-cover" />}
+            {lodging.imageUrl !== null && (
+                <img
+                    src={lodging.imageUrl}
+                    alt={t('directory.image_alt', { name: lodging.name })}
+                    loading="lazy"
+                    className="aspect-video w-full rounded-xl object-cover"
+                />
+            )}
             <div className="flex items-center gap-3">
-                {lodging.logoUrl !== null && <img src={lodging.logoUrl} alt={t('directory.logo_alt', { name: lodging.name })} loading="lazy" className="h-12 w-auto object-contain" />}
+                {lodging.logoUrl !== null && (
+                    <img src={lodging.logoUrl} alt={t('directory.logo_alt', { name: lodging.name })} loading="lazy" className="h-12 w-auto object-contain" />
+                )}
                 <h3 className={HEADING_MD}>{lodging.name}</h3>
             </div>
             {lodging.stars !== null && (
-                <p className="text-base font-semibold text-text" aria-label={t('directory.stars_label', { count: lodging.stars })}>
+                <p
+                    className="text-base font-semibold text-text"
+                    aria-label={t('directory.stars_label', {
+                        count: String(lodging.stars),
+                    })}
+                >
                     <span aria-hidden="true">{'★'.repeat(lodging.stars)}</span>
                 </p>
             )}
@@ -140,10 +182,34 @@ function LodgingCard({ lodging }: { lodging: DirectoryLodging }) {
             {lodging.rate !== null && <p className="text-base font-semibold text-text">{t('directory.rate', { rate: lodging.rate })}</p>}
             {lodging.description !== null && <p className="text-base text-text">{lodging.description}</p>}
             <ul className="flex flex-col gap-1 text-base">
-                {lodging.phone !== null && <li><a className="text-primary underline underline-offset-4" href={`tel:${lodging.phone.replace(/[^\d+]/g, '')}`}>{lodging.phone}</a></li>}
-                {lodging.email !== null && <li><a className="text-primary underline underline-offset-4" href={`mailto:${lodging.email}`}>{lodging.email}</a></li>}
-                {lodging.websiteUrl !== null && <li><a className="text-primary underline underline-offset-4" href={lodging.websiteUrl} target="_blank" rel="noopener noreferrer nofollow">{t('directory.website')}</a></li>}
-                {lodging.mapUrl !== null && <li><a className="text-primary underline underline-offset-4" href={lodging.mapUrl} target="_blank" rel="noopener noreferrer nofollow">{t('directory.location')}</a></li>}
+                {lodging.phone !== null && (
+                    <li>
+                        <a className="text-primary underline underline-offset-4" href={`tel:${lodging.phone.replace(/[^\d+]/g, '')}`}>
+                            {lodging.phone}
+                        </a>
+                    </li>
+                )}
+                {lodging.email !== null && (
+                    <li>
+                        <a className="text-primary underline underline-offset-4" href={`mailto:${lodging.email}`}>
+                            {lodging.email}
+                        </a>
+                    </li>
+                )}
+                {lodging.websiteUrl !== null && (
+                    <li>
+                        <a className="text-primary underline underline-offset-4" href={lodging.websiteUrl} target="_blank" rel="noopener noreferrer nofollow">
+                            {t('directory.website')}
+                        </a>
+                    </li>
+                )}
+                {lodging.mapUrl !== null && (
+                    <li>
+                        <a className="text-primary underline underline-offset-4" href={lodging.mapUrl} target="_blank" rel="noopener noreferrer nofollow">
+                            {t('directory.location')}
+                        </a>
+                    </li>
+                )}
             </ul>
             {lodging.bookingUrl !== null && (
                 <a href={lodging.bookingUrl} target="_blank" rel="noopener noreferrer nofollow" className={cn(BUTTON_PRIMARY, 'min-h-11 self-start px-6')}>

@@ -64,6 +64,10 @@ export interface DirectoryPageProps {
     showDirectory: boolean;
     directory: DirectoryData<DirectorySponsor> | DirectoryData<DirectoryLodging>;
     nav: ProgramNav;
-    seo: SeoMeta & { title: string; description: string | null; noindex: boolean };
+    seo: SeoMeta & {
+        title: string;
+        description: string | null;
+        noindex: boolean;
+    };
     privacyUrl: string | null;
 }

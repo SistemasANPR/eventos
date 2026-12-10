@@ -34,6 +34,7 @@ const ICONS: Record<LandingBlockType, WidgetIconName> = {
     tracks: 'tag',
     category: 'tag',
     sponsors: 'handshake',
+    lodgings: 'tag',
     faq: 'question',
     image_gallery: 'image',
     columns: 'container',

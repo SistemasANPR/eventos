@@ -34,6 +34,7 @@ enum LandingBlockType: string
     case Tracks = 'tracks';
     case Category = 'category';
     case Sponsors = 'sponsors';
+    case Lodgings = 'lodgings';
     case Faq = 'faq';
     case ImageGallery = 'image_gallery';
     case Spacer = 'spacer';
@@ -57,7 +58,7 @@ enum LandingBlockType: string
     /** Bloques que se leen del evento o de la convocatoria al mostrar la página y no guardan copia. */
     public function readsFromEvent(): bool
     {
-        return in_array($this, [self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::CallDates, self::CallAxes, self::CallRequirements, self::CallPromos], true);
+        return in_array($this, [self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Lodgings, self::CallDates, self::CallAxes, self::CallRequirements, self::CallPromos], true);
     }
 
     /** ¿Es el encabezado o el pie del sitio? Son fijos: siempre arriba y abajo, solo en la landing del evento, una vez cada uno. */
@@ -75,7 +76,7 @@ enum LandingBlockType: string
     public function isNestable(): bool
     {
         return in_array($this, [
-            self::RichText, self::HtmlText, self::CustomHtml, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Faq, self::ImageGallery, self::Spacer, self::Button, self::Video, self::Map, self::Heading, self::Image, self::Divider, self::Icon,
+            self::RichText, self::HtmlText, self::CustomHtml, self::EventInfo, self::Calls, self::Tracks, self::Category, self::Sponsors, self::Lodgings, self::Faq, self::ImageGallery, self::Spacer, self::Button, self::Video, self::Map, self::Heading, self::Image, self::Divider, self::Icon,
             self::CallDates, self::CallAxes, self::CallRequirements, self::CallSteps, self::CallPromos,
         ], true);
     }

@@ -34,6 +34,7 @@ export const BLOCK_TYPES: readonly LandingBlockType[] = [
     'tracks',
     'category',
     'sponsors',
+    'lodgings',
     'faq',
     'image_gallery',
     'button',
@@ -79,7 +80,7 @@ export const CALL_BLOCK_TYPES: readonly CallLandingBlockType[] = [
 ];
 
 /** Los tipos que ofrece la biblioteca según el editor: el del evento, o el de una convocatoria (que suma sus secciones). */
-export function blockTypesFor(kind: 'event' | 'call'): readonly LandingBlockType[] {
+export function blockTypesFor(kind: 'event' | 'call' | 'page'): readonly LandingBlockType[] {
     return kind === 'call' ? [...CALL_BLOCK_TYPES, ...BLOCK_TYPES] : BLOCK_TYPES;
 }
 
@@ -97,6 +98,7 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
     'tracks',
     'category',
     'sponsors',
+    'lodgings',
     'faq',
     'image_gallery',
     'button',
@@ -115,7 +117,7 @@ export const NESTABLE_BLOCK_TYPES: readonly LandingBlockType[] = [
 ];
 
 /** Los tipos que ofrece la biblioteca al agregar a una columna: los de `NESTABLE_BLOCK_TYPES` que admite este editor y, con `withContainer`, otro contenedor. */
-export function nestableTypesFor(kind: 'event' | 'call', withContainer = false): readonly LandingBlockType[] {
+export function nestableTypesFor(kind: 'event' | 'call' | 'page', withContainer = false): readonly LandingBlockType[] {
     return blockTypesFor(kind).filter((type) => NESTABLE_BLOCK_TYPES.includes(type) || (withContainer && type === 'columns'));
 }
 
@@ -306,6 +308,7 @@ export function createBlock(type: LandingBlockType, locales: string[]): LandingB
             return { id, type };
         case 'calls':
         case 'tracks':
+        case 'lodgings':
             return { id, type, title: emptyText(locales) };
         case 'category':
             return {

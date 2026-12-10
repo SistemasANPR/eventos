@@ -89,8 +89,8 @@ Route::middleware([SetOrganizationFromRoute::class, HandleInertiaRequests::class
             ->defaults('directory', 'lodgings')
             ->middleware(EnsureEventIsAvailable::class)
             ->name('events.lodgings.index');
-        Route::get('events/{event:slug}/patrocinadores', RedirectDirectoryAliasController::class)->defaults('directory', 'sponsors')->name('events.sponsors.alias');
-        Route::get('events/{event:slug}/hospedajes', RedirectDirectoryAliasController::class)->defaults('directory', 'lodgings')->name('events.lodgings.alias');
+        Route::get('events/{event:slug}/patrocinadores', RedirectDirectoryAliasController::class)->defaults('directory', 'sponsors')->middleware(EnsureEventIsAvailable::class)->name('events.sponsors.alias');
+        Route::get('events/{event:slug}/hospedajes', RedirectDirectoryAliasController::class)->defaults('directory', 'lodgings')->middleware(EnsureEventIsAvailable::class)->name('events.lodgings.alias');
         Route::get('events/{event:slug}/call/{call:slug}', ShowCallController::class)
             ->middleware(EnsureEventIsAvailable::class)
             ->name('calls.show');
