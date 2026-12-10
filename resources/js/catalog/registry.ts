@@ -443,6 +443,15 @@ export const registry: CatalogEntry[] = [
         preview: 'demo',
     },
     {
+        name: 'DirectoryList',
+        path: 'organisms/DirectoryList',
+        level: 'organism',
+        category: 'Data display',
+        useWhen: 'El directorio público de patrocinadores o de hospedajes de un evento: búsqueda, filtro por categoría, tarjetas y paginación del servidor',
+        avoidFor: 'Listas del panel o contenido que no sea de patrocinadores u hospedajes',
+        preview: 'none',
+    },
+    {
         name: 'LandingHeroBlock',
         path: 'organisms/landing/LandingHeroBlock',
         level: 'organism',

@@ -9,15 +9,18 @@ use App\Http\Controllers\Panel\ShowLandingEditorImageController;
 use App\Http\Controllers\Panel\SubmissionExportDownloadController;
 use App\Http\Controllers\Panel\SubmissionFileDownloadController;
 use App\Http\Controllers\Panel\SubmissionFilePreviewController;
+use App\Http\Controllers\Public\RedirectDirectoryAliasController;
 use App\Http\Controllers\Public\ShowActivityMediaController;
 use App\Http\Controllers\Public\ShowCallController;
 use App\Http\Controllers\Public\ShowEventActivityController;
 use App\Http\Controllers\Public\ShowEventController;
+use App\Http\Controllers\Public\ShowEventDirectoryController;
 use App\Http\Controllers\Public\ShowEventLogoController;
 use App\Http\Controllers\Public\ShowEventProgramController;
 use App\Http\Controllers\Public\ShowEventSpeakerController;
 use App\Http\Controllers\Public\ShowEventSpeakersController;
 use App\Http\Controllers\Public\ShowLandingImageController;
+use App\Http\Controllers\Public\ShowLodgingImageController;
 use App\Http\Controllers\Public\ShowPrivacyNoticeController;
 use App\Http\Controllers\Public\ShowSpeakerPhotoController;
 use App\Http\Controllers\Public\ShowSponsorLogoController;
@@ -76,6 +79,18 @@ Route::middleware([SetOrganizationFromRoute::class, HandleInertiaRequests::class
         Route::get('events/{event:slug}/activities/{activity}', ShowEventActivityController::class)
             ->middleware(EnsureEventIsAvailable::class)
             ->name('events.activities.show');
+        // Páginas públicas de patrocinadores y de hospedajes (plan 041): la landing del evento arriba y el directorio de registrados
+        // abajo. Rutas en inglés (ADR-0006); las ligas en español redirigen a ellas. La página sin publicar responde 404 desde el controlador.
+        Route::get('events/{event:slug}/sponsors', ShowEventDirectoryController::class)
+            ->defaults('directory', 'sponsors')
+            ->middleware(EnsureEventIsAvailable::class)
+            ->name('events.sponsors.index');
+        Route::get('events/{event:slug}/lodgings', ShowEventDirectoryController::class)
+            ->defaults('directory', 'lodgings')
+            ->middleware(EnsureEventIsAvailable::class)
+            ->name('events.lodgings.index');
+        Route::get('events/{event:slug}/patrocinadores', RedirectDirectoryAliasController::class)->defaults('directory', 'sponsors')->name('events.sponsors.alias');
+        Route::get('events/{event:slug}/hospedajes', RedirectDirectoryAliasController::class)->defaults('directory', 'lodgings')->name('events.lodgings.alias');
         Route::get('events/{event:slug}/call/{call:slug}', ShowCallController::class)
             ->middleware(EnsureEventIsAvailable::class)
             ->name('calls.show');
@@ -84,6 +99,9 @@ Route::middleware([SetOrganizationFromRoute::class, HandleInertiaRequests::class
         Route::get('events/{event:slug}/speakers/{speaker}/photo', ShowSpeakerPhotoController::class)->name('public.speakers.photo');
         // Logotipo de un patrocinador (plan 033, DA-13): solo de un evento publicado; el disco `media` sigue siendo privado.
         Route::get('events/{event:slug}/sponsors/{sponsor}/logo', ShowSponsorLogoController::class)->name('public.sponsors.logo');
+        // Logotipo e imágenes de un hospedaje (plan 041): solo de un evento publicado; el disco `media` sigue siendo privado.
+        Route::get('events/{event:slug}/lodgings/{lodging}/logo', [ShowLodgingImageController::class, 'logo'])->name('public.lodgings.logo');
+        Route::get('events/{event:slug}/lodgings/{lodging}/images/{image}', [ShowLodgingImageController::class, 'image'])->name('public.lodgings.image');
         Route::get('events/{event:slug}/activities/{activity}/{type}', ShowActivityMediaController::class)
             ->whereIn('type', ['icon', 'image'])
             ->name('public.activities.media');

@@ -49,6 +49,26 @@ return [
         'next' => 'Next page',
         'page_of' => 'Page :current of :last',
     ],
+    // Public sponsors and lodging pages (plan 041).
+    'directory' => [
+        'search_label' => 'Search',
+        'search_action' => 'Search',
+        'categories_label' => 'Filter by category',
+        'all_categories' => 'All',
+        'no_results' => 'No results for your search.',
+        'total' => ['one' => ':count entry', 'other' => ':count entries'],
+        'pagination_label' => 'Directory pages',
+        'logo_alt' => ':name logo',
+        'image_alt' => 'Photo of :name',
+        'website' => 'Website',
+        'location' => 'Location',
+        'book' => 'Book now',
+        'rate' => 'Rate: :rate',
+        'stars_label' => ['one' => ':count star', 'other' => ':count stars'],
+        'back_to_event' => 'Back to the event',
+        'sponsors' => ['heading' => 'Registered sponsors', 'empty' => 'No sponsors registered yet.'],
+        'lodgings' => ['heading' => 'Registered lodging', 'empty' => 'No lodging registered yet.'],
+    ],
     // Speakers list of the event (plan 029).
     'speakers' => [
         'title' => 'Speakers',

@@ -49,6 +49,26 @@ return [
         'next' => 'Página siguiente',
         'page_of' => 'Página :current de :last',
     ],
+    // Páginas públicas de patrocinadores y hospedajes (plan 041).
+    'directory' => [
+        'search_label' => 'Buscar',
+        'search_action' => 'Buscar',
+        'categories_label' => 'Filtrar por categoría',
+        'all_categories' => 'Todas',
+        'no_results' => 'No hay resultados para tu búsqueda.',
+        'total' => ['one' => ':count registro', 'other' => ':count registros'],
+        'pagination_label' => 'Páginas del directorio',
+        'logo_alt' => 'Logotipo de :name',
+        'image_alt' => 'Foto de :name',
+        'website' => 'Sitio web',
+        'location' => 'Ubicación',
+        'book' => 'Reservar',
+        'rate' => 'Tarifa: :rate',
+        'stars_label' => ['one' => ':count estrella', 'other' => ':count estrellas'],
+        'back_to_event' => 'Volver al evento',
+        'sponsors' => ['heading' => 'Patrocinadores registrados', 'empty' => 'Aún no hay patrocinadores registrados.'],
+        'lodgings' => ['heading' => 'Hospedajes registrados', 'empty' => 'Aún no hay hospedajes registrados.'],
+    ],
     // Lista de ponentes del evento (plan 029).
     'speakers' => [
         'title' => 'Ponentes',
