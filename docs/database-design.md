@@ -200,3 +200,17 @@ Cada propuesta sigue el formato de la sección 6 y viaja con su plan. Las anteri
 5. **Cambio:** aditivo y reversible. `2026_12_10_100000` crea `landing_templates` y `2026_12_10_100100` crea `landing_versions`; cada `down()` desactiva RLS y borra la tabla. Las aplica el humano en Railway con `php artisan migrate --force`.
 6. **Alternativa descartada:** guardar el historial dentro de `event_landings` (crece sin control y no se puede podar ni auditar por separado); plantillas por evento (no se compartirían entre eventos).
 7. **Preguntas de negocio:** ninguna abierta.
+
+### 8.8 Plan 041: páginas públicas de patrocinadores y hospedajes (aprobada el 2026-12-10 por Gabriel, con la delegación de Antonio del 2026-11-12; DA-1)
+
+1. **Necesidad:** el evento publica una página de patrocinadores y otra de hospedajes, cada una con su landing armada en el editor y, debajo, el directorio de los registrados.
+2. **Inspección:** `event_landings` ya guarda borrador, publicación y versión por evento o por convocatoria (`call_id`), con índices únicos parciales; reutilizarla da editor, historial y publicación sin tablas nuevas.
+3. **Modelo propuesto:** dos columnas en `event_landings`: `page varchar(20)` nula (`sponsors` o `lodgings`; nula = landing del evento o de una convocatoria) y `show_directory boolean` por defecto `true` (si se muestra el directorio bajo la landing de la página).
+4. **Integridad:**
+   - `CHECK` `page IS NULL OR page IN ('sponsors','lodgings')` y `CHECK` `page IS NULL OR call_id IS NULL` (una landing es del evento, de una convocatoria o de una página).
+   - `event_landings_event_only_unique` pasa a `(event_id) WHERE call_id IS NULL AND page IS NULL`; nuevo único parcial `event_landings_page_unique (event_id, page) WHERE page IS NOT NULL`.
+   - Sin tablas nuevas: el aislamiento por organización, la RLS y la purga con el evento (`EventEraser`) ya cubren la fila.
+   - Permisos: se reutiliza `events.manage` (`viewLanding`, `updateLanding`, `publishLanding` de `EventPolicy`).
+5. **Cambio:** aditivo y reversible. `2026_12_10_200000_add_page_to_event_landings`; su `down()` borra antes las landings de página (con sus versiones e imágenes), repone el índice anterior y quita restricciones y columnas. La aplica el humano en Railway con `php artisan migrate --force`.
+6. **Alternativa descartada:** una tabla nueva `event_pages` (duplicaría el editor, el historial y la publicación).
+7. **Preguntas de negocio:** ninguna abierta.

@@ -185,3 +185,18 @@ it('CA-041-12: another organization never sees the records of this event', funct
     // La ruta con otra organización no resuelve el evento (binding acotado).
     $this->get(dirUrl($other, $event, 'sponsors'))->assertNotFound();
 });
+
+it('CA-041-13: the page carries its own title, description, canonical and alternates, and a filtered view is not indexable', function (): void {
+    [$organization, , $event] = dirFixture();
+    $canonical = url("/{$organization->slug}/events/{$event->slug}/sponsors");
+
+    $this->get(dirUrl($organization, $event, 'sponsors'))->assertInertia(fn (Assert $page) => $page
+        ->where('seo.title', fn (string $title): bool => in_array($title, ['Patrocinadores', 'Sponsors'], true))
+        ->where('seo.canonicalUrl', $canonical)
+        ->where('seo.noindex', false)
+        ->has('seo.alternates', 2));
+
+    $this->get(dirUrl($organization, $event, 'sponsors', 'q=algo'))->assertInertia(fn (Assert $page) => $page
+        ->where('seo.noindex', true)
+        ->where('seo.canonicalUrl', $canonical));
+});
