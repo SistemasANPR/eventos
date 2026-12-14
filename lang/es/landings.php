@@ -13,6 +13,7 @@ return [
         'show_directory' => 'Mostrar el directorio',
         'directory_saved' => 'Directorio actualizado.',
         'edit_page' => 'Editar página',
+        'view_page' => 'Ver página',
         'sponsors' => ['title' => 'Patrocinadores', 'subtitle' => 'Las organizaciones que hacen posible este evento.'],
         'lodgings' => ['title' => 'Hospedaje', 'subtitle' => 'Hoteles y alojamientos recomendados para tu estancia.'],
     ],
