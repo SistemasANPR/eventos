@@ -17,6 +17,7 @@ return [
     'status' => [
         'draft' => 'Draft',
         'published' => 'Published',
+        'paused' => 'Paused',
     ],
     'kinds' => [
         'scale' => 'Score',

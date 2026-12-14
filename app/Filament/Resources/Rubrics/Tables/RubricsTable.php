@@ -41,6 +41,7 @@ final class RubricsTable
                     ->icon(fn (RubricStatus $state): Heroicon => match ($state) {
                         RubricStatus::Draft => Heroicon::OutlinedPencilSquare,
                         RubricStatus::Published => Heroicon::OutlinedCheckCircle,
+                        RubricStatus::Paused => Heroicon::OutlinedPauseCircle,
                     })
                     ->formatStateUsing(fn (RubricStatus $state): string => __("rubrics.status.{$state->value}")),
                 IconColumn::make('blind_review')

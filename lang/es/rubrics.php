@@ -17,6 +17,7 @@ return [
     'status' => [
         'draft' => 'Borrador',
         'published' => 'Publicada',
+        'paused' => 'En pausa',
     ],
     'kinds' => [
         'scale' => 'Calificación',

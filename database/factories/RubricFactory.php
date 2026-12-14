@@ -53,4 +53,9 @@ class RubricFactory extends Factory
     {
         return $this->state(['status' => RubricStatus::Published]);
     }
+
+    public function paused(): static
+    {
+        return $this->state(['status' => RubricStatus::Paused]);
+    }
 }
