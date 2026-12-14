@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Submissions\Pages;
 
+use App\Filament\Resources\Events\EventResource;
 use App\Filament\Resources\Submissions\Actions\DecisionActions;
 use App\Filament\Resources\Submissions\Actions\ReviewAssignmentActions;
 use App\Filament\Resources\Submissions\SubmissionResource;
@@ -11,6 +12,7 @@ use App\Filament\Resources\Submissions\Support\SubmissionActivityLink;
 use App\Filament\Resources\Submissions\Support\SubmissionDetail;
 use App\Filament\Resources\Submissions\Support\SubmissionStatusHistory;
 use App\Filament\Support\ActionErrors;
+use App\Filament\Support\DeletionActions;
 use App\Models\Event;
 use App\Models\Submission;
 use App\Support\Events\EventTime;
@@ -66,6 +68,7 @@ class ViewSubmission extends ViewRecord
             DecisionActions::reject(),
             DecisionActions::revert(),
             ReviewAssignmentActions::remove(),
+            DeletionActions::submission(fn (): string => EventResource::getUrl('submissions', ['record' => $this->getParentRecord()])),
         ];
     }
 

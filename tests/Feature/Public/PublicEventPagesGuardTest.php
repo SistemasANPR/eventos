@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 const EVENT_ROUTES_WITHOUT_AVAILABILITY_GATE = [
     'public.events.logo',
     'public.speakers.photo',
+    'public.sponsors.logo',
+    'public.lodgings.logo',
+    'public.lodgings.image',
     'public.activities.media',
     'public.landings.image',
     'calls.files.store',

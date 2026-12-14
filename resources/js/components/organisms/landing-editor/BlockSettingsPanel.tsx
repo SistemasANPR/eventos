@@ -1,20 +1,29 @@
 import { useId } from 'react';
 
 import { ChoiceField } from '@/components/molecules/ChoiceField';
+import { ButtonBlockForm } from '@/components/organisms/landing-editor/ButtonBlockForm';
+import { CustomHtmlBlockForm } from '@/components/organisms/landing-editor/CustomHtmlBlockForm';
+import { BasicWidgetForm } from '@/components/organisms/landing-editor/BasicWidgetForm';
+import { MapBlockForm } from '@/components/organisms/landing-editor/MapBlockForm';
+import { VideoBlockForm } from '@/components/organisms/landing-editor/VideoBlockForm';
 import { CallBlockForm } from '@/components/organisms/landing-editor/CallBlockForm';
+import { CategoryBlockForm } from '@/components/organisms/landing-editor/CategoryBlockForm';
+import { ColumnsBlockForm } from '@/components/organisms/landing-editor/ColumnsBlockForm';
+import { HtmlTextBlockForm } from '@/components/organisms/landing-editor/HtmlTextBlockForm';
 import { SiteFooterForm, SiteHeaderForm } from '@/components/organisms/landing-editor/SiteChromeForm';
+import { SponsorsBlockForm } from '@/components/organisms/landing-editor/SponsorsBlockForm';
 import { ImageField } from '@/components/molecules/ImageField';
 import { LocaleTabs } from '@/components/molecules/LocaleTabs';
 import { LocalizedField } from '@/components/molecules/LocalizedField';
 import { RichTextField } from '@/components/molecules/RichTextField';
-import { BUTTON_SECONDARY, EDITOR_ITEM_FIELDSET, FORM_CONTROL, HEADING_LG } from '@/lib/classes';
+import type { Viewport } from '@/components/molecules/ViewportFrame';
+import { BUTTON_SECONDARY, BULLET_LIST, EDITOR_ITEM_FIELDSET, FORM_CONTROL, HEADING_LG } from '@/lib/classes';
 import { isHttpsUrl } from '@/lib/html-edit';
-import { emptyFaqItem, emptyText, emptyTextColumn, LANDING_LIMITS, newClientId } from '@/lib/landing-blocks';
+import { emptyFaqItem, emptyText, LANDING_LIMITS, newClientId } from '@/lib/landing-blocks';
 import { blockLabelKey, localizedFields, missingLocales } from '@/lib/landing-draft';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import type {
-    DraftColumn,
     DraftImageRef,
     LandingAlign,
     LandingBlockDraft,
@@ -23,13 +32,24 @@ import type {
     LandingTone,
     LandingUploadResult,
     LandingWidth,
+    PreviewCategory,
+    PreviewSponsorGroup,
 } from '@/types/landing';
+import type { PublicTrack } from '@/types/call';
 
 interface BlockSettingsPanelProps {
     /** Bloque seleccionado, o `null` si no hay ninguno. */
     block: LandingBlockDraft | null;
     /** Posición (desde 0) del bloque en la lista, para ubicar los errores del servidor. */
     index: number;
+    /** Ruta del bloque en los errores del servidor cuando no es de nivel superior (`blocks.2.columns.0.blocks.1`); sin ella, `blocks.{index}`. */
+    errorPath?: string;
+    /** Selecciona un bloque de una columna de «Dos columnas». */
+    onSelectBlock?: (blockId: string) => void;
+    /** Abre la biblioteca para agregar un bloque a la columna 0 o 1 del bloque «Dos columnas» seleccionado. */
+    onAddToColumn?: (column: number) => void;
+    /** `false` si la landing llegó a su máximo de bloques. */
+    canAddMore?: boolean;
     locales: string[];
     defaultLocale: string;
     /** Idioma de la pestaña activa. */
@@ -39,7 +59,17 @@ interface BlockSettingsPanelProps {
     onUpload: (file: File) => Promise<LandingUploadResult>;
     /** Convocatorias publicadas del evento, para elegir las del menú del encabezado. */
     menuCalls?: { slug: string; title: string }[];
+    /** Categorías de propuesta del evento, para elegir la de un bloque de categoría. */
+    categories?: PreviewCategory[];
+    /** Patrocinadores del evento por categoría, para elegir categorías y listarlas en el bloque de patrocinadores. */
+    sponsorGroups?: PreviewSponsorGroup[];
+    /** Temas activos del evento, que el bloque «Temas» muestra por sí solo. */
+    tracks?: PublicTrack[];
+    /** `true` si el servidor tiene la clave de la Maps Embed API; si no, el widget Mapa queda como enlace. */
+    isMapConfigured?: boolean;
     errors: LandingFieldErrors;
+    /** El dispositivo que muestra el lienzo: los ajustes con valor por dispositivo se editan para él (plan 038, F4). */
+    viewport?: Viewport;
     t: Translate;
 }
 
@@ -51,6 +81,10 @@ interface BlockSettingsPanelProps {
 export function BlockSettingsPanel({
     block,
     index,
+    errorPath,
+    onSelectBlock = () => undefined,
+    onAddToColumn = () => undefined,
+    canAddMore = true,
     locales,
     defaultLocale,
     activeLocale,
@@ -58,7 +92,12 @@ export function BlockSettingsPanel({
     onChange,
     onUpload,
     menuCalls = [],
+    categories = [],
+    sponsorGroups = [],
+    tracks = [],
+    isMapConfigured = false,
     errors,
+    viewport = 'desktop',
     t,
 }: BlockSettingsPanelProps) {
     const panelId = useId();
@@ -78,7 +117,7 @@ export function BlockSettingsPanel({
         localizedFields(block).some(({ text, isRequired }) => isRequired && missingLocales(text, [locale]).length > 0),
     );
     const fieldErrors = (path: string, localized: boolean): string[] =>
-        errors[`blocks.${index}.${path}${localized ? `.${activeLocale}` : ''}`] ?? [];
+        errors[`${errorPath ?? `blocks.${index}`}.${path}${localized ? `.${activeLocale}` : ''}`] ?? [];
     const common = { locale: activeLocale, defaultLocale, t };
     const fieldId = (name: string): string => `${panelId}-${name}`;
 
@@ -130,9 +169,90 @@ export function BlockSettingsPanel({
                         />
                     </>
                 );
+            case 'html_text':
+                return (
+                    <HtmlTextBlockForm
+                        block={block}
+                        viewport={viewport}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'custom_html':
+                return (
+                    <CustomHtmlBlockForm
+                        block={block}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'button':
+                return (
+                    <ButtonBlockForm
+                        block={block}
+                        viewport={viewport}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'video':
+                return (
+                    <VideoBlockForm
+                        block={block}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'heading':
+            case 'image':
+            case 'divider':
+            case 'icon':
+                return (
+                    <BasicWidgetForm
+                        block={block}
+                        viewport={viewport}
+                        onChange={onChange}
+                        onUpload={onUpload}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'map':
+                return (
+                    <MapBlockForm
+                        block={block}
+                        onChange={onChange}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        isMapConfigured={isMapConfigured}
+                        t={t}
+                    />
+                );
             case 'event_info':
                 return <p className="text-base text-text-muted">{t('landing_editor.settings.event_info_note')}</p>;
             case 'calls':
+            case 'lodgings':
             case 'tracks':
                 return (
                     <>
@@ -146,7 +266,34 @@ export function BlockSettingsPanel({
                             {...common}
                         />
                         <p className="text-base text-text-muted">{t(`landing_editor.settings.${block.type}_note`)}</p>
+                        {block.type === 'tracks' ? renderTracksList() : null}
                     </>
+                );
+            case 'category':
+                return (
+                    <CategoryBlockForm
+                        block={block}
+                        onChange={onChange}
+                        categories={categories}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
+            case 'sponsors':
+                return (
+                    <SponsorsBlockForm
+                        block={block}
+                        onChange={onChange}
+                        groups={sponsorGroups}
+                        locale={activeLocale}
+                        defaultLocale={defaultLocale}
+                        fieldErrors={fieldErrors}
+                        fieldId={fieldId}
+                        t={t}
+                    />
                 );
             case 'faq':
                 return renderFaq(block);
@@ -163,7 +310,17 @@ export function BlockSettingsPanel({
                     />
                 );
             case 'columns':
-                return block.columns.map((column, position) => renderColumn(block, column, position));
+                return (
+                    <ColumnsBlockForm
+                        block={block}
+                        onChange={onChange}
+                        onSelectBlock={onSelectBlock}
+                        onAddToColumn={onAddToColumn}
+                        canAddMore={canAddMore}
+                        fieldId={fieldId}
+                        t={t}
+                    />
+                );
             case 'site_header':
                 return (
                     <SiteHeaderForm
@@ -213,6 +370,26 @@ export function BlockSettingsPanel({
             default:
                 return null;
         }
+    }
+
+    /** Temas activos del evento tal como los ve la landing: solo lectura, se toman solos del evento. */
+    function renderTracksList() {
+        if (tracks.length === 0) {
+            return <p className="text-base text-text-muted">{t('landing_editor.settings.tracks_none')}</p>;
+        }
+
+        return (
+            <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium text-text">
+                    {t('landing_editor.settings.tracks_list', { count: String(tracks.length) })}
+                </p>
+                <ul className={BULLET_LIST}>
+                    {tracks.map((track) => (
+                        <li key={track.name}>{track.name}</li>
+                    ))}
+                </ul>
+            </div>
+        );
     }
 
     function renderHero(hero: Extract<LandingBlockDraft, { type: 'hero' }>) {
@@ -462,69 +639,6 @@ export function BlockSettingsPanel({
                     </p>
                 )}
             </>
-        );
-    }
-
-    function renderColumn(columns: Extract<LandingBlockDraft, { type: 'columns' }>, column: DraftColumn, position: 0 | 1 | number) {
-        const replace = (next: DraftColumn): void => {
-            const [first, second] = columns.columns;
-            onChange({
-                ...columns,
-                columns: position === 0 ? [next, second] : [first, next],
-            });
-        };
-
-        return (
-            <fieldset key={position} className={EDITOR_ITEM_FIELDSET}>
-                <legend className="px-1 text-sm font-semibold text-text">
-                    {t('landing_editor.field.column', { number: String(position + 1) })}
-                </legend>
-                <ChoiceField
-                    id={fieldId(`kind-${position}`)}
-                    label={t('landing_editor.field.column_content')}
-                    value={column.kind}
-                    options={[
-                        { value: 'text', label: t('landing_editor.field.column_text') },
-                        { value: 'image', label: t('landing_editor.field.column_image') },
-                    ]}
-                    onChange={(kind) =>
-                        replace(kind === 'text' ? emptyTextColumn(locales) : { kind: 'image', image: null, alt: emptyText(locales) })
-                    }
-                />
-                {column.kind === 'text' ? (
-                    <RichTextField
-                        id={fieldId(`html-${position}`)}
-                        label={t('landing_editor.field.text')}
-                        value={column.html}
-                        onChange={(html) => replace({ kind: 'text', html })}
-                        isRequired
-                        errors={fieldErrors(`columns.${position}.html`, true)}
-                        {...common}
-                    />
-                ) : (
-                    <>
-                        <ImageField
-                            label={t('landing_editor.field.image')}
-                            image={column.image}
-                            onChange={(image) => replace({ ...column, image })}
-                            onUpload={onUpload}
-                            t={t}
-                        />
-                        {column.image !== null && (
-                            <LocalizedField
-                                id={fieldId(`alt-${position}`)}
-                                label={t('landing_editor.field.image_alt')}
-                                hint={t('landing_editor.field.image_alt_hint')}
-                                value={column.alt}
-                                onChange={(alt) => replace({ ...column, alt })}
-                                isRequired
-                                errors={fieldErrors(`columns.${position}.alt`, true)}
-                                {...common}
-                            />
-                        )}
-                    </>
-                )}
-            </fieldset>
         );
     }
 }

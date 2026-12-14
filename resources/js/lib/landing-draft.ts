@@ -1,12 +1,17 @@
 import type {
     DraftColumn,
+    DraftSponsorsBlock,
     LandingBlockDraft,
     LandingBlockType,
     LandingPreviewData,
     LocalizedText,
+    PreviewSponsorGroup,
     PublicColumn,
     PublicLandingBlock,
+    PublicSponsorGroup,
 } from '@/types/landing';
+import { mapLinkUrl } from '@/lib/map-embed';
+import { parseVideoUrl, videoEmbedUrl, videoWatchUrl } from '@/lib/video-embed';
 
 /** Texto en el idioma pedido; si falta o está vacío, el del idioma base (plan 022, DA-5); si tampoco, vacío. */
 export function pickText(text: LocalizedText, locale: string, defaultLocale: string): string {
@@ -46,10 +51,19 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                       ]),
             ];
         case 'rich_text':
+        case 'html_text':
+        case 'custom_html':
             return [{ path: 'html', text: block.html, isRequired: true }];
         case 'calls':
         case 'tracks':
+        case 'sponsors':
+        case 'lodgings':
             return [{ path: 'title', text: block.title, isRequired: false }];
+        case 'category':
+            return [
+                { path: 'title', text: block.title, isRequired: false },
+                { path: 'body', text: block.body, isRequired: false },
+            ];
         case 'faq':
             return [
                 { path: 'title', text: block.title, isRequired: false },
@@ -76,25 +90,8 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                 })),
             ];
         case 'columns':
-            return block.columns.flatMap((column, index) =>
-                column.kind === 'text'
-                    ? [
-                          {
-                              path: `columns.${index}.html`,
-                              text: column.html,
-                              isRequired: true,
-                          },
-                      ]
-                    : column.image === null
-                      ? []
-                      : [
-                            {
-                                path: `columns.${index}.alt`,
-                                text: column.alt,
-                                isRequired: true,
-                            },
-                        ],
-            );
+            // «Dos columnas» no tiene textos propios: los de sus bloques se editan seleccionando cada bloque.
+            return [];
         case 'call_hero':
             return [
                 { path: 'title', text: block.title, isRequired: false },
@@ -159,6 +156,19 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
                 ...(block.ctaUrl === '' ? [] : [{ path: 'ctaLabel', text: block.ctaLabel, isRequired: true }]),
                 { path: 'copyright', text: block.copyright, isRequired: false },
             ];
+        case 'button':
+            return [{ path: 'label', text: block.label, isRequired: block.url !== '' }];
+        case 'video':
+        case 'map':
+            return [{ path: 'title', text: block.title, isRequired: false }];
+        case 'heading':
+            return [{ path: 'text', text: block.text, isRequired: true }];
+        case 'image':
+            return [{ path: 'alt', text: block.alt, isRequired: true }];
+        case 'icon':
+            return [{ path: 'label', text: block.label, isRequired: false }];
+        case 'divider':
+            return [];
         case 'event_info':
         case 'spacer':
             return [];
@@ -168,6 +178,32 @@ export function localizedFields(block: LandingBlockDraft): Array<{ path: string;
 /** Cuántos textos obligatorios faltan en el idioma `locale` de un bloque. */
 export function countMissingTexts(block: LandingBlockDraft, locale: string): number {
     return localizedFields(block).filter(({ text, isRequired }) => isRequired && (text[locale] ?? '').trim() === '').length;
+}
+
+/**
+ * Los grupos que muestra un bloque de patrocinadores según sus ajustes (plan 033, DA-13): todas las categorías o solo las elegidas
+ * (un id que ya no existe se ignora), sin los grupos vacíos; «Sin categoría» solo con «todas» y si no está oculto; y, con los
+ * nombres ocultos, un solo grupo sin subtítulo. Es la misma regla que aplica el servidor (`SponsorsBlockResolver::shape`).
+ */
+export function shapeSponsorGroups(groups: PreviewSponsorGroup[], block: DraftSponsorsBlock): PublicSponsorGroup[] {
+    const custom = block.mode === 'custom';
+    const chosen = new Set(block.categories.map((category) => category.categoryId.toLowerCase()));
+
+    const shown = groups.filter((group) => {
+        if (group.sponsors.length === 0) {
+            return false;
+        }
+
+        return group.id === null ? !custom && block.showUncategorized === 'show' : !custom || chosen.has(group.id.toLowerCase());
+    });
+
+    if (block.showCategoryNames === 'hide') {
+        const sponsors = shown.flatMap((group) => group.sponsors);
+
+        return sponsors.length === 0 ? [] : [{ name: null, sponsors }];
+    }
+
+    return shown.map((group) => ({ name: group.name, sponsors: group.sponsors }));
 }
 
 /**
@@ -206,6 +242,23 @@ export function resolveDraftBlock(
                 html: text(block.html),
                 width: block.width,
             };
+        case 'html_text': {
+            const { html, anchor, ...options } = block;
+
+            return {
+                ...options,
+                id: block.id,
+                type: 'html_text',
+                html: text(html),
+                anchor: anchor === '' ? null : anchor,
+            };
+        }
+        case 'custom_html': {
+            const { html, css, anchor, ...options } = block;
+
+            // Sin ámbito: en el lienzo el HTML y el CSS se muestran dentro de un marco aislado (`LandingCustomHtmlBlock`).
+            return { ...options, id: block.id, type: 'custom_html', html: text(html), css, scope: '', anchor: anchor === '' ? null : anchor };
+        }
         case 'event_info':
             return { id: block.id, type: 'event_info', ...preview.event };
         case 'calls':
@@ -215,6 +268,14 @@ export function resolveDraftBlock(
                 title: optional(block.title),
                 calls: preview.calls,
             };
+        case 'lodgings':
+            return {
+                id: block.id,
+                type: 'lodgings',
+                title: optional(block.title),
+                lodgings: preview.lodgings?.items ?? [],
+                pageUrl: preview.lodgings?.pageUrl ?? null,
+            };
         case 'tracks':
             return {
                 id: block.id,
@@ -222,6 +283,40 @@ export function resolveDraftBlock(
                 title: optional(block.title),
                 tracks: preview.tracks,
             };
+        case 'category': {
+            const category = preview.categories?.find((item) => item.id === block.submissionTypeId);
+            const body = optional(block.body);
+
+            // Mismos datos que verá el público; sin categoría elegida o ya borrada, el lienzo avisa (el servidor omite el bloque).
+            return {
+                id: block.id,
+                type: 'category',
+                name: category?.name ?? '',
+                title: optional(block.title),
+                bodyHtml: body,
+                tone: block.tone,
+                align: block.align,
+                showCalls: block.showCalls === 'show',
+                showButton: block.showButton === 'show',
+                calls: category?.calls ?? [],
+                ...(category === undefined ? { missing: block.submissionTypeId === '' ? ('unset' as const) : ('gone' as const) } : {}),
+            };
+        }
+        case 'sponsors': {
+            const groups = shapeSponsorGroups(preview.sponsors?.groups ?? [], block);
+
+            // Mismos datos que verá el público; sin patrocinadores que mostrar el servidor omite el bloque y el lienzo avisa.
+            return {
+                id: block.id,
+                type: 'sponsors',
+                title: optional(block.title),
+                tone: block.tone,
+                align: block.align,
+                logoSize: block.logoSize,
+                groups,
+                ...(groups.length === 0 ? { empty: true } : {}),
+            };
+        }
         case 'faq':
             return {
                 id: block.id,
@@ -242,14 +337,78 @@ export function resolveDraftBlock(
                     alt: text(image.alt),
                 })),
             };
+        case 'button': {
+            const { label, ...options } = block;
+
+            return { ...options, id: block.id, type: 'button', label: text(label) };
+        }
+        case 'video': {
+            const { url, title, ...options } = block;
+            const video = parseVideoUrl(url);
+
+            // Sin una dirección reconocida el lienzo muestra el aviso de «pega una dirección»; el servidor omite un video así al publicar.
+            return {
+                ...options,
+                id: block.id,
+                type: 'video',
+                provider: video?.provider ?? 'youtube',
+                embedUrl: video === null ? '' : videoEmbedUrl(video),
+                watchUrl: video === null ? '' : videoWatchUrl(video),
+                title: optional(title),
+            };
+        }
+        case 'heading': {
+            const { text: headingText, ...options } = block;
+
+            return { ...options, id: block.id, type: 'heading', text: text(headingText) };
+        }
+        case 'image': {
+            const { image, alt, ...options } = block;
+
+            return { ...options, id: block.id, type: 'image', imageUrl: image?.url ?? '', alt: text(alt) };
+        }
+        case 'divider':
+            return { ...block };
+        case 'icon': {
+            const { label, ...options } = block;
+
+            return { ...options, id: block.id, type: 'icon', label: optional(label) };
+        }
+        case 'map': {
+            const { query, title, ...options } = block;
+            const text = query.trim();
+
+            // El lienzo nunca recibe la clave: muestra el enlace y un aviso de si la página publicada tendrá el mapa incrustado.
+            return {
+                ...options,
+                id: block.id,
+                type: 'map',
+                mode: 'link',
+                embedUrl: null,
+                linkUrl: mapLinkUrl(text),
+                query: text,
+                title: optional(title),
+                editorNote: preview.mapsConfigured === true ? 'ready' : 'missing_key',
+            };
+        }
         case 'spacer':
             return { id: block.id, type: 'spacer', size: block.size };
-        case 'columns':
+        case 'columns': {
+            const resolveColumn = (column: DraftColumn): PublicColumn => ({
+                blocks: column.blocks.map((child) => resolveDraftBlock(child, locale, defaultLocale, preview)),
+            });
+
             return {
                 id: block.id,
                 type: 'columns',
-                columns: [resolveColumn(block.columns[0], text), resolveColumn(block.columns[1], text)],
+                ratio: block.ratio,
+                valign: block.valign,
+                gap: block.gap,
+                layout: block.layout,
+                justify: block.justify,
+                columns: block.columns.map(resolveColumn),
             };
+        }
         case 'site_header': {
             const cta = text(block.ctaLabel);
             const chosen = preview.menuCalls ?? [];
@@ -346,14 +505,6 @@ export function resolveDraftBlock(
                 promos: preview.call?.promos ?? [],
             };
     }
-}
-
-function resolveColumn(column: DraftColumn, text: (value: LocalizedText) => string): PublicColumn {
-    if (column.kind === 'text') {
-        return { kind: 'text', html: text(column.html) };
-    }
-
-    return column.image === null ? { kind: 'text', html: '' } : { kind: 'image', url: column.image.url, alt: text(column.alt) };
 }
 
 /** Tipo del bloque como clave de i18n del editor: `landing_editor.block.hero`. */

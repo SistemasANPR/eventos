@@ -39,7 +39,9 @@ class ExtraFieldDefinitionFactory extends Factory
             'scope' => ExtraFieldDefinition::SCOPE_LODGING,
             'label' => fake()->unique()->words(2, true),
             'type' => ExtraFieldDefinition::TYPE_SHORT_TEXT,
+            'fixed_key' => null,
             'required' => false,
+            'visible' => true,
             'config' => null,
             'position' => 1,
         ];

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Enums\OrganizationRole;
 use App\Filament\Resources\Events\Pages\ViewEvent;
-use App\Filament\Resources\Events\RelationManagers\CallsRelationManager;
 use App\Filament\Resources\Events\RelationManagers\PrivacyNoticesRelationManager;
 use App\Filament\Resources\Events\RelationManagers\SubmissionTypesRelationManager;
 use App\Filament\Resources\Events\RelationManagers\TracksRelationManager;
@@ -114,15 +113,6 @@ it('CA-015-3: the short forms of the panel open as a md modal', function (): voi
         expect($action->getModalWidth())->toBe(Width::Medium)
             ->and($action->isModalSlideOver())->toBeFalse();
     }
-});
-
-it('CA-015-3: the call form (more than four fields) opens as a slide-over', function (): void {
-    [, $event] = modalScenario();
-
-    $create = mountedModal(eventManager(CallsRelationManager::class, $event)->mountAction(TestAction::make('createCall')->table()));
-
-    expect($create->isModalSlideOver())->toBeTrue()
-        ->and($create->getModalWidth())->toBe(Width::Medium);
 });
 
 it('CA-015-3: the track form becomes a slide-over once the event offers three languages (six fields)', function (): void {

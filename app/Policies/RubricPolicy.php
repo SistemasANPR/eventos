@@ -43,4 +43,15 @@ final class RubricPolicy
     {
         return $this->allows($user, ['rubrics.manage'], $rubric->organization_id);
     }
+
+    /** Pausar y reanudar una rúbrica publicada (plan 042, DA-7): el mismo permiso que publicarla. */
+    public function pause(User $user, Rubric $rubric): bool
+    {
+        return $this->allows($user, ['rubrics.manage'], $rubric->organization_id);
+    }
+
+    public function resume(User $user, Rubric $rubric): bool
+    {
+        return $this->allows($user, ['rubrics.manage'], $rubric->organization_id);
+    }
 }

@@ -553,3 +553,53 @@ it('CA-011-12: the detail shows the neutral file name and never the original one
         ->assertSee('archivo-1.pdf')
         ->assertDontSee('juan-perez-presentacion.pdf');
 });
+
+it('CA-042-8: with the rubric paused the page shows the submission and the reason, and offers no form', function (): void {
+    $scenario = rpScenario();
+    $assignment = rpAssign($scenario['reviewer'], $scenario['base']);
+    CurrentOrganization::run($scenario['organization'], fn () => Rubric::query()->whereKey($scenario['rubric']->id)->update(['status' => 'paused']));
+
+    rpEvaluate($scenario['organization'], $scenario['reviewer'], $assignment)
+        ->assertSee($scenario['base']->title)
+        ->assertSee(__('reviewer.evaluate.cannot.rubric_paused'))
+        ->assertDontSee(__('reviewer.evaluate.submit'));
+});
+
+it('CA-042-9: once the rubric is published again the page shows the form and the answers saved before the pause', function (): void {
+    $scenario = rpScenario();
+    $assignment = rpAssign($scenario['reviewer'], $scenario['base']);
+    $field = 'answers.'.$scenario['criterion']->id;
+    rpEvaluate($scenario['organization'], $scenario['reviewer'], $assignment)->fillForm([$field => 3])->call('saveDraft');
+
+    CurrentOrganization::run($scenario['organization'], fn () => Rubric::query()->whereKey($scenario['rubric']->id)->update(['status' => 'paused']));
+    CurrentOrganization::run($scenario['organization'], fn () => Rubric::query()->whereKey($scenario['rubric']->id)->update(['status' => 'published']));
+
+    rpEvaluate($scenario['organization'], $scenario['reviewer'], $assignment)
+        ->assertSee(__('reviewer.evaluate.submit'))
+        ->assertFormSet([$field => 3]);
+});
+
+it('CA-042-11: with the period closed and the rubric paused the reason shown is the closed period', function (): void {
+    $scenario = rpScenario();
+    $assignment = rpAssign($scenario['reviewer'], $scenario['base']);
+    CurrentOrganization::run($scenario['organization'], fn () => Rubric::query()->whereKey($scenario['rubric']->id)->update(['status' => 'paused']));
+    $scenario['event']->forceFill(['review_period_closed_at' => now()])->save();
+
+    rpEvaluate($scenario['organization'], $scenario['reviewer'], $assignment)
+        ->assertSee(__('reviewer.evaluate.cannot.period_closed'))
+        ->assertDontSee(__('reviewer.evaluate.cannot.rubric_paused'));
+});
+
+it('CA-042-6: pausing with the page already open shows the visible error and saves nothing', function (): void {
+    $scenario = rpScenario();
+    $assignment = rpAssign($scenario['reviewer'], $scenario['base']);
+    $field = 'answers.'.$scenario['criterion']->id;
+    $page = rpEvaluate($scenario['organization'], $scenario['reviewer'], $assignment);
+
+    // La rúbrica se pausa con la pantalla ya abierta.
+    CurrentOrganization::run($scenario['organization'], fn () => Rubric::query()->whereKey($scenario['rubric']->id)->update(['status' => 'paused']));
+
+    $page->fillForm([$field => 4])->call('submitReview')->assertNotified(__('reviewer.rubric_paused').' (RUBRIC_PAUSED)');
+
+    CurrentOrganization::run($scenario['organization'], fn () => expect(Review::query()->count())->toBe(0));
+});

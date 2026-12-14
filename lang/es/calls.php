@@ -63,6 +63,10 @@ return [
     ],
     'relation_title' => 'Convocatorias',
     'new_call' => 'Nueva convocatoria',
+    'start' => [
+        'title' => 'Nueva convocatoria',
+        'no_type' => 'Crea primero una categoría de propuesta en el evento para poder crear una convocatoria.',
+    ],
     'empty_heading' => 'Este evento aún no tiene convocatorias',
     'empty_description' => 'Crea una convocatoria, completa sus fechas e idiomas y publícala cuando el aviso de privacidad esté publicado.',
     'columns' => [

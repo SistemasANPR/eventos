@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 
-import { FOCUS_RING } from '@/lib/classes';
+import { FOCUS_RING, TAB_BUTTON, TAB_LIST } from '@/lib/classes';
 import type { Translate } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 
@@ -37,7 +37,7 @@ export function LocaleTabs({ locales, active, onChange, missing, panelId, t }: L
     };
 
     return (
-        <div role="tablist" aria-label={t('landing_editor.locale_tabs')} className="flex flex-wrap gap-1 border-b border-border">
+        <div role="tablist" aria-label={t('landing_editor.locale_tabs')} className={TAB_LIST}>
             {locales.map((locale, index) => {
                 const isActive = locale === active;
 
@@ -54,7 +54,7 @@ export function LocaleTabs({ locales, active, onChange, missing, panelId, t }: L
                         onClick={() => onChange(locale)}
                         onKeyDown={(event) => handleKeyDown(event, index)}
                         className={cn(
-                            'min-h-11 rounded-t-md border-b-2 px-4 text-base font-semibold sm:min-h-9',
+                            TAB_BUTTON,
                             FOCUS_RING,
                             isActive ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text',
                         )}

@@ -10,16 +10,25 @@ import {
     CallStepsSection,
     type CallRenderContext,
 } from '@/components/organisms/call-landing/CallBlocks';
+import { LandingButtonBlock } from '@/components/organisms/landing/LandingButtonBlock';
 import { LandingCallsBlock } from '@/components/organisms/landing/LandingCallsBlock';
+import { LandingCategoryBlock } from '@/components/organisms/landing/LandingCategoryBlock';
 import { LandingColumnsBlock } from '@/components/organisms/landing/LandingColumnsBlock';
 import { LandingEventInfoBlock } from '@/components/organisms/landing/LandingEventInfoBlock';
 import { LandingFaqBlock } from '@/components/organisms/landing/LandingFaqBlock';
 import { LandingGalleryBlock } from '@/components/organisms/landing/LandingGalleryBlock';
 import { LandingHeroBlock } from '@/components/organisms/landing/LandingHeroBlock';
+import { LandingCustomHtmlBlock } from '@/components/organisms/landing/LandingCustomHtmlBlock';
+import { LandingBasicWidget } from '@/components/organisms/landing/LandingBasicWidget';
+import { LandingMapBlock } from '@/components/organisms/landing/LandingMapBlock';
+import { LandingVideoBlock } from '@/components/organisms/landing/LandingVideoBlock';
+import { LandingHtmlTextBlock } from '@/components/organisms/landing/LandingHtmlTextBlock';
 import { LandingRichTextBlock } from '@/components/organisms/landing/LandingRichTextBlock';
 import { LandingSiteFooter } from '@/components/organisms/landing/LandingSiteFooter';
 import { LandingSiteHeader } from '@/components/organisms/landing/LandingSiteHeader';
 import { LandingSpacerBlock } from '@/components/organisms/landing/LandingSpacerBlock';
+import { LandingLodgingsBlock } from '@/components/organisms/landing/LandingLodgingsBlock';
+import { LandingSponsorsBlock } from '@/components/organisms/landing/LandingSponsorsBlock';
 import { LandingTracksBlock } from '@/components/organisms/landing/LandingTracksBlock';
 import type { Translate } from '@/lib/translate';
 import type { PublicLandingBlock } from '@/types/landing';
@@ -94,6 +103,15 @@ function renderCallBlock(block: PublicLandingBlock, context: CallRenderContext):
     }
 }
 
+/**
+ * Un bloque que va dentro de una columna de «Dos columnas»: el mismo dibujo que uno de nivel superior, sin el envoltorio centrado
+ * de la landing de una convocatoria (la columna ya está dentro de uno) y sin el h1 de la página.
+ * Usar en: el renderizador de «Dos columnas» y el lienzo del editor.
+ */
+export function renderNestedBlock(block: PublicLandingBlock, locale: string, t: Translate, call?: CallRenderContext): ReactNode {
+    return (call === undefined ? undefined : renderCallBlock(block, call)) ?? renderEventBlock(block, false, locale, t, call);
+}
+
 function renderBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: string, t: Translate, call?: CallRenderContext): ReactNode {
     if (call !== undefined) {
         const section = renderCallBlock(block, call);
@@ -105,10 +123,16 @@ function renderBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: 
 
     return call === undefined
         ? renderEventBlock(block, isMainHeading, locale, t)
-        : inCall(renderEventBlock(block, isMainHeading, locale, t));
+        : inCall(renderEventBlock(block, isMainHeading, locale, t, call));
 }
 
-function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, locale: string, t: Translate): ReactNode {
+function renderEventBlock(
+    block: PublicLandingBlock,
+    isMainHeading: boolean,
+    locale: string,
+    t: Translate,
+    call?: CallRenderContext,
+): ReactNode {
     switch (block.type) {
         case 'site_header':
             return <LandingSiteHeader block={block} t={t} />;
@@ -118,20 +142,41 @@ function renderEventBlock(block: PublicLandingBlock, isMainHeading: boolean, loc
             return <LandingHeroBlock block={block} isMainHeading={isMainHeading} />;
         case 'rich_text':
             return <LandingRichTextBlock block={block} />;
+        case 'html_text':
+            return <LandingHtmlTextBlock block={block} t={t} />;
+        case 'custom_html':
+            return <LandingCustomHtmlBlock block={block} t={t} />;
         case 'event_info':
             return <LandingEventInfoBlock block={block} locale={locale} t={t} isMainHeading={isMainHeading} />;
         case 'calls':
             return <LandingCallsBlock block={block} locale={locale} t={t} />;
         case 'tracks':
             return <LandingTracksBlock block={block} t={t} />;
+        case 'category':
+            return <LandingCategoryBlock block={block} locale={locale} t={t} />;
+        case 'sponsors':
+            return <LandingSponsorsBlock block={block} t={t} />;
+        case 'lodgings':
+            return <LandingLodgingsBlock block={block} t={t} />;
         case 'faq':
             return <LandingFaqBlock block={block} t={t} />;
         case 'image_gallery':
             return <LandingGalleryBlock block={block} />;
+        case 'button':
+            return <LandingButtonBlock block={block} t={t} />;
+        case 'video':
+            return <LandingVideoBlock block={block} t={t} />;
+        case 'map':
+            return <LandingMapBlock block={block} t={t} />;
+        case 'heading':
+        case 'image':
+        case 'divider':
+        case 'icon':
+            return <LandingBasicWidget block={block} t={t} />;
         case 'spacer':
             return <LandingSpacerBlock block={block} />;
         case 'columns':
-            return <LandingColumnsBlock block={block} />;
+            return <LandingColumnsBlock block={block} renderChild={(child) => renderNestedBlock(child, locale, t, call)} />;
         default:
             // Las secciones `call_*` solo se dibujan con la convocatoria (`renderCallBlock`); sin ella no hay nada que mostrar.
             return null;

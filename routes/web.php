@@ -9,17 +9,21 @@ use App\Http\Controllers\Panel\ShowLandingEditorImageController;
 use App\Http\Controllers\Panel\SubmissionExportDownloadController;
 use App\Http\Controllers\Panel\SubmissionFileDownloadController;
 use App\Http\Controllers\Panel\SubmissionFilePreviewController;
+use App\Http\Controllers\Public\RedirectDirectoryAliasController;
 use App\Http\Controllers\Public\ShowActivityMediaController;
 use App\Http\Controllers\Public\ShowCallController;
 use App\Http\Controllers\Public\ShowEventActivityController;
 use App\Http\Controllers\Public\ShowEventController;
+use App\Http\Controllers\Public\ShowEventDirectoryController;
 use App\Http\Controllers\Public\ShowEventLogoController;
 use App\Http\Controllers\Public\ShowEventProgramController;
 use App\Http\Controllers\Public\ShowEventSpeakerController;
 use App\Http\Controllers\Public\ShowEventSpeakersController;
 use App\Http\Controllers\Public\ShowLandingImageController;
+use App\Http\Controllers\Public\ShowLodgingImageController;
 use App\Http\Controllers\Public\ShowPrivacyNoticeController;
 use App\Http\Controllers\Public\ShowSpeakerPhotoController;
+use App\Http\Controllers\Public\ShowSponsorLogoController;
 use App\Http\Controllers\Public\ShowSubmissionConfirmationController;
 use App\Http\Controllers\Public\ShowSubmissionFormController;
 use App\Http\Controllers\Public\StoreSubmissionController;
@@ -75,12 +79,29 @@ Route::middleware([SetOrganizationFromRoute::class, HandleInertiaRequests::class
         Route::get('events/{event:slug}/activities/{activity}', ShowEventActivityController::class)
             ->middleware(EnsureEventIsAvailable::class)
             ->name('events.activities.show');
+        // Páginas públicas de patrocinadores y de hospedajes (plan 041): la landing del evento arriba y el directorio de registrados
+        // abajo. Rutas en inglés (ADR-0006); las ligas en español redirigen a ellas. La página sin publicar responde 404 desde el controlador.
+        Route::get('events/{event:slug}/sponsors', ShowEventDirectoryController::class)
+            ->defaults('directory', 'sponsors')
+            ->middleware(EnsureEventIsAvailable::class)
+            ->name('events.sponsors.index');
+        Route::get('events/{event:slug}/lodgings', ShowEventDirectoryController::class)
+            ->defaults('directory', 'lodgings')
+            ->middleware(EnsureEventIsAvailable::class)
+            ->name('events.lodgings.index');
+        Route::get('events/{event:slug}/patrocinadores', RedirectDirectoryAliasController::class)->defaults('directory', 'sponsors')->middleware(EnsureEventIsAvailable::class)->name('events.sponsors.alias');
+        Route::get('events/{event:slug}/hospedajes', RedirectDirectoryAliasController::class)->defaults('directory', 'lodgings')->middleware(EnsureEventIsAvailable::class)->name('events.lodgings.alias');
         Route::get('events/{event:slug}/call/{call:slug}', ShowCallController::class)
             ->middleware(EnsureEventIsAvailable::class)
             ->name('calls.show');
         // Imágenes del programa (plan 021, CA-021-18): el disco `media` es privado y solo se sirven las
         // de registros publicados y no borrados, de un evento publicado.
         Route::get('events/{event:slug}/speakers/{speaker}/photo', ShowSpeakerPhotoController::class)->name('public.speakers.photo');
+        // Logotipo de un patrocinador (plan 033, DA-13): solo de un evento publicado; el disco `media` sigue siendo privado.
+        Route::get('events/{event:slug}/sponsors/{sponsor}/logo', ShowSponsorLogoController::class)->name('public.sponsors.logo');
+        // Logotipo e imágenes de un hospedaje (plan 041): solo de un evento publicado; el disco `media` sigue siendo privado.
+        Route::get('events/{event:slug}/lodgings/{lodging}/logo', [ShowLodgingImageController::class, 'logo'])->name('public.lodgings.logo');
+        Route::get('events/{event:slug}/lodgings/{lodging}/images/{image}', [ShowLodgingImageController::class, 'image'])->name('public.lodgings.image');
         Route::get('events/{event:slug}/activities/{activity}/{type}', ShowActivityMediaController::class)
             ->whereIn('type', ['icon', 'image'])
             ->name('public.activities.media');
@@ -116,6 +137,13 @@ Route::middleware(['auth', SetOrganizationFromRoute::class])
 Route::middleware(['auth', SetOrganizationFromRoute::class])
     ->get('reviewer/{organization:slug}/submission-files/{file}', SubmissionFileDownloadController::class)
     ->name('reviewer-submission-files.download');
+
+// Vista previa de la imagen de una propuesta dentro del detalle del evaluador (plan 042, DA-14): el mismo
+// controlador y la misma Action que la del organizador; la Policy deja pasar solo a quien tiene la propuesta
+// asignada y, con revisión ciega, no entrega lo que delata al autor.
+Route::middleware(['auth', SetOrganizationFromRoute::class])
+    ->get('reviewer/{organization:slug}/submission-files/{file}/preview', SubmissionFilePreviewController::class)
+    ->name('reviewer-submission-files.preview');
 
 // Vista previa de la imagen de una propuesta dentro del detalle del panel (misma autorización que la descarga).
 Route::middleware(['auth', SetOrganizationFromRoute::class])

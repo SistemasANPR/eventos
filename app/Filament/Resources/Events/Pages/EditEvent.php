@@ -9,6 +9,7 @@ use App\Exceptions\Domain\EventLocaleInUse;
 use App\Filament\Resources\Events\Actions\LifecycleActions;
 use App\Filament\Resources\Events\EventResource;
 use App\Filament\Support\ActionErrors;
+use App\Filament\Support\DeletionActions;
 use App\Models\Event;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
@@ -38,6 +39,7 @@ class EditEvent extends EditRecord
             ViewAction::make(),
             LifecycleActions::publish(),
             LifecycleActions::archive(),
+            DeletionActions::event(fn (): string => EventResource::getUrl('index')),
         ];
     }
 

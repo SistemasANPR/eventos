@@ -13,6 +13,7 @@ use App\Models\AnonymizationLog;
 use App\Models\Contact;
 use App\Models\Organization;
 use App\Models\Speaker;
+use App\Models\Sponsor;
 use App\Models\SubmissionParticipant;
 use App\Models\User;
 use App\Support\Auth\OrganizationAdmins;
@@ -81,6 +82,7 @@ final class ErasePersonRecords
                 'participants' => $this->eraser->eraseParticipants($records->participantIds),
                 'speakers' => $this->eraser->eraseSpeakers($records->speakerIds),
                 'activity_contacts' => $this->eraser->eraseActivityContacts($records->activityContactIds),
+                'sponsor_contacts' => $this->eraser->eraseSponsorContacts($records->sponsorIds),
                 'contacts' => $this->eraser->eraseContacts($records->contactIds),
             ];
 
@@ -160,6 +162,7 @@ final class ErasePersonRecords
             ->merge(Speaker::withTrashed()->whereKey($records->speakerIds)->get(['first_name', 'last_name'])
                 ->map(fn (Speaker $speaker): string => trim("{$speaker->first_name} {$speaker->last_name}")))
             ->merge(ActivityContact::query()->whereKey($records->activityContactIds)->pluck('name'))
+            ->merge(Sponsor::query()->whereKey($records->sponsorIds)->whereNotNull('contact_name')->pluck('contact_name'))
             ->reject(fn (?string $name): bool => $name === PersonDataEraser::NAME);
 
         return Redactor::needles([...$records->emails, ...$names]);

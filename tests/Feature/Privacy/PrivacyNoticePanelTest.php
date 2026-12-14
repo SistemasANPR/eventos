@@ -128,14 +128,16 @@ it('CA-003-14: with an open draft the panel offers no second one', function (): 
     noticeManager($event)->assertActionHidden(TestAction::make('createDraft')->table());
 });
 
-it('CA-003-14: the panel offers no way to delete a version', function (): void {
+it('CA-039-9: the panel offers delete for a draft, never force delete', function (): void {
     [$organization, $event, $admin] = noticePanelScenario();
     $draft = app(CreatePrivacyNoticeDraft::class)->handle($admin, $event, ['es' => '<p>Borrador</p>']);
     CurrentOrganization::set($organization);
 
     noticeManager($event)
-        ->assertActionDoesNotExist(TestAction::make('delete')->table($draft))
+        ->callAction(TestAction::make('delete')->table($draft))
         ->assertActionDoesNotExist(TestAction::make('forceDelete')->table($draft));
+
+    expect(PrivacyNotice::query()->count())->toBe(0);
 });
 
 it('CA-003-11: an admin edits a draft from the panel and the text is sanitized', function (): void {

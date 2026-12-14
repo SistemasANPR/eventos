@@ -14,8 +14,8 @@ use App\Support\Tenancy\CurrentOrganization;
  * `privacy_notices.manage`, solo `org_admin` en la matriz. Exige membresía
  * activa en la organización en contexto y que el evento o aviso sea de ella.
  *
- * No hay `delete`: una versión publicada es evidencia y no se borra (y un
- * borrador tampoco se borra, se edita).
+ * `delete` (plan 039): solo `privacy_notices.delete` (`org_admin`); las reglas de qué versión
+ * se puede eliminar viven en la Action `DeletePrivacyNotice`.
  */
 final class PrivacyNoticePolicy
 {
@@ -44,7 +44,12 @@ final class PrivacyNoticePolicy
         return $this->allows($user, $notice->organization_id);
     }
 
-    private function allows(User $user, ?string $organizationId = null): bool
+    public function delete(User $user, PrivacyNotice $notice): bool
+    {
+        return $this->allows($user, $notice->organization_id, 'privacy_notices.delete');
+    }
+
+    private function allows(User $user, ?string $organizationId = null, string $permission = 'privacy_notices.manage'): bool
     {
         if (! CurrentOrganization::has()) {
             return false;
@@ -56,6 +61,6 @@ final class PrivacyNoticePolicy
             return false;
         }
 
-        return $user->hasActiveMembershipIn($organization) && $user->checkPermissionTo('privacy_notices.manage');
+        return $user->hasActiveMembershipIn($organization) && $user->checkPermissionTo($permission);
     }
 }

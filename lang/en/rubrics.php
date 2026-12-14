@@ -17,6 +17,7 @@ return [
     'status' => [
         'draft' => 'Draft',
         'published' => 'Published',
+        'paused' => 'Paused',
     ],
     'kinds' => [
         'scale' => 'Score',
@@ -72,6 +73,12 @@ return [
         'publish' => 'Publish',
         'publish_help' => 'The published rubric becomes the current one for its submission type and is revalidated before publishing.',
         'published' => 'Rubric published.',
+        'pause' => 'Pause',
+        'pause_help' => 'While paused, reviewers cannot submit or save drafts with this rubric. Its criteria and the reviews already made do not change. To stop reviewing the whole event, close the review period.',
+        'paused' => 'Rubric paused.',
+        'resume' => 'Resume',
+        'resume_help' => 'The rubric is published again and reviewers can grade once more, with what they had already saved.',
+        'resumed' => 'Rubric resumed.',
         'new_version' => 'New version',
         'saved_new_version' => 'Version :version was created as a draft; the previous one was left intact.',
         'back' => 'Back to rubrics',

@@ -16,8 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Archiva un evento publicado (plan 003, CA-003-6 y -8): desaparece del acceso
- * público y conserva todos sus datos. Archivar es un estado, no un borrado: el
- * evento nunca se elimina físicamente.
+ * público y conserva todos sus datos. Archivar es un estado, no un borrado: eliminar
+ * un evento de forma definitiva es otra Action, `DeleteEvent` (plan 037).
  *
  * @throws AuthorizationException si quien archiva no tiene `events.publish`
  * @throws ValidationException si el evento no está publicado

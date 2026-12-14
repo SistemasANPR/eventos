@@ -186,9 +186,14 @@ describe('LandingRenderer', () => {
             {
                 id: 'k',
                 type: 'columns',
+                ratio: '50-50',
+                valign: 'start',
+                layout: 'grid',
+                justify: 'start',
+                gap: 'md',
                 columns: [
-                    { kind: 'text', html: '<p>Izquierda</p>' },
-                    { kind: 'image', url: '/i/2.jpg', alt: 'Foto dos' },
+                    { blocks: [{ id: 'k-a', type: 'rich_text', html: '<p>Izquierda</p>', width: 'wide' }] },
+                    { blocks: [{ id: 'k-b', type: 'image_gallery', title: null, images: [{ url: '/i/2.jpg', alt: 'Foto dos' }] }] },
                 ],
             },
             { id: 's', type: 'spacer', size: 'lg' },

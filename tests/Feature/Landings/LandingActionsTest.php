@@ -383,7 +383,7 @@ it('CA-022-4: blocks cannot reference an image of another landing', function ():
     expect(fn () => app(SaveLandingDraft::class)->handle($user, $landing, $blocks, 1))->toThrow(ValidationException::class);
 });
 
-it('CA-022-33: an image removed from the blocks is marked deleted and its file removed when updating', function (): void {
+it('CA-022-33: an image removed from the blocks is marked deleted and its file removed when updating, unless a history version still holds it (CA-038-45)', function (): void {
     [$organization, $user, , $landing] = landingFixture();
     CurrentOrganization::set($organization);
     $kept = app(UploadLandingImage::class)->handle($user, $landing, landingUpload());
@@ -395,10 +395,10 @@ it('CA-022-33: an image removed from the blocks is marked deleted and its file r
 
     $second = app(PublishEventLanding::class)->handle($user, $first, [...$landing->draft_blocks, $gallery([$kept])], $first->version);
 
+    // La primera publicación quedó en el historial con las dos fotos: se conservan para poder restaurarla.
     expect($second->publishedImageIds())->toBe([$kept->id])
-        ->and(LandingImage::query()->whereKey($removed->id)->exists())->toBeFalse()
-        ->and(LandingImage::query()->withTrashed()->whereKey($removed->id)->exists())->toBeTrue()
-        ->and(landingStoredFiles())->toBe([$kept->path]);
+        ->and(LandingImage::query()->whereKey($removed->id)->exists())->toBeTrue()
+        ->and(landingStoredFiles())->toHaveCount(2);
 });
 
 it('CA-022-33: an image the published version still uses is not deleted', function (): void {
@@ -410,9 +410,9 @@ it('CA-022-33: an image the published version still uses is not deleted', functi
     expect(fn () => app(DeleteLandingImage::class)->handle($user, $image))->toThrow(ValidationException::class)
         ->and(landingStoredFiles())->toBe([$image->path]);
 
-    // Quitada de los bloques y actualizada, ya se puede (y la propia actualización la limpió).
+    // Quitada de los bloques, la publicación anterior sigue en el historial y la conserva para poder restaurarla.
     app(PublishEventLanding::class)->handle($user, $published, $landing->draft_blocks, $published->version);
-    expect(landingStoredFiles())->toBe([]);
+    expect(landingStoredFiles())->toBe([$image->path]);
 });
 
 it('CA-022-33: deleting an image that no block uses removes the row and the file and audits it', function (): void {

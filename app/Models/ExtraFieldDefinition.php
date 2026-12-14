@@ -20,10 +20,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $organization_id
  * @property string $event_id
  * @property string $scope `lodging` o `sponsor`
- * @property string $label
+ * @property string|null $fixed_key campo fijo del módulo al que corresponde esta fila de ajustes; nulo en una pregunta propia
+ * @property string|null $label título en el idioma base (nulo en un campo fijo que conserva su texto por defecto)
  * @property string $type uno de `TYPES`
  * @property bool $required
+ * @property bool $visible si el campo se muestra en el formulario (un campo oculto no se pide ni se guarda)
  * @property array<string, mixed>|null $config opciones de una pregunta de elección (`options`: lista de `{value, label}`) o `min`/`max` de un número
+ * @property array<string, array<string, string>>|null $texts etiqueta y ayuda por idioma: `{"label": {"es": …}, "help": {"es": …}}`
  * @property int $position
  */
 class ExtraFieldDefinition extends Model
@@ -57,10 +60,13 @@ class ExtraFieldDefinition extends Model
 
     public const TYPE_FILE = 'file';
 
-    /** Los siete primeros comparten nombre con `FieldType` del formulario de la convocatoria; foto y archivo (PDF) son propios. */
+    /** Calificación con estrellas, de 1 a 5 (plan 040, F0). */
+    public const TYPE_RATING = 'rating';
+
+    /** Los siete primeros comparten nombre con `FieldType` del formulario de la convocatoria; foto, archivo (PDF) y calificación son propios. */
     public const TYPES = [
         self::TYPE_SHORT_TEXT, self::TYPE_LONG_TEXT, self::TYPE_NUMBER, self::TYPE_DATE, self::TYPE_CHECKBOX,
-        self::TYPE_SINGLE_CHOICE, self::TYPE_MULTIPLE_CHOICE, self::TYPE_PHOTO, self::TYPE_FILE,
+        self::TYPE_SINGLE_CHOICE, self::TYPE_MULTIPLE_CHOICE, self::TYPE_PHOTO, self::TYPE_FILE, self::TYPE_RATING,
     ];
 
     /** @var list<string> */
@@ -69,7 +75,13 @@ class ExtraFieldDefinition extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['position' => 'integer', 'required' => 'boolean', 'config' => 'array'];
+        return ['position' => 'integer', 'required' => 'boolean', 'visible' => 'boolean', 'config' => 'array', 'texts' => 'array'];
+    }
+
+    /** Fila de ajustes de un campo fijo del módulo (no una pregunta propia). */
+    public function isFixed(): bool
+    {
+        return $this->fixed_key !== null;
     }
 
     /** La respuesta es un archivo subido (foto o PDF), no un valor del formulario. */

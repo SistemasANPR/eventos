@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Support\Landings;
 
 use App\Enums\LandingBlockType;
+use App\Support\Html\LandingCssSanitizer;
+use App\Support\Html\LandingCustomHtmlSanitizer;
+use App\Support\Html\LandingHtmlSanitizer;
 use App\Support\Html\RichTextSanitizer;
 use Closure;
 use Illuminate\Support\Str;
@@ -22,22 +25,29 @@ use Illuminate\Support\Str;
  *   texto faltante y no se guarda. Con `required`, el idioma base no puede faltar; con `requiredWhen`, solo
  *   si el campo hermano indicado tiene valor.
  * - `rich`: como `text`, pero con formato; se sanea con `RichTextSanitizer` al guardar.
+ * - `html`: como `rich`, pero con la lista blanca más amplia del bloque «Editor de texto» (`LandingHtmlSanitizer`).
  * - `enum`: una de varias opciones fijas (variantes sobre tokens, DA-15); sin valor, el predeterminado.
  * - `url`: enlace `https` externo (nunca `javascript:`, `data:` ni `http`); vacío es «sin enlace».
  * - `link`: como `url`, pero también admite un ancla de la misma página (`#fechas`); con `required`, no puede faltar.
  * - `slug`: identificador de una convocatoria del evento (minúsculas, números y guiones).
+ * - `uuid`: identificador de un registro del evento (se guarda en minúsculas); que exista y sea del evento lo comprueba
+ *   `LandingBlocks`.
  * - `image`: referencia a una imagen de la landing, `{id}`; el `url` que trae el editor se ignora. La
  *   existencia de la imagen la comprueba la Action.
  * - `ignored`: lo que el cliente usa solo como clave de lista; se acepta y no se guarda.
  * - `list`: lista acotada de objetos.
+ * - `nested`: las columnas de un bloque `columns` (cada una con su lista `blocks` de bloques normales); aquí solo se acepta la
+ *   clave y `LandingBlocks` valida cada bloque anidado como uno de nivel superior.
  *
  * Esta clase es pura: no toca la base ni el disco.
  */
 final class LandingBlockRules
 {
-    public const MAX_BLOCKS = 30;
+    /** Bloques por landing, los de dentro de los contenedores incluidos (plan 038, DA-10: antes 30). */
+    public const MAX_BLOCKS = LandingNodes::MAX_NODES;
 
-    public const MAX_DRAFT_BYTES = 131_072;
+    /** Tamaño del borrador en JSON (plan 038, DA-10: antes 128 KB). */
+    public const MAX_DRAFT_BYTES = LandingNodes::MAX_BYTES;
 
     public const MAX_IMAGES = 20;
 
@@ -53,12 +63,47 @@ final class LandingBlockRules
 
     public const MAX_RICH_CHARACTERS = 5_000;
 
+    /** HTML del bloque «Editor de texto» (plan 038, F0): por idioma, ya saneado por `LandingHtmlSanitizer`. */
+    public const MAX_HTML_CHARACTERS = 20_000;
+
+    /** HTML del widget «HTML personalizado» (plan 038, F4): por idioma, saneado por `LandingCustomHtmlSanitizer`. */
+    public const MAX_CUSTOM_HTML_CHARACTERS = 20_000;
+
+    /** CSS del widget «HTML personalizado»: un solo texto, saneado por `LandingCssSanitizer`. */
+    public const MAX_CSS_CHARACTERS = LandingCssSanitizer::MAX_LENGTH;
+
+    /** Alineación y tamaño por dispositivo (plan 038, F4): `inherit` = el mismo valor que escritorio. */
+    public const INHERIT = 'inherit';
+
+    /** Escala cerrada de margen y relleno del bloque «Editor de texto» (unidades de espaciado del tema). */
+    /** El conjunto propio de iconos del widget Icono (el mismo de `call-landing/Icon.tsx`; una prueba vigila que coincidan). */
+    public const ICONS = ['hoja', 'personas', 'plano', 'chip', 'ciudad', 'monedas', 'calendario', 'reloj', 'premio', 'pin', 'check', 'doc', 'enviar', 'lupa', 'micro', 'impresora', 'flecha'];
+
+    public const SPACES = ['0', '1', '2', '3', '4', '6', '8'];
+
+    /** Anclas que ya usan las secciones de la página: un bloque no puede tomarlas. */
+    public const RESERVED_ANCHORS = ['fechas', 'ejes', 'requisitos', 'pasos', 'preguntas', 'contenido', 'main'];
+
     /** Enlaces del encabezado y del pie, y convocatorias elegidas para el menú (plan 033, DA-10). */
     public const MAX_HEADER_LINKS = 6;
 
     public const MAX_FOOTER_LINKS = 8;
 
     public const MAX_MENU_CALLS = 20;
+
+    /** Bloques de categoría de propuesta que puede tener una landing (plan 033, DA-11). */
+    public const MAX_CATEGORY_BLOCKS = 12;
+
+    /** Texto descriptivo de un bloque de categoría: corto, no es un artículo. */
+    public const MAX_CATEGORY_BODY_CHARACTERS = 2_000;
+
+    /** Bloques de patrocinadores que puede tener una landing y categorías que puede elegir cada uno (plan 033, DA-13). */
+    public const MAX_SPONSORS_BLOCKS = 4;
+
+    public const MAX_SPONSOR_CATEGORIES = 50;
+
+    /** Patrocinadores que muestra la página en total (por bloque): un tope razonable para que la landing no crezca sin límite. */
+    public const MAX_SPONSORS_SHOWN = 200;
 
     /**
      * Esquema de los campos de un tipo de bloque (sin `id` ni `type`).
@@ -85,8 +130,69 @@ final class LandingBlockRules
                 'html' => ['kind' => 'rich', 'max' => self::MAX_RICH_CHARACTERS, 'required' => true],
                 'width' => ['kind' => 'enum', 'values' => ['narrow', 'wide'], 'default' => 'narrow'],
             ],
+            LandingBlockType::HtmlText => [
+                // Contenido (plan 038, F0): HTML por idioma, saneado en el servidor con `LandingHtmlSanitizer`.
+                'html' => ['kind' => 'html', 'max' => self::MAX_HTML_CHARACTERS, 'required' => true],
+                // Estilo: opciones cerradas sobre los tokens del tema; nunca CSS libre.
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end', 'justify'], 'default' => 'start'],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'base', 'lg', 'xl'], 'default' => 'base'],
+                // Por dispositivo (plan 038, F4): escritorio usa `align` y `size`; tableta y móvil pueden cambiarlos o heredarlos.
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end', 'justify'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end', 'justify'], 'default' => self::INHERIT],
+                'sizeTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'base', 'lg', 'xl'], 'default' => self::INHERIT],
+                'sizeMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'base', 'lg', 'xl'], 'default' => self::INHERIT],
+                'color' => ['kind' => 'enum', 'values' => ['text', 'muted', 'primary', 'support'], 'default' => 'text'],
+                'linkColor' => ['kind' => 'enum', 'values' => ['primary', 'text', 'support'], 'default' => 'primary'],
+                'paragraphGap' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'textColumns' => ['kind' => 'enum', 'values' => ['1', '2', '3'], 'default' => '1'],
+                'columnGap' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'uppercase' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Avanzado: margen y relleno de la escala cerrada, ancho, alineación del bloque, ancla y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginRight' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginLeft' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingRight' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'paddingLeft' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'width' => ['kind' => 'enum', 'values' => ['default', 'narrow', 'wide', 'full'], 'default' => 'default'],
+                'blockAlign' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'anchor' => ['kind' => 'slug', 'max' => 60],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
             LandingBlockType::EventInfo => [],
-            LandingBlockType::Calls, LandingBlockType::Tracks => ['title' => $title],
+            LandingBlockType::Calls, LandingBlockType::Tracks, LandingBlockType::Lodgings => ['title' => $title],
+            LandingBlockType::Category => [
+                // La categoría de propuesta (`SubmissionType`) de la que el bloque toma su nombre y sus convocatorias.
+                'submissionTypeId' => ['kind' => 'uuid', 'required' => true],
+                // Vacío = el nombre de la categoría.
+                'title' => $title,
+                'body' => ['kind' => 'rich', 'max' => self::MAX_CATEGORY_BODY_CHARACTERS],
+                'tone' => ['kind' => 'enum', 'values' => ['light', 'accent'], 'default' => 'light'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center'], 'default' => 'start'],
+                // Qué mostrar de las convocatorias de la categoría: sus estados y fechas, y el botón de enviar propuesta.
+                'showCalls' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'showButton' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+            ],
+            LandingBlockType::Sponsors => [
+                // Vacío = el título predeterminado («Patrocinadores»).
+                'title' => $title,
+                // Todas las categorías de patrocinador del evento (por defecto) o solo las elegidas, en el orden del evento.
+                'mode' => ['kind' => 'enum', 'values' => ['all', 'custom'], 'default' => 'all'],
+                'categories' => ['kind' => 'list', 'max' => self::MAX_SPONSOR_CATEGORIES, 'fields' => [
+                    'key' => ['kind' => 'ignored'],
+                    'categoryId' => ['kind' => 'uuid', 'required' => true],
+                ]],
+                // Nombre de la categoría como subtítulo de cada grupo y, solo con «todas», el grupo de los que no tienen categoría.
+                'showCategoryNames' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'showUncategorized' => ['kind' => 'enum', 'values' => ['show', 'hide'], 'default' => 'show'],
+                'tone' => ['kind' => 'enum', 'values' => ['light', 'accent'], 'default' => 'light'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center'], 'default' => 'start'],
+                'logoSize' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+            ],
             LandingBlockType::Faq => [
                 'title' => $title,
                 'items' => ['kind' => 'list', 'max' => self::MAX_FAQ_ITEMS, 'fields' => [
@@ -105,6 +211,116 @@ final class LandingBlockRules
             ],
             LandingBlockType::Spacer => [
                 'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+            ],
+            LandingBlockType::Button => [
+                // Contenido: etiqueta por idioma y enlace (https o un ancla `#nombre` de la misma página).
+                'label' => ['kind' => 'text', 'max' => 60, 'required' => true],
+                'url' => ['kind' => 'link', 'required' => true],
+                'newTab' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Estilo: opciones cerradas sobre los tokens del tema.
+                'variant' => ['kind' => 'enum', 'values' => ['primary', 'secondary'], 'default' => 'primary'],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'fullWidth' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                // Por dispositivo (plan 038, F4): escritorio usa `align` y `size`; tableta y móvil pueden cambiarlos o heredarlos.
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'sizeTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'md', 'lg'], 'default' => self::INHERIT],
+                'sizeMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'sm', 'md', 'lg'], 'default' => self::INHERIT],
+                // Avanzado: margen vertical de la escala cerrada y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Video => [
+                // Contenido: la dirección de un video de YouTube o Vimeo (el servidor la reduce a proveedor e id) y su título accesible.
+                'url' => ['kind' => 'video', 'required' => true],
+                'title' => ['kind' => 'text', 'max' => 100],
+                // Estilo: proporción y ancho de listas cerradas.
+                'ratio' => ['kind' => 'enum', 'values' => ['16-9', '4-3', '1-1'], 'default' => '16-9'],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                // Avanzado: margen vertical y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Heading => [
+                // Contenido: el texto por idioma y el nivel de encabezado (h1–h6).
+                'text' => ['kind' => 'text', 'max' => 160, 'required' => true],
+                'level' => ['kind' => 'enum', 'values' => ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], 'default' => 'h2'],
+                // Estilo: alineación por dispositivo (escritorio manda; tableta y móvil la heredan salvo valor propio).
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'start'],
+                'alignTablet' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'alignMobile' => ['kind' => 'enum', 'values' => [self::INHERIT, 'start', 'center', 'end'], 'default' => self::INHERIT],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Image => [
+                // Contenido: la imagen (del disco de landings, ya validada al subirla) y su texto alternativo, obligatorio en el idioma base.
+                'image' => ['kind' => 'image', 'required' => true],
+                'alt' => ['kind' => 'text', 'max' => 160, 'required' => true],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'center'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Divider => [
+                'line' => ['kind' => 'enum', 'values' => ['solid', 'dashed', 'dotted'], 'default' => 'solid'],
+                'width' => ['kind' => 'enum', 'values' => ['full', 'wide', 'narrow'], 'default' => 'full'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Icon => [
+                // El conjunto propio de iconos de la landing (`Icon` de call-landing); sin etiqueta el icono es decorativo.
+                'icon' => ['kind' => 'enum', 'values' => self::ICONS, 'default' => 'check'],
+                'label' => ['kind' => 'text', 'max' => 100],
+                'size' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                'color' => ['kind' => 'enum', 'values' => ['primary', 'text', 'muted', 'support'], 'default' => 'primary'],
+                'align' => ['kind' => 'enum', 'values' => ['start', 'center', 'end'], 'default' => 'center'],
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::Map => [
+                // Contenido: la dirección o el lugar (texto único, no por idioma) y un título accesible por idioma. La clave de Google nunca se guarda aquí.
+                'query' => ['kind' => 'query', 'required' => true],
+                'title' => ['kind' => 'text', 'max' => 100],
+                // Estilo: zoom y altura de listas cerradas.
+                'zoom' => ['kind' => 'enum', 'values' => MapEmbed::ZOOMS, 'default' => MapEmbed::DEFAULT_ZOOM],
+                'height' => ['kind' => 'enum', 'values' => ['sm', 'md', 'lg'], 'default' => 'md'],
+                // Avanzado: margen vertical y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+            ],
+            LandingBlockType::CustomHtml => [
+                // Código (plan 038, F4): HTML por idioma y CSS propio, siempre saneados en el servidor. Sin JavaScript (DA-2).
+                'html' => ['kind' => 'custom_html', 'max' => self::MAX_CUSTOM_HTML_CHARACTERS, 'required' => true],
+                'css' => ['kind' => 'css', 'max' => self::MAX_CSS_CHARACTERS],
+                // Avanzado: margen vertical, ancla y ocultar por dispositivo.
+                'marginTop' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'marginBottom' => ['kind' => 'enum', 'values' => self::SPACES, 'default' => '0'],
+                'anchor' => ['kind' => 'slug', 'max' => 60],
+                'hideMobile' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideTablet' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
+                'hideDesktop' => ['kind' => 'enum', 'values' => ['off', 'on'], 'default' => 'off'],
             ],
             LandingBlockType::SiteHeader => [
                 'brand' => ['kind' => 'text', 'max' => 60, 'required' => true],
@@ -180,14 +396,26 @@ final class LandingBlockRules
                 'buttonLabel' => ['kind' => 'text', 'max' => 60],
             ],
             LandingBlockType::Columns => [
-                'columns' => ['kind' => 'list', 'exactly' => 2, 'fields' => [
-                    'kind' => ['kind' => 'enum', 'values' => ['text', 'image'], 'default' => 'text'],
-                    'html' => ['kind' => 'rich', 'max' => self::MAX_RICH_CHARACTERS],
-                    'image' => ['kind' => 'image'],
-                    'alt' => ['kind' => 'text', 'max' => 160, 'requiredWhen' => 'image'],
-                ]],
+                // Contenedor de 1 a 4 columnas, cada una un hueco donde se agregan bloques (plan 033, DA-12): relación de anchos (solo con
+                // dos columnas), alineación vertical y espacio entre ellas.
+                // Nombre de la sección en el navegador de estructura del editor (plan 038): solo del editor, no sale a la página pública.
+                'name' => ['kind' => 'text', 'max' => 60],
+                'ratio' => ['kind' => 'enum', 'values' => LandingColumns::RATIOS, 'default' => '50-50'],
+                'valign' => ['kind' => 'enum', 'values' => LandingColumns::ALIGNS, 'default' => 'start'],
+                'gap' => ['kind' => 'enum', 'values' => LandingColumns::GAPS, 'default' => 'md'],
+                // Disposición (plan 038, F4): rejilla (proporción fija) o flexible (las columnas se reparten el ancho y saltan de línea).
+                'layout' => ['kind' => 'enum', 'values' => LandingColumns::LAYOUTS, 'default' => 'grid'],
+                'justify' => ['kind' => 'enum', 'values' => LandingColumns::JUSTIFIES, 'default' => 'start'],
+                // Las columnas (1 a 4), cada una con su lista de bloques: las valida `LandingBlocks` (necesita el evento y el tipo de landing).
+                'columns' => ['kind' => 'nested'],
             ],
         };
+    }
+
+    /** ¿Es un ancla que ya usa la página (sus secciones, sus títulos `t-*` o las clases `cl-*` de la landing de convocatoria)? */
+    public static function anchorIsReserved(string $anchor): bool
+    {
+        return in_array($anchor, self::RESERVED_ANCHORS, true) || str_starts_with($anchor, 't-') || str_starts_with($anchor, 'cl-');
     }
 
     /**
@@ -248,11 +476,13 @@ final class LandingBlockRules
             $value = $data[$name] ?? null;
 
             $out[$name] = match ($field['kind']) {
-                'text', 'rich' => self::presentText($value, $locales),
+                'text', 'rich', 'html', 'custom_html' => self::presentText($value, $locales),
+                'css' => is_string($value) ? $value : '',
                 'enum' => (string) ($value ?? $field['default']),
-                'url', 'link', 'slug' => is_string($value) ? $value : '',
+                'url', 'link', 'slug', 'uuid', 'video', 'query' => is_string($value) ? $value : '',
                 'image' => self::presentImage($value, $imageUrl),
                 'ignored' => $keyPrefix,
+                'nested' => self::presentColumns($value, $locales, $imageUrl, $keyPrefix),
                 default => self::presentList($field, $value, $locales, $imageUrl, "{$keyPrefix}-{$name}"),
             };
         }
@@ -292,6 +522,41 @@ final class LandingBlockRules
     }
 
     /**
+     * Las columnas de un bloque `columns` para el editor (`DraftColumn[]`, de 1 a 4): cada una con una clave de cliente y sus
+     * bloques, cada bloque presentado como uno de nivel superior. Sin columnas guardadas salen las dos de por defecto.
+     *
+     * @param  list<string>  $locales
+     * @param  Closure(string): ?string  $imageUrl
+     * @return list<array{id: string, blocks: list<array<string, mixed>>}>
+     */
+    private static function presentColumns(mixed $value, array $locales, Closure $imageUrl, string $keyPrefix): array
+    {
+        $columns = is_array($value) ? array_values($value) : [];
+        $count = $columns === [] ? LandingColumns::DEFAULT_COLUMNS : min(count($columns), LandingColumns::MAX_COLUMNS);
+        $out = [];
+
+        foreach (range(0, $count - 1) as $position) {
+            $blocks = [];
+            $column = $columns[$position] ?? null;
+
+            foreach (is_array($column) && is_array($column['blocks'] ?? null) ? $column['blocks'] : [] as $child) {
+                $child = (array) $child;
+                $type = LandingBlockType::tryFrom((string) ($child['type'] ?? ''));
+
+                // Cabe lo anidable y otro contenedor (plan 038, F1); la profundidad ya la validó el servidor al guardar.
+                if ($type !== null && ($type->isNestable() || $type === LandingBlockType::Columns)) {
+                    $id = (string) ($child['id'] ?? "{$keyPrefix}-{$position}-".count($blocks));
+                    $blocks[] = ['id' => $id, 'type' => $type->value, ...self::present($type, $child, $locales, $imageUrl, $id)];
+                }
+            }
+
+            $out[] = ['id' => "{$keyPrefix}-column-{$position}", 'blocks' => $blocks];
+        }
+
+        return $out;
+    }
+
+    /**
      * @param  array<string, mixed>  $field
      * @param  list<string>  $locales
      * @param  Closure(string): ?string  $imageUrl
@@ -304,16 +569,7 @@ final class LandingBlockRules
         $items = [];
 
         foreach (is_array($value) ? array_values($value) : [] as $index => $item) {
-            $presented = self::presentFields($fields, (array) $item, $locales, $imageUrl, "{$keyPrefix}-{$index}");
-
-            // Una columna de texto o de imagen solo lleva sus propios campos (`DraftColumn`).
-            if (isset($fields['kind'], $fields['html'])) {
-                $presented = ($presented['kind'] ?? 'text') === 'image'
-                    ? ['kind' => 'image', 'image' => $presented['image'], 'alt' => $presented['alt']]
-                    : ['kind' => 'text', 'html' => $presented['html']];
-            }
-
-            $items[] = $presented;
+            $items[] = self::presentFields($fields, (array) $item, $locales, $imageUrl, "{$keyPrefix}-{$index}");
         }
 
         return $items;
@@ -347,13 +603,21 @@ final class LandingBlockRules
                 || (isset($field['requiredWhen']) && ($clean[$field['requiredWhen']] ?? null) !== null);
 
             $clean[$name] = match ($field['kind']) {
-                'text' => self::text($value, $field, $required, false, $fieldPath, $locales, $baseLocale, $errors),
-                'rich' => self::text($value, $field, $required, true, $fieldPath, $locales, $baseLocale, $errors),
+                'text' => self::text($value, $field, $required, 'plain', $fieldPath, $locales, $baseLocale, $errors),
+                'rich' => self::text($value, $field, $required, 'rich', $fieldPath, $locales, $baseLocale, $errors),
+                'html' => self::text($value, $field, $required, 'html', $fieldPath, $locales, $baseLocale, $errors),
+                'custom_html' => self::text($value, $field, $required, 'custom_html', $fieldPath, $locales, $baseLocale, $errors),
+                'css' => self::css($value, $field, $fieldPath, $errors),
                 'enum' => self::option($value, $field, $fieldPath, $errors),
                 'url' => self::url($value, $fieldPath, $errors),
                 'link' => self::link($value, $required, $fieldPath, $errors),
-                'slug' => self::slug($value, $required, $fieldPath, $errors),
+                'video' => self::video($value, $required, $fieldPath, $errors),
+                'query' => self::mapQuery($value, $required, $fieldPath, $errors),
+                'slug' => self::slug($value, $required, $fieldPath, $errors, (int) ($field['max'] ?? 100)),
+                'uuid' => self::uuid($value, $required, $fieldPath, $errors),
                 'image' => self::image($value, $required, $fieldPath, $errors),
+                // Las columnas las completa `LandingBlocks` (necesita el evento y el tipo de landing).
+                'nested' => null,
                 default => self::items($value, $field, $fieldPath, $locales, $baseLocale, $errors),
             };
         }
@@ -367,7 +631,7 @@ final class LandingBlockRules
      * @param  array<string, string>  $errors
      * @return array<string, string>|null
      */
-    private static function text(mixed $value, array $field, bool $required, bool $rich, string $path, array $locales, string $baseLocale, array &$errors): ?array
+    private static function text(mixed $value, array $field, bool $required, string $format, string $path, array $locales, string $baseLocale, array &$errors): ?array
     {
         if ($value !== null && (! is_array($value) || ($value !== [] && array_is_list($value)))) {
             $errors[$path] = self::message('landings.errors.invalid');
@@ -403,7 +667,12 @@ final class LandingBlockRules
                 continue;
             }
 
-            $text = $rich ? RichTextSanitizer::clean($text) : $text;
+            $text = match ($format) {
+                'rich' => RichTextSanitizer::clean($text),
+                'html' => LandingHtmlSanitizer::clean($text),
+                'custom_html' => LandingCustomHtmlSanitizer::clean($text),
+                default => $text,
+            };
 
             if ($text !== '') {
                 $clean[$locale] = $text;
@@ -415,6 +684,38 @@ final class LandingBlockRules
         }
 
         return $clean === [] ? null : $clean;
+    }
+
+    /**
+     * El CSS propio del widget «HTML personalizado»: un solo texto (no cambia por idioma), con tope de tamaño; se guarda saneado y
+     * vuelto a escribir por `LandingCssSanitizer`, así que lo descartado no vuelve. `null` si no queda nada.
+     *
+     * @param  array<string, mixed>  $field
+     * @param  array<string, string>  $errors
+     */
+    private static function css(mixed $value, array $field, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value)) {
+            $errors[$path] = self::message('landings.errors.invalid');
+
+            return null;
+        }
+
+        $max = (int) $field['max'];
+
+        if (mb_strlen($value) > $max) {
+            $errors[$path] = self::message('landings.errors.too_long', ['max' => $max]);
+
+            return null;
+        }
+
+        $clean = LandingCssSanitizer::clean($value);
+
+        return $clean === '' ? null : $clean;
     }
 
     /**
@@ -502,8 +803,13 @@ final class LandingBlockRules
         return $url;
     }
 
-    /** @param  array<string, string>  $errors */
-    private static function slug(mixed $value, bool $required, string $path, array &$errors): ?string
+    /**
+     * Dirección de un video de YouTube o Vimeo (plan 038, F5, DA-11): se reconoce con `VideoEmbed` y se guarda la dirección canónica
+     * (sin parámetros, hora de inicio ni listas); cualquier otra dirección se rechaza.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function video(mixed $value, bool $required, string $path, array &$errors): ?string
     {
         if ($value === null || $value === '') {
             if ($required) {
@@ -513,13 +819,82 @@ final class LandingBlockRules
             return null;
         }
 
-        if (! is_string($value) || strlen($value) > 100 || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value) !== 1) {
+        $video = is_string($value) ? VideoEmbed::parse($value) : null;
+
+        if ($video === null) {
+            $errors[$path] = self::message('landings.errors.video_url');
+
+            return null;
+        }
+
+        return VideoEmbed::watchUrl($video);
+    }
+
+    /**
+     * Dirección o lugar del widget Mapa (plan 038, F5): una sola línea de texto sin caracteres de control, de hasta
+     * `MapEmbed::MAX_QUERY_LENGTH`. Solo viaja codificada como parámetro de Google, nunca como parte de una dirección.
+     *
+     * @param  array<string, string>  $errors
+     */
+    private static function mapQuery(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        $text = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', $value)) : '';
+
+        if ($text === '') {
+            if ($required || ($value !== null && $value !== '')) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (mb_strlen($text) > MapEmbed::MAX_QUERY_LENGTH || preg_match('/\p{C}/u', $text) === 1) {
+            $errors[$path] = self::message('landings.errors.map_query');
+
+            return null;
+        }
+
+        return $text;
+    }
+
+    /** @param  array<string, string>  $errors */
+    private static function slug(mixed $value, bool $required, string $path, array &$errors, int $max = 100): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (! is_string($value) || strlen($value) > $max || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value) !== 1) {
             $errors[$path] = self::message('landings.errors.invalid');
 
             return null;
         }
 
         return $value;
+    }
+
+    /** @param  array<string, string>  $errors */
+    private static function uuid(mixed $value, bool $required, string $path, array &$errors): ?string
+    {
+        if ($value === null || $value === '') {
+            if ($required) {
+                $errors[$path] = self::message('landings.errors.required');
+            }
+
+            return null;
+        }
+
+        if (! is_string($value) || ! Str::isUuid($value)) {
+            $errors[$path] = self::message('landings.errors.invalid');
+
+            return null;
+        }
+
+        return strtolower($value);
     }
 
     /**
@@ -563,12 +938,6 @@ final class LandingBlockRules
             return [];
         }
 
-        if (isset($field['exactly']) && count($value) !== $field['exactly']) {
-            $errors[$path] = self::message('landings.errors.invalid');
-
-            return [];
-        }
-
         $max = isset($field['max']) ? (int) $field['max'] : count($value);
 
         if (count($value) > $max) {
@@ -590,39 +959,10 @@ final class LandingBlockRules
                 continue;
             }
 
-            $clean = self::walk($fields, $item, $itemPath, $locales, $baseLocale, $errors);
-
-            // Una columna de texto necesita texto y una de imagen, imagen; de la otra clase no se guarda nada.
-            if (isset($fields['kind'], $fields['html'])) {
-                $clean = self::column($clean, $itemPath, $errors);
-            }
-
-            $items[] = $clean;
+            $items[] = self::walk($fields, $item, $itemPath, $locales, $baseLocale, $errors);
         }
 
         return $items;
-    }
-
-    /**
-     * @param  array<string, mixed>  $column
-     * @param  array<string, string>  $errors
-     * @return array<string, mixed>
-     */
-    private static function column(array $column, string $path, array &$errors): array
-    {
-        if ($column['kind'] === 'image') {
-            if ($column['image'] === null && ! isset($errors[self::join($path, 'image')])) {
-                $errors[self::join($path, 'image')] = self::message('landings.errors.required');
-            }
-
-            return ['kind' => 'image', 'image' => $column['image'], 'alt' => $column['alt']];
-        }
-
-        if ($column['html'] === null && ! isset($errors[self::join($path, 'html')])) {
-            $errors[self::join($path, 'html')] = self::message('landings.errors.required');
-        }
-
-        return ['kind' => 'text', 'html' => $column['html']];
     }
 
     /**
@@ -639,6 +979,14 @@ final class LandingBlockRules
 
             if ($field['kind'] === 'image' && is_array($value) && is_string($value['id'] ?? null)) {
                 $found[] = $value['id'];
+            } elseif ($field['kind'] === 'nested' && is_array($value)) {
+                foreach (LandingColumns::childrenOf(['type' => LandingBlockType::Columns->value, 'columns' => $value]) as $child) {
+                    $childType = LandingBlockType::tryFrom((string) ($child['type'] ?? ''));
+
+                    if ($childType !== null) {
+                        $found = [...$found, ...self::collectImages(self::schema($childType), $child)];
+                    }
+                }
             } elseif ($field['kind'] === 'list' && is_array($value)) {
                 /** @var array<string, array<string, mixed>> $fields */
                 $fields = $field['fields'];

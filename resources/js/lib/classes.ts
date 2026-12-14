@@ -75,3 +75,28 @@ export const EDITOR_ITEM_FIELDSET = 'flex flex-col gap-3 rounded-md border borde
 
 /** Etiqueta redondeada de una categoría (actividad o ponente) en el programa público. */
 export const CATEGORY_CHIP = 'rounded-full bg-info-bg px-3 py-1 text-sm font-semibold text-info';
+
+/** Aviso de un bloque de la landing sin nada que mostrar todavía (sin categoría elegida, sin patrocinadores): caja punteada. */
+export const NOTICE_DASHED = 'rounded-2xl border border-dashed border-border-input bg-surface p-5';
+
+/** Lista con viñetas de solo lectura en los ajustes de un bloque del editor (temas, categorías de patrocinadores). */
+export const BULLET_LIST = 'flex list-disc flex-col gap-1 pl-5 text-base text-text';
+
+/** Fila de pestañas (`role="tablist"`) del editor: una línea inferior y los botones en fila. */
+export const TAB_LIST = 'flex flex-wrap gap-1 border-b border-border';
+
+/** Forma base de cada pestaña del editor; el color y el estado activo los pone cada componente. */
+export const TAB_BUTTON = 'min-h-11 rounded-t-md border-b-2 px-4 text-base font-semibold sm:min-h-9';
+
+/** Barra de herramientas de un campo de texto enriquecido: caja con borde, en columna en móvil y en fila desde `sm`. */
+export const TOOLBAR_PANEL = 'flex flex-col gap-2 rounded-md border border-border bg-bg p-3 sm:flex-row sm:items-end';
+
+
+/** Casilla con su texto en los ajustes de un bloque del editor de landings: objetivo táctil de 44 px. */
+export const CHECKBOX_ROW = 'flex min-h-11 items-center gap-3 text-base text-text sm:min-h-9';
+
+/** Fila de controles de una barra de búsqueda o de ajustes: en columna en móvil y alineada al pie desde `sm`. */
+export const CONTROL_ROW = 'flex flex-col gap-3 sm:flex-row sm:items-end';
+
+/** Enlace de texto en negrita y subrayado, con objetivo táctil de 44 px (acciones de tarjetas del directorio). */
+export const LINK_ACTION = 'inline-flex min-h-11 items-center text-base font-semibold text-primary underline underline-offset-4';

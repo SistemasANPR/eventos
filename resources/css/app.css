@@ -139,3 +139,8 @@ h3 {
         scroll-behavior: auto !important;
     }
 }
+
+/* Aviso del «Editor de texto» oculto en algún dispositivo: solo se muestra en el lienzo del editor (`landing-editor.css`). */
+.landing-hidden-badge {
+    display: none;
+}

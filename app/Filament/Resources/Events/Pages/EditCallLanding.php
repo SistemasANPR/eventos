@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Events\Pages;
 
+use App\Actions\Calls\UpdateCallForSubmissions;
 use App\Actions\Landings\CreateCallLanding;
 use App\Actions\Landings\ResolveLandingBlocks;
 use App\Filament\Resources\Events\EventResource;
@@ -11,10 +12,14 @@ use App\Filament\Resources\Events\Tables\EventsTable;
 use App\Filament\Support\ActionErrors;
 use App\Models\CallForSubmissions;
 use App\Models\EventLanding;
+use App\Support\Landings\CallSettingsProps;
 use App\Support\Landings\LandingEditorProps;
+use Filament\Notifications\Notification;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 
 /**
  * Editor visual de la landing PROPIA de una convocatoria (plan 033): la misma pantalla y el mismo editor que el de
@@ -62,12 +67,36 @@ class EditCallLanding extends EditEventLanding
             ...LandingEditorProps::from($this->event(), $this->organization(), $this->landing(), app(ResolveLandingBlocks::class), $this->callRecord()),
             // El encabezado y el pie se editan en la landing del evento (plan 033, DA-10): el lienzo los muestra y enlaza allí.
             'eventEditorUrl' => EventResource::getUrl('landing', ['record' => $this->event()]),
+            'callSettings' => CallSettingsProps::from($this->event(), $this->callRecord()),
         ];
     }
 
     protected function landing(): EventLanding
     {
         return EventLanding::query()->where('call_id', $this->callRecord()->id)->firstOrFail();
+    }
+
+    /**
+     * «Guardar ajustes» de la pestaña Ajustes: los datos generales de la convocatoria (categoría, idiomas, textos,
+     * fechas y enlaces). Devuelve un resultado plano; la falta de permiso (403) y los fallos de base se propagan.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function saveCallSettings(array $data): array
+    {
+        $call = $this->callRecord();
+
+        try {
+            $saved = app(UpdateCallForSubmissions::class)->handle(ActionErrors::actor(), $call, $data);
+        } catch (ValidationException $exception) {
+            return ['ok' => false, 'errors' => $exception->errors()];
+        }
+
+        Notification::make()->title(__('calls.actions.saved'))->success()->send();
+
+        return ['ok' => true, 'settings' => CallSettingsProps::from($this->event(), $saved->refresh())];
     }
 
     private function callRecord(): CallForSubmissions

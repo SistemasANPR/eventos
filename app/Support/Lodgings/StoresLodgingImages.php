@@ -79,6 +79,20 @@ trait StoresLodgingImages
     }
 
     /**
+     * Guarda el logotipo del hospedaje (plan 040, F2) por su contenido; su error se informa en el campo `logo`.
+     *
+     * @throws ValidationException
+     */
+    private function storeLogo(UploadedFile $logo, Event $event): string
+    {
+        try {
+            return app(StoreProgramImage::class)->handle($logo, $event, ProgramImageType::LodgingLogo);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['logo' => $exception->errors()['file'] ?? $exception->getMessage()]);
+        }
+    }
+
+    /**
      * Borra del disco los archivos que ya no se usan. Un fallo al borrar se registra y no deshace lo guardado.
      *
      * @param  list<string>  $paths

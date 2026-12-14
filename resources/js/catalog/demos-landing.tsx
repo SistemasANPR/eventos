@@ -4,6 +4,7 @@ import { LandingRenderer } from '@/components/organisms/LandingRenderer';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { Translate } from '@/lib/translate';
 import type { CallState } from '@/types/call';
+import { DEFAULT_BUTTON_OPTIONS, DEFAULT_HTML_TEXT_OPTIONS } from '@/lib/landing-blocks';
 import type { PublicLandingBlock, PublicLandingCall } from '@/types/landing';
 
 const CALL_STATES: CallState[] = ['open', 'scheduled', 'paused', 'closed'];
@@ -123,6 +124,36 @@ export function LandingRichTextBlockDemo() {
     );
 }
 
+/** Demo de `LandingHtmlTextBlock`. */
+export function LandingHtmlTextBlockDemo() {
+    return (
+        <BlockDemo
+            build={(t) => ({
+                ...DEFAULT_HTML_TEXT_OPTIONS,
+                id: 'd2h',
+                type: 'html_text',
+                html: `<h2>${t('catalog.demo_data.event_name')}</h2>${t('catalog.demo_data.rich_text')}`,
+                anchor: null,
+            })}
+        />
+    );
+}
+
+/** Demo de `LandingButtonBlock`. */
+export function LandingButtonBlockDemo() {
+    return (
+        <BlockDemo
+            build={(t) => ({
+                ...DEFAULT_BUTTON_OPTIONS,
+                id: 'd2b',
+                type: 'button',
+                label: t('catalog.demo_data.event_name'),
+                url: 'https://example.test',
+            })}
+        />
+    );
+}
+
 /** Demo de `LandingEventInfoBlock`. */
 export function LandingEventInfoBlockDemo() {
     return (
@@ -228,12 +259,22 @@ export function LandingColumnsBlockDemo() {
             build={(t) => ({
                 id: 'd9',
                 type: 'columns',
+                ratio: '50-50',
+                valign: 'start',
+                layout: 'grid',
+                justify: 'start',
+                gap: 'md',
                 columns: [
-                    { kind: 'text', html: t('catalog.demo_data.rich_text') },
+                    { blocks: [{ id: 'd9-a', type: 'rich_text', html: t('catalog.demo_data.rich_text'), width: 'wide' }] },
                     {
-                        kind: 'image',
-                        url: PLACEHOLDER_IMAGE,
-                        alt: t('catalog.demo_data.image_alt'),
+                        blocks: [
+                            {
+                                id: 'd9-b',
+                                type: 'image_gallery',
+                                title: null,
+                                images: [{ url: PLACEHOLDER_IMAGE, alt: t('catalog.demo_data.image_alt') }],
+                            },
+                        ],
                     },
                 ],
             })}

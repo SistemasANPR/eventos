@@ -17,6 +17,7 @@
                     saveDraft: (blocks, version) => wire.saveDraft(blocks, version),
                     publish: (blocks, version) => wire.publish(blocks, version),
                     discard: () => wire.discard(),
+                    saveCallSettings: wire.saveCallSettings ? (data) => wire.saveCallSettings(data) : undefined,
                     uploadImage: (file) => new Promise((resolve, reject) => {
                         wire.upload('imageUpload', file, () => wire.uploadImage().then(resolve, reject), () => reject(new Error('upload')));
                     }),

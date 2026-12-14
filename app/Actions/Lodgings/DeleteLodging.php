@@ -36,7 +36,11 @@ final class DeleteLodging
             $paths = [];
 
             DB::transaction(function () use ($actor, $lodging, &$paths): void {
-                $paths = [...$lodging->images()->pluck('path')->all(), ...ExtraFields::paths($lodging->extra_fields)];
+                $paths = [
+                    ...$lodging->images()->pluck('path')->all(),
+                    ...($lodging->logo_path === null ? [] : [$lodging->logo_path]),
+                    ...ExtraFields::paths($lodging->extra_fields),
+                ];
                 $lodging->delete();
 
                 activity()

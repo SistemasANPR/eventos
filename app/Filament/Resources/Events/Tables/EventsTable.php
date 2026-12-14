@@ -8,6 +8,7 @@ use App\Enums\EventStatus;
 use App\Filament\Resources\Events\Actions\LandingActions;
 use App\Filament\Resources\Events\Actions\LifecycleActions;
 use App\Filament\Resources\Events\EventResource;
+use App\Filament\Support\DeletionActions;
 use App\Models\Event;
 use App\Support\Events\EventTime;
 use Carbon\CarbonImmutable;
@@ -79,6 +80,7 @@ final class EventsTable
                     LandingActions::design(),
                     LifecycleActions::publish(),
                     LifecycleActions::archive(),
+                    DeletionActions::event(),
                 ])->label(__('events.table.actions')),
             ])
             ->emptyStateHeading(__('events.table.empty_heading'))

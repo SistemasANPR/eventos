@@ -122,7 +122,8 @@ it('CA-035-26: the capacity of the place only goes out when the organizer made i
     $empty = seatsProps($event, ppActivity($event, ['title' => 'Tres', 'room_id' => $publicWithoutCapacity->id]))[1];
 
     expect($hidden['place']['capacity'])->toBeNull()
-        ->and(json_encode($hidden, JSON_THROW_ON_ERROR))->not->toContain('111')
+        // Se busca el par exacto: «111» a secas puede aparecer por azar dentro de un UUID del JSON.
+        ->and(json_encode($hidden, JSON_THROW_ON_ERROR))->not->toContain('"capacity":111')
         ->and($shown['place']['capacity'])->toBe(222)
         ->and($empty['place']['capacity'])->toBeNull();
 });

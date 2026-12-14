@@ -14,7 +14,6 @@ use App\Actions\Events\CreateEvent;
 use App\Enums\MoveDirection;
 use App\Enums\OrganizationRole;
 use App\Filament\Resources\Events\Pages\ViewEvent;
-use App\Filament\Resources\Events\RelationManagers\CallsRelationManager;
 use App\Filament\Resources\Events\RelationManagers\SubmissionTypesRelationManager;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
@@ -336,21 +335,7 @@ function typePanelSession(Organization $organization, User $user): void
     CurrentOrganization::set($organization);
 }
 
-it('CA-004-36: from the call form an admin creates a type for the event and it ends up selected', function (): void {
-    [$organization, $event, $admin] = typeScenario();
-    typePanelSession($organization, $admin);
-
-    Livewire::test(CallsRelationManager::class, ['ownerRecord' => $event, 'pageClass' => ViewEvent::class])
-        ->callAction(
-            [TestAction::make('createCall')->table(), TestAction::make('createOption')->schemaComponent('submission_type_id')],
-            ['name' => ['es' => 'Conferencia magistral']],
-        )
-        ->assertHasNoFormErrors();
-
-    expect(typeNames($event))->toBe(['Sesión', 'Panel', 'Póster', 'Taller', 'Conferencia magistral']);
-});
-
-it('CA-004-36: a member without calls.manage does not get the create-type access in the call form', function (): void {
+it('CA-004-36: a member without calls.manage cannot create types for the event', function (): void {
     [$organization, $event, $reviewer] = typeScenario(OrganizationRole::Reviewer);
     typePanelSession($organization, $reviewer);
 

@@ -59,7 +59,8 @@ Solo nombres; nunca valores en el repositorio. Toda variable nueva se añade a `
 | `DB_MIGRATOR_USERNAME`, `DB_MIGRATOR_PASSWORD`, `DB_MIGRATOR_URL` | Rol de migraciones y administración (propietario de las tablas; RLS no le aplica), conexión `pgsql_migrator` (plan 014, H-014-2). Con RLS activa, `DB_USERNAME`/`DB_PASSWORD` son los del rol de aplicación. Vacías: usa las de `DB_*`. Ver §10 | Con RLS activa |
 | `REDIS_*` | Colas y caché | Sí |
 | `FILESYSTEM_DISK` y credenciales del bucket | Archivos | Sí |
-| `PRIVATE_UPLOADS_DISK` | Disco privado de los archivos de propuestas (por defecto `local`). En staging y producción apunta a un bucket S3 compatible **privado**; nunca a `public` | Sí |
+| `PRIVATE_UPLOADS_DISK` | Disco privado de los archivos de propuestas (por defecto `local`). En staging y producción apunta a un bucket S3 compatible **privado**; nunca a `public`. **En Railway el disco local del contenedor se borra en cada despliegue**: con `local` las fotos y archivos de las propuestas se pierden al desplegar (el panel los muestra como «Archivo no disponible»). Usa un bucket S3 privado o, como mínimo, un Volume de Railway montado en `storage/app` | Sí |
+| `MEDIA_DISK` | Disco de las imágenes del evento (logotipo, fotos de ponentes, actividades, hospedaje, patrocinadores y landing; por defecto `media`, local). Igual que el privado: en Railway un disco local se pierde en cada despliegue; apunta a un bucket (Google Cloud Storage o S3) o monta un Volume en `storage/app` | Sí |
 | `PLATFORM_PANEL_ENABLED` | Habilita el panel de plataforma (`/platform`, plan 016). Por defecto solo en `local` y pruebas; en staging y producción queda apagado (404) y **no debe activarse hasta que exista la 2FA del plan 014** (DA-1) | No |
 | `TWO_FACTOR_REQUIRED` | Exige la verificación en dos pasos a `org_admin`, `organizer`, `reviewer` y plataforma (plan 014 F1). **Encendida por defecto**; solo se apaga (`false`) en pruebas y desarrollo. Al aplicar las migraciones del plan con ella encendida, todo usuario existente debe configurarla en su siguiente apertura de página: ver plan 014 §4.2 (paso de despliegue y cuenta de recuperación). Con ella apagada, el plan 011 rechaza invitar a evaluadores externos | No |
 | `MAIL_*` | Correo transaccional | Sí |
@@ -71,8 +72,21 @@ Solo nombres; nunca valores en el repositorio. Toda variable nueva se añade a `
 | `TURNSTILE_SECRET_KEY` | Llave secreta de Turnstile; solo la usa el servidor para verificar el envío. Es un secreto: solo en variables del entorno | Sí, en producción |
 | `SUBMISSIONS_LIMIT_MULTIPLIER` | Multiplica los intentos de los límites de los formularios públicos de propuestas (5 envíos por IP cada 10 min, 3 acuses por correo por hora, enlaces de acceso y cuotas de carga). Por defecto 1, que son los valores del plan 006; en staging se sube (por ejemplo 100) para no quedar bloqueado en las pruebas. En producción se deja en 1: bajarlo de 1 no es posible | No |
 | `ANONYMIZATION_SALT` | Sal de la huella no reversible de las personas anonimizadas (plan 014, F4; `config/privacy.php`). Un valor aleatorio largo (`openssl rand -hex 32`), distinto en cada entorno y guardado como secreto. **Sin ella no se puede anonimizar a nadie. Cambiarla invalida las huellas ya registradas** (`app:reapply-anonymizations` dejaría de reconocer a las personas anonimizadas): se define una vez, antes de la primera anonimización, y se conserva con los respaldos de secretos. En `.env.example` solo hay un valor ficticio | Sí, para anonimizar |
+| `GOOGLE_MAPS_EMBED_KEY` | Clave de navegador de la Maps Embed API de Google para el widget «Google Maps» de las landings (plan 038, F5; `config/services.php`). Sin ella el widget muestra solo el enlace «Ver en Google Maps» y el editor lo avisa. Va en el HTML de la página (es una clave de navegador): se protege restringiéndola en Google Cloud, no ocultándola. Pasos en «Clave de Google Maps» abajo | No |
 | `[RELLENAR: proveedor de pagos]` | Pagos (ADR-0007) | Según módulo |
 | `[RELLENAR: errores]` | Registro de errores | Recomendada |
+
+### Clave de Google Maps (widget «Google Maps»)
+
+El widget usa la **Maps Embed API**, que es gratuita y sin límite de uso. Una persona con acceso a la cuenta de Google de la organización de la plataforma:
+
+1. En Google Cloud Console, crear (o elegir) un proyecto y asociarle una cuenta de facturación (Google la pide aunque la Embed API no cobre).
+2. En «APIs y servicios → Biblioteca», habilitar **Maps Embed API**.
+3. En «Credenciales → Crear credenciales → Clave de API», crear la clave.
+4. Restringirla: **Restricciones de aplicación = Sitios web (referentes HTTP)** con los dominios de la plataforma (por ejemplo `https://eventos.ejemplo.org/*`; uno por cada entorno), y **Restricciones de API = Maps Embed API**. Sin esto cualquiera podría copiarla del HTML de una página y usarla.
+5. Guardarla en Railway como variable `GOOGLE_MAPS_EMBED_KEY` del servicio web y desplegar. Local: opcional, en el `.env` propio (nunca en `.env.example`).
+
+La clave **no** se guarda en las landings (borrador ni publicada): se lee de la configuración al mostrar cada página. Si se rota, basta cambiar la variable. Sin la variable el widget degrada al enlace «Ver en Google Maps». El marco carga desde `https://www.google.com/maps/embed/`; si algún día se añade una Content-Security-Policy, su `frame-src` debe admitir ese origen, `https://www.youtube-nocookie.com` y `https://player.vimeo.com` (`MapEmbed`/`VideoEmbed::FRAME_HOSTS`).
 
 ### Proxies de confianza y límites por IP
 

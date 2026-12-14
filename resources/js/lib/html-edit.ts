@@ -54,3 +54,58 @@ export function isHttpsUrl(value: string): boolean {
         return false;
     }
 }
+
+/** Rodea la selección con una etiqueta de apertura y cierre (botones rápidos de la pestaña Código del «Editor de texto»). */
+export function wrapSelection(value: string, selectionStart: number, selectionEnd: number, open: string, close: string): FormatResult {
+    const selected = value.slice(selectionStart, selectionEnd);
+    const caret = selectionStart + open.length;
+
+    return {
+        value: `${value.slice(0, selectionStart)}${open}${selected}${close}${value.slice(selectionEnd)}`,
+        selectionStart: caret,
+        selectionEnd: caret + selected.length,
+    };
+}
+
+/** Inserta un texto en la posición del cursor y deja el cursor al final de lo insertado. */
+export function insertAtCursor(value: string, selectionStart: number, selectionEnd: number, snippet: string): FormatResult {
+    const caret = selectionStart + snippet.length;
+
+    return {
+        value: `${value.slice(0, selectionStart)}${snippet}${value.slice(selectionEnd)}`,
+        selectionStart: caret,
+        selectionEnd: caret,
+    };
+}
+
+const VOID_ELEMENTS = new Set(['br', 'hr', 'img', 'input', 'meta', 'link']);
+
+/**
+ * Cierra las etiquetas que quedaron abiertas, en el orden inverso en que se abrieron («cerrar las etiquetas» de la pestaña Código).
+ * Es un recorrido sencillo de lo escrito: no valida el HTML (el servidor lo sanea), solo ahorra escribir los cierres.
+ */
+export function closeOpenTags(html: string): string {
+    const open: string[] = [];
+
+    for (const match of html.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>/g)) {
+        const name = (match[2] ?? '').toLowerCase();
+
+        if (VOID_ELEMENTS.has(name) || match[3] === '/') {
+            continue;
+        }
+
+        if (match[1] === '/') {
+            const position = open.lastIndexOf(name);
+
+            if (position !== -1) {
+                open.length = position;
+            }
+
+            continue;
+        }
+
+        open.push(name);
+    }
+
+    return html + open.reverse().map((name) => `</${name}>`).join('');
+}

@@ -186,7 +186,7 @@ class Event extends Model
     public function landing(): HasOne
     {
         // Solo la del evento: las landings de sus convocatorias llevan `call_id` (plan 033).
-        return $this->hasOne(EventLanding::class)->whereNull('call_id');
+        return $this->hasOne(EventLanding::class)->whereNull('call_id')->whereNull('page');
     }
 
     /** @return HasMany<PrivacyNotice, $this> */

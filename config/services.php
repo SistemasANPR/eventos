@@ -37,6 +37,11 @@ return [
         'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
     ],
 
+    'google_maps' => [
+        // Clave de navegador de la Maps Embed API (plan 038, F5). Sin ella el widget Mapa muestra un enlace. Ver docs/operacion.md.
+        'embed_key' => env('GOOGLE_MAPS_EMBED_KEY'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

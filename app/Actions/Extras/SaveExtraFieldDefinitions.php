@@ -9,6 +9,7 @@ use App\Models\ExtraFieldDefinition;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Extras\ExtraFields;
+use App\Support\Extras\FormFields;
 use App\Support\Forms\FormDefinitionRules;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -19,24 +20,32 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Guarda las preguntas del formulario de hospedajes o de patrocinadores de un evento (plan 030, DA-7, CA-030-18 a
- * CA-030-20). La lista que llega REEMPLAZA a la del evento y módulo (`scope`): una pregunta con el `id` de una existente
- * conserva su identidad (y sus respuestas) y toma el título y la posición nuevos; las que ya no vienen se eliminan y, con
- * ellas, sus respuestas en todos los registros del evento y las fotos de esas respuestas (se borran del disco DESPUÉS de
- * confirmar la transacción). Cambiar el tipo de una pregunta existente también descarta sus respuestas; quitar una opción
- * de una pregunta de elección descarta esa opción de las respuestas. Hasta `ExtraFields::MAX` preguntas de los tipos de
- * `ExtraFieldDefinition::TYPES`, cada una obligatoria o no; las de elección llevan sus opciones (hasta
- * `FormDefinitionRules::MAX_OPTIONS`) y las de número pueden llevar mínimo y máximo. Se ejecuta en la organización DEL EVENTO, en una transacción, y audita
- * con identificadores y conteos.
+ * Guarda el formulario de hospedajes o de patrocinadores de un evento (plan 030, DA-7 y DA-8, CA-030-18 a CA-030-24): la
+ * lista ordenada de sus campos. La lista que llega trae dos clases de elemento:
+ *
+ * - **Campo fijo** (lleva `key`, una de `FormFields::fixedKeys`): etiqueta y ayuda por idioma (`labels`, `helps`; el texto
+ *   igual al de siempre no se guarda: el campo sigue al idioma), si es obligatorio (`required`) y si se muestra
+ *   (`visible`). El nombre se muestra y se exige siempre; el orden nunca es obligatorio; el tipo no cambia. Los campos
+ *   fijos nunca se borran: lo que no llega conserva sus ajustes.
+ * - **Pregunta propia** (sin `key`): título (`label`, idioma base; más `labels` de los demás idiomas), `help`/`helps`, tipo
+ *   (`ExtraFieldDefinition::TYPES`), obligatoria y visible; las de elección llevan sus opciones (hasta
+ *   `FormDefinitionRules::MAX_OPTIONS`) y las de número pueden llevar mínimo y máximo. Hasta `ExtraFields::MAX`.
+ *   Con el `id` de una existente conserva su identidad (y sus respuestas); las que ya no vienen se eliminan y, con ellas,
+ *   sus respuestas en todos los registros del evento y sus fotos o PDF (se borran del disco DESPUÉS de confirmar la
+ *   transacción). Cambiar su tipo también descarta sus respuestas; quitar una opción la descarta de las respuestas.
+ *
+ * El orden de la lista es el orden del formulario (posición 1, 2…). Una lista sin campos fijos (solo preguntas propias)
+ * las pone después de los fijos. Se ejecuta en la organización DEL EVENTO, en una transacción, y audita con identificadores
+ * y conteos.
  *
  * @throws AuthorizationException si quien guarda no administra el módulo en la organización del evento
- * @throws ValidationException si el módulo, algún título o algún tipo no son válidos o hay demasiadas preguntas
+ * @throws ValidationException si el módulo, algún campo, título o tipo no son válidos o hay demasiadas preguntas
  */
 final class SaveExtraFieldDefinitions
 {
     /**
-     * @param  list<array<string, mixed>>  $items  `id` (opcional), `label`, `type`, `required` y `config` de cada pregunta, en su orden
-     * @return list<ExtraFieldDefinition>
+     * @param  list<array<string, mixed>>  $items  los campos, en su orden
+     * @return list<ExtraFieldDefinition> las preguntas propias guardadas, en su orden
      */
     public function handle(User $actor, Event $event, string $scope, array $items): array
     {
@@ -46,20 +55,32 @@ final class SaveExtraFieldDefinitions
             $actor->unsetRelation('roles')->unsetRelation('permissions');
             Gate::forUser($actor)->authorize('manage', [ExtraFieldDefinition::class, $event, $scope]);
 
-            $items = $this->validated($scope, $items);
+            $items = $this->validated($event, $scope, $items);
             $paths = [];
 
             $saved = DB::transaction(function () use ($actor, $event, $scope, $items, &$paths): array {
                 // Se bloquea el evento para que dos guardados simultáneos no se pisen.
                 Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
-                $existing = ExtraFieldDefinition::query()->where('event_id', $event->id)->where('scope', $scope)->get()->keyBy('id');
+                $rows = ExtraFieldDefinition::query()->where('event_id', $event->id)->where('scope', $scope)->get();
+                $existing = $rows->whereNull('fixed_key')->keyBy('id');
+                $existingFixed = $rows->whereNotNull('fixed_key')->keyBy('fixed_key');
+                $hasFixed = collect($items)->contains(fn (array $item): bool => $item['key'] !== null);
+                $offset = $hasFixed ? 0 : FormFields::fixedSpan($event, $scope);
                 $kept = [];
                 $cleared = [];
                 $saved = [];
 
                 foreach ($items as $index => $item) {
-                    $id = is_string($item['id'] ?? null) ? $item['id'] : null;
+                    $position = $offset + $index + 1;
+
+                    if ($item['key'] !== null) {
+                        $this->saveFixed($event, $scope, $existingFixed->get($item['key']), $item, $position);
+
+                        continue;
+                    }
+
+                    $id = $item['id'];
                     $definition = $id !== null && ! isset($kept[$id]) ? $existing->get($id) : null;
 
                     if ($definition === null) {
@@ -79,8 +100,10 @@ final class SaveExtraFieldDefinitions
                         'label' => $item['label'],
                         'type' => $item['type'],
                         'required' => $item['required'],
+                        'visible' => $item['visible'],
                         'config' => $item['config'],
-                        'position' => $index + 1,
+                        'texts' => $item['texts'],
+                        'position' => $position,
                     ])->save();
                     $kept[$definition->id] = true;
                     $saved[] = $definition;
@@ -119,64 +142,201 @@ final class SaveExtraFieldDefinitions
     }
 
     /**
+     * Ajustes de un campo fijo: se crea su fila la primera vez que se guardan.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function saveFixed(Event $event, string $scope, ?ExtraFieldDefinition $row, array $item, int $position): void
+    {
+        $row ??= new ExtraFieldDefinition;
+        $row->event_id = $event->id;
+        $row->scope = $scope;
+        $row->forceFill([
+            'fixed_key' => $item['key'],
+            'label' => null,
+            'type' => $item['type'],
+            'required' => $item['required'],
+            'visible' => $item['visible'],
+            'config' => null,
+            'texts' => $item['texts'],
+            'position' => $position,
+        ])->save();
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $items
-     * @return list<array{id: ?string, label: string, type: string, required: bool, config: ?array<string, mixed>}>
+     * @return list<array{key: ?string, id: ?string, label: ?string, type: string, required: bool, visible: bool, config: ?array<string, mixed>, texts: ?array<string, array<string, string>>}>
      *
      * @throws ValidationException
      */
-    private function validated(string $scope, array $items): array
+    private function validated(Event $event, string $scope, array $items): array
     {
+        $items = array_values($items);
+        $rules = [
+            'scope' => ['required', 'in:'.implode(',', ExtraFieldDefinition::SCOPES)],
+            'questions' => ['array', 'max:'.(ExtraFields::MAX + count(FormFields::fixedKeys($scope)))],
+            'questions.*' => ['array'],
+        ];
+        $attributes = [
+            'questions' => __('form_questions.questions'),
+            'questions.*.label' => __('form_questions.label'),
+            'questions.*.type' => __('form_questions.type'),
+            'questions.*.config.min' => __('form_questions.min'),
+            'questions.*.config.max' => __('form_questions.max'),
+            'questions.*.config.options' => __('form_questions.options'),
+            'questions.*.config.options.*.label' => __('form_questions.option'),
+        ];
+        $fixedKeys = FormFields::fixedKeys($scope);
+        $seenFixed = [];
+
+        foreach ($items as $index => $item) {
+            $key = is_array($item) && is_string($item['key'] ?? null) ? $item['key'] : null;
+
+            // Un identificador de campo fijo de otro módulo o repetido no es una pregunta: se rechaza.
+            if ($key !== null && (! in_array($key, $fixedKeys, true) || isset($seenFixed[$key]))) {
+                throw ValidationException::withMessages(["questions.{$index}.key" => __('form_questions.errors.field_invalid')]);
+            }
+
+            if ($key !== null) {
+                $seenFixed[$key] = true;
+            }
+
+            $rules["questions.{$index}.key"] = ['nullable', 'string', 'max:40'];
+            $rules["questions.{$index}.labels"] = ['nullable', 'array'];
+            $rules["questions.{$index}.labels.*"] = ['nullable', 'string', 'max:120'];
+            $rules["questions.{$index}.helps"] = ['nullable', 'array'];
+            $rules["questions.{$index}.helps.*"] = ['nullable', 'string', 'max:500'];
+            $rules["questions.{$index}.required"] = ['nullable', 'boolean'];
+            $rules["questions.{$index}.visible"] = ['nullable', 'boolean'];
+
+            if ($key !== null) {
+                continue;
+            }
+
+            $rules["questions.{$index}.id"] = ['nullable', 'string', 'uuid'];
+            $rules["questions.{$index}.label"] = ['required', 'string', 'max:120'];
+            $rules["questions.{$index}.type"] = ['required', 'string', 'in:'.implode(',', ExtraFieldDefinition::TYPES)];
+            $rules["questions.{$index}.config"] = ['nullable', 'array'];
+            $rules["questions.{$index}.config.min"] = ['nullable', 'numeric'];
+            $rules["questions.{$index}.config.max"] = ['nullable', 'numeric'];
+            $rules["questions.{$index}.config.options"] = ['nullable', 'array', 'max:'.FormDefinitionRules::MAX_OPTIONS];
+            $rules["questions.{$index}.config.options.*"] = ['array'];
+            $rules["questions.{$index}.config.options.*.value"] = ['nullable', 'string', 'max:64'];
+            $rules["questions.{$index}.config.options.*.label"] = ['required', 'string', 'max:200'];
+        }
+
+        if (count(array_filter($items, static fn (mixed $item): bool => is_array($item) && ! is_string($item['key'] ?? null))) > ExtraFields::MAX) {
+            throw ValidationException::withMessages(['questions' => __('form_questions.errors.too_many', ['max' => ExtraFields::MAX])]);
+        }
+
         $items = array_map(static function (mixed $item): mixed {
             if (is_array($item) && is_string($item['label'] ?? null)) {
                 $item['label'] = trim($item['label']);
             }
 
             return $item;
-        }, array_values($items));
+        }, $items);
 
-        $validated = Validator::make(
-            ['scope' => $scope, 'questions' => $items],
-            [
-                'scope' => ['required', 'in:'.implode(',', ExtraFieldDefinition::SCOPES)],
-                'questions' => ['array', 'max:'.ExtraFields::MAX],
-                'questions.*' => ['array'],
-                'questions.*.id' => ['nullable', 'string', 'uuid'],
-                'questions.*.label' => ['required', 'string', 'max:120'],
-                'questions.*.type' => ['required', 'string', 'in:'.implode(',', ExtraFieldDefinition::TYPES)],
-                'questions.*.required' => ['nullable', 'boolean'],
-                'questions.*.config' => ['nullable', 'array'],
-                'questions.*.config.min' => ['nullable', 'numeric'],
-                'questions.*.config.max' => ['nullable', 'numeric'],
-                'questions.*.config.options' => ['nullable', 'array', 'max:'.FormDefinitionRules::MAX_OPTIONS],
-                'questions.*.config.options.*' => ['array'],
-                'questions.*.config.options.*.value' => ['nullable', 'string', 'max:64'],
-                'questions.*.config.options.*.label' => ['required', 'string', 'max:200'],
-            ],
-            [],
-            [
-                'questions' => __('form_questions.questions'),
-                'questions.*.label' => __('form_questions.label'),
-                'questions.*.type' => __('form_questions.type'),
-                'questions.*.config.min' => __('form_questions.min'),
-                'questions.*.config.max' => __('form_questions.max'),
-                'questions.*.config.options' => __('form_questions.options'),
-                'questions.*.config.options.*.label' => __('form_questions.option'),
-            ],
-        )->validate();
+        $validated = Validator::make(['scope' => $scope, 'questions' => $items], $rules, [], $attributes)->validate();
 
         $result = [];
 
         foreach ($validated['questions'] ?? [] as $index => $item) {
+            $key = is_string($item['key'] ?? null) ? $item['key'] : null;
+
+            if ($key !== null) {
+                $result[] = $this->fixedItem($event, $scope, $key, $item);
+
+                continue;
+            }
+
             $result[] = [
+                'key' => null,
                 'id' => is_string($item['id'] ?? null) && Str::isUuid($item['id']) ? $item['id'] : null,
                 'label' => $item['label'],
                 'type' => $item['type'],
                 'required' => filter_var($item['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'visible' => ! array_key_exists('visible', $item) || $item['visible'] === null || filter_var($item['visible'], FILTER_VALIDATE_BOOLEAN),
                 'config' => $this->config($item, $index),
+                'texts' => $this->texts($event, $item, null),
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Ajustes de un campo fijo con las reglas de su clase: el nombre se muestra y se exige siempre; el orden nunca es obligatorio.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array{key: ?string, id: ?string, label: ?string, type: string, required: bool, visible: bool, config: ?array<string, mixed>, texts: ?array<string, array<string, string>>}
+     */
+    private function fixedItem(Event $event, string $scope, string $key, array $item): array
+    {
+        $locked = $key === FormFields::LOCKED_KEY;
+        $type = FormFields::spec($scope, $key)['type'];
+
+        return [
+            'key' => $key,
+            'id' => null,
+            'label' => null,
+            'type' => $type,
+            'required' => $locked || ($key !== FormFields::NEVER_REQUIRED_KEY && filter_var($item['required'] ?? false, FILTER_VALIDATE_BOOLEAN)),
+            'visible' => $locked || ! array_key_exists('visible', $item) || $item['visible'] === null || filter_var($item['visible'], FILTER_VALIDATE_BOOLEAN),
+            'config' => null,
+            'texts' => $this->texts($event, $item, [$scope, $key]),
+        ];
+    }
+
+    /**
+     * Etiquetas y ayudas por idioma del evento. De una pregunta propia, la etiqueta del idioma base va en `label` y aquí solo
+     * las de los demás idiomas; de un campo fijo no se guarda el texto igual al de siempre (el campo sigue al idioma).
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array{0: string, 1: string}|null  $fixed  módulo y clave del campo fijo
+     * @return array<string, array<string, string>>|null
+     */
+    private function texts(Event $event, array $item, ?array $fixed): ?array
+    {
+        $locales = $event->offeredLocales();
+        $texts = ['label' => [], 'help' => []];
+
+        foreach (is_array($item['labels'] ?? null) ? $item['labels'] : [] as $locale => $text) {
+            if (! in_array($locale, $locales, true) || ! is_string($text) || trim($text) === '') {
+                continue;
+            }
+
+            $text = trim($text);
+
+            // Pregunta propia: el idioma base va en `label`. Campo fijo: el texto de siempre no es un cambio.
+            if ($fixed === null && $locale === $event->default_locale) {
+                continue;
+            }
+
+            if ($fixed !== null && $text === FormFields::defaultLabel($fixed[0], FormFields::spec($fixed[0], $fixed[1])['label'], $locale)) {
+                continue;
+            }
+
+            $texts['label'][$locale] = $text;
+        }
+
+        foreach (is_array($item['helps'] ?? null) ? $item['helps'] : [] as $locale => $text) {
+            if (! in_array($locale, $locales, true) || ! is_string($text) || trim($text) === '') {
+                continue;
+            }
+
+            $text = trim($text);
+
+            if ($fixed !== null && $text === FormFields::defaultHelp($fixed[0], FormFields::spec($fixed[0], $fixed[1])['help'] ?? '', $locale)) {
+                continue;
+            }
+
+            $texts['help'][$locale] = $text;
+        }
+
+        $texts = array_filter($texts, static fn (array $values): bool => $values !== []);
+
+        return $texts === [] ? null : $texts;
     }
 
     /**
@@ -228,7 +388,7 @@ final class SaveExtraFieldDefinitions
      * no existen en las preguntas de elección.
      *
      * @param  list<string>  $cleared  identificadores de preguntas cuyas respuestas se descartan
-     * @param  list<ExtraFieldDefinition>  $saved  preguntas vigentes tras el guardado
+     * @param  list<ExtraFieldDefinition>  $saved  preguntas propias vigentes tras el guardado
      * @param  list<string>  $paths  (por referencia) archivos que quedan sin uso
      * @return int respuestas descartadas
      */

@@ -1,3 +1,4 @@
+import { RichHtml } from '@/components/atoms/RichHtml';
 import { RichText } from '@/components/atoms/RichText';
 import { TextLink } from '@/components/atoms/TextLink';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -7,6 +8,13 @@ export function RichTextDemo() {
     const { t } = useTranslation();
 
     return <RichText html={t('catalog.demo_data.rich_text')} />;
+}
+
+/** Demo de `RichHtml`: el HTML de la lista blanca del bloque «Editor de texto»; datos ficticios. */
+export function RichHtmlDemo() {
+    const { t } = useTranslation();
+
+    return <RichHtml html={`<h2>${t('catalog.demo_data.event_name')}</h2>${t('catalog.demo_data.rich_text')}`} className="flex flex-col gap-4" />;
 }
 
 /** Demo de `TextLink`: enlace normal y enlace de la opción activa. */

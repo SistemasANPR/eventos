@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * Guardiana de i18n (app/CLAUDE.md §10): `lang/es` y `lang/en` tienen los mismos
  * archivos y las mismas claves. Una clave que falta en un idioma se ve como la
- * clave cruda en la pantalla.
+ * clave cruda en la pantalla. Cubre CA-037-14 (textos de eliminación).
  */
 
 /**

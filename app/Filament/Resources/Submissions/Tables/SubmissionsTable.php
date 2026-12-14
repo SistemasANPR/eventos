@@ -9,6 +9,7 @@ use App\Filament\Resources\Submissions\Actions\BulkDecisionActions;
 use App\Filament\Resources\Submissions\Actions\ReviewAssignmentActions;
 use App\Filament\Resources\Submissions\SubmissionResource;
 use App\Filament\Resources\Submissions\Support\SubmissionActivityLink;
+use App\Filament\Support\DeletionActions;
 use App\Models\CallForSubmissions;
 use App\Models\Event;
 use App\Models\Submission;
@@ -18,6 +19,7 @@ use App\Support\Events\EventTime;
 use App\Support\Reviews\ReviewCoverage;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Forms\Components\DatePicker;
 use Filament\Support\Icons\Heroicon;
@@ -77,6 +79,7 @@ final class SubmissionsTable
             ])
             ->recordUrl(fn (Submission $record): string => SubmissionResource::getUrl('view', ['event' => $record->event, 'record' => $record]))
             ->defaultSort('submitted_at', 'desc')
+            ->recordActions([ActionGroup::make([DeletionActions::submission()])->iconButton()])
             ->filters([
                 self::selectFilter('call_for_submissions_id', 'call', self::callOptions(...)),
                 self::selectFilter('track_id', 'track', self::trackOptions(...)),
@@ -90,6 +93,7 @@ final class SubmissionsTable
                 BulkDecisionActions::bulk('accept', SubmissionStatus::Accepted, Heroicon::OutlinedCheckCircle, 'success'),
                 BulkDecisionActions::bulk('waitlist', SubmissionStatus::Waitlisted, Heroicon::OutlinedClock, 'warning'),
                 BulkDecisionActions::bulk('reject', SubmissionStatus::Rejected, Heroicon::OutlinedXCircle, 'danger'),
+                DeletionActions::submissions(),
             ])])
             ->paginated([10, 25, 50, self::MAX_PER_PAGE])
             ->defaultPaginationPageOption(25)

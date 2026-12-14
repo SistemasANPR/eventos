@@ -52,7 +52,7 @@ describe('landing block operations', () => {
         expect(removeBlock(blocks, 1).map((block) => block.type)).toEqual(['hero', 'calls']);
     });
 
-    it('CA-022-10: stops offering new blocks at the limit of 30', () => {
+    it('CA-022-10: stops offering new blocks at the limit of 200', () => {
         const full = Array.from({ length: LANDING_LIMITS.blocks }, () => createBlock('spacer', locales));
 
         expect(canAddBlock(full)).toBe(false);

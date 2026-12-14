@@ -8,6 +8,7 @@ use App\Enums\CriterionKind;
 use App\Enums\ReviewAssignmentStatus;
 use App\Exceptions\Domain\NoPublishedRubric;
 use App\Exceptions\Domain\ReviewPeriodClosed;
+use App\Exceptions\Domain\RubricPaused;
 use App\Http\Requests\Reviews\SubmitReviewRequest;
 use App\Models\Event;
 use App\Models\Organization;
@@ -48,6 +49,7 @@ use Illuminate\Validation\ValidationException;
  * @throws AuthorizationException si la asignación no es del usuario, está cancelada o en conflicto, o falta su asignación de evento
  * @throws ReviewPeriodClosed si el periodo de evaluación del evento está cerrado
  * @throws NoPublishedRubric si el tipo de la propuesta no tiene rúbrica publicada
+ * @throws RubricPaused si la rúbrica vigente del tipo está en pausa (plan 042)
  * @throws ValidationException si una respuesta no cumple su criterio, falta una obligatoria o se pide un borrador sobre una enviada
  */
 final class SubmitReview
@@ -80,6 +82,12 @@ final class SubmitReview
 
                 $submission = Submission::query()->findOrFail($current->submission_id);
                 $rubric = PublishedRubrics::latestFor($event->id, $submission->submission_type_id) ?? throw new NoPublishedRubric;
+
+                // La pausa impide enviar y guardar borradores; lo ya guardado no se toca (plan 042, DA-1).
+                if ($rubric->isPaused()) {
+                    throw new RubricPaused;
+                }
+
                 $values = $this->normalized($answers);
 
                 // El mensaje de cada error nombra al criterio por su etiqueta, no por su identificador.

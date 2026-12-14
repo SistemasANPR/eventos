@@ -23,7 +23,7 @@
 | Ponente | `Speaker` | Persona que presenta en un evento: su ficha (nombre, apellido, correo, país, organización, cargo, biografía, fotografía, redes). Nace al aceptar una propuesta (uno por participante) o se da de alta a mano. Editar la ficha de un evento no cambia la de otro. Vínculo **opcional** a un `Contact` para sugerir y copiar datos de eventos anteriores (plan 021, DA-1) | Evento (`Contact` opcional) |
 | Categoría de ponente | `SpeakerCategory` | Etiqueta propia de cada evento para clasificar ponentes (magistral, invitado, panelista); catálogo independiente del de actividades y de los ejes; un ponente admite varias (plan 021, DA-7) | Evento |
 | Categoría de actividad | `ActivityCategory` | Etiqueta propia de cada evento para clasificar actividades; catálogo independiente del de ponentes y de los ejes; una actividad admite varias (plan 021, DA-7) | Evento |
-| Categoría de patrocinador | `SponsorCategory` | Etiqueta propia de cada evento (Oro, Plata, Bronce...) que se muestra como «Nivel» del patrocinador; catálogo aparte del de ponentes y actividades (plan 030) | Evento |
+| Categoría de patrocinador | `SponsorCategory` | Etiqueta propia de cada evento (Oro, Plata, Bronce...) que se muestra como «Nivel» del patrocinador y como grupo en el bloque «Patrocinadores» de la landing (plan 033, DA-13); catálogo aparte del de ponentes y actividades (plan 030) | Evento |
 | Comité evaluador | `ReviewCommittee` | Grupo de evaluadores de uno o más ejes | Evento |
 | Evaluador | `Reviewer` | Persona que califica propuestas | Evento |
 | Rúbrica | `Rubric` | Conjunto de criterios con su escala y peso. Versionada | Evento |
@@ -35,7 +35,7 @@
 | Programa | `Schedule` | Conjunto de actividades del evento, publicado por versiones | Evento |
 | Bloque | `ScheduleBlock` | Rango de horario con un tipo (conferencias, magistral, talleres) | Evento |
 | Landing del evento | `EventLanding` (tabla `event_landings`) | Página pública del evento (`/{organización}/events/{evento}`) armada con bloques: una por evento, con borrador y versión publicada. Nace con el evento a partir de una plantilla (portada, datos del evento, convocatorias y ejes) y se edita en un editor visual (plan 022, DA-1, DA-13). No confundir con la página de una convocatoria (`calls.show`) | Evento |
-| Bloque de la landing | `LandingBlock` (tipos en el enum `LandingBlockType`) | Pieza de la landing de una lista blanca de 9 tipos: `hero`, `rich_text`, `event_info`, `calls`, `tracks`, `faq`, `image_gallery`, `spacer` y `columns`. Se guarda como objeto `jsonb` con identificador, tipo y contenido validado por su tipo (`LandingBlockRules`); no es un modelo. No confundir con `ScheduleBlock` (bloque del horario) (plan 022, DA-3, DA-13) | Evento (dentro de `EventLanding`) |
+| Bloque de la landing | `LandingBlock` (tipos en el enum `LandingBlockType`) | Pieza de la landing de una lista blanca de tipos: `hero`, `rich_text`, `event_info`, `calls`, `tracks`, `category` (una categoría de propuesta elegida por su id, con sus convocatorias; plan 033, DA-11), `faq`, `image_gallery`, `spacer` y `columns` (más el encabezado y el pie fijos y las secciones de convocatoria). Se guarda como objeto `jsonb` con identificador, tipo y contenido validado por su tipo (`LandingBlockRules`); no es un modelo. No confundir con `ScheduleBlock` (bloque del horario) (plan 022, DA-3, DA-13) | Evento (dentro de `EventLanding`) |
 | Imagen de la landing | `LandingImage` (tabla `landing_images`) | Imagen subida por el organizador para una landing, en el disco privado `media`; los bloques guardan su identificador, nunca su ruta (plan 022, DA-7) | Evento |
 | Sede | `Venue` | Lugar del evento | Organización |
 | Sala (en la interfaz, «Lugar») | `Room` | Lugar del evento donde ocurren actividades: catálogo propio de cada evento, con nombre, orden y un **tipo**: `sala` (dentro del recinto: salón, auditorio, aula; de uso exclusivo, dos actividades no la comparten a la misma hora) o `externo` (un parque o espacio público de la ciudad sede; admite actividades simultáneas). Capacidad, dirección o ubicación y enlace de mapa son opcionales; la capacidad es física y es del lugar. Una actividad programada tiene a lo sumo un lugar, o ninguno. El nombre del módulo en el panel es «Lugares» (plan 031, DA-2, DA-3, DA-5; plan 035, DA-1, DA-2). Las sedes y los lugares compartidos entre eventos quedan para después | Evento |
@@ -49,7 +49,7 @@
 | Boleto | `Ticket` | Lo contratado por un asistente; tiene código QR | Evento |
 | Cupón | `Coupon` | Descuento aplicable a boletos | Evento |
 | Pago | `Payment` | Hecho financiero con su referencia del proveedor (ADR-0007) | Evento |
-| Patrocinador | `Sponsor` | Organización que patrocina un evento. Desde el plan 030 es una ficha simple del evento (nombre, nivel —una categoría de patrocinador del evento—, sitio web, logotipo y orden); el vínculo con `Contact` llega en R4 | Evento (`Contact`) |
+| Patrocinador | `Sponsor` | Organización que patrocina un evento. Desde el plan 030 es una ficha simple del evento (nombre, nivel —una categoría de patrocinador del evento—, sitio web, logotipo y orden); se publica en la landing con el bloque «Patrocinadores», agrupado por categoría (plan 033, DA-13); el vínculo con `Contact` llega en R4 | Evento (`Contact`) |
 | Paquete de patrocinio | `SponsorshipPackage` | Beneficios y precio de un nivel de patrocinio | Evento |
 | Expositor | `Exhibitor` | Organización que tiene un espacio en la expo | Evento |
 | Voluntario | `Volunteer` | Persona que apoya la operación | Evento (`Contact`) |
@@ -107,3 +107,11 @@ Las transiciones válidas viven en una sola Action por transición; se registran
 - ¿`EventSeries` desde el inicio o solo cuando una organización lo pida?
 - ¿`Contact` único por organización o `Person` global entre organizaciones? Se recomienda `Contact` por organización (ADR-0003, DA-3).
 - Idioma de los textos de estados en pantalla: por `lang/` (es, en, pt); el valor de código es el literal en inglés.
+
+## Constructor visual de landings (plan 038)
+
+| Término | Significado |
+|---|---|
+| Contenedor | Nodo del constructor que agrupa otros nodos (columnas hoy; Flexbox/Grid anidados desde F1). |
+| Widget | Elemento de contenido que se coloca dentro de un contenedor (texto, imagen, mapa, bloques de ANPR). |
+| Capas | Vista en árbol de los nodos de la landing, para seleccionarlos y reordenarlos. |
