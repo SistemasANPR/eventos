@@ -1,4 +1,6 @@
-# feat: pausar y reanudar una rúbrica publicada
+# feat: pausar y reanudar una rúbrica publicada, y mostrar el alcance de cada evaluador
+
+> El nombre del archivo conserva el tema original (la pausa). Este plan reúne **dos bloques independientes** de la evaluación por comité: **A**, pausar y reanudar una rúbrica (F0 a F3), y **B**, una columna con los ejes y convocatorias de cada evaluador (F4). Cada bloque se puede construir y fusionar sin el otro.
 
 - **Fecha:** 2026-12-14
 - **Estado:** Borrador
@@ -6,6 +8,8 @@
 - **Deuda relacionada:** DT-31 (archivar una rúbrica publicada): este plan **no** la cierra; ver «Fuera».
 
 ## 1. Objetivo y alcance
+
+### Bloque A · Pausar y reanudar una rúbrica publicada
 
 Hoy una rúbrica publicada queda activa para siempre: la única forma de detener la evaluación de un tipo de propuesta es cerrar el periodo de evaluación de **todo** el evento o publicar una versión nueva. El organizador necesita detener la calificación de **un tipo de propuesta** (por ejemplo, para corregir un criterio mal redactado) sin perder lo ya evaluado ni tocar los demás tipos, y reanudarla después con la misma rúbrica.
 
@@ -23,6 +27,19 @@ Hoy una rúbrica publicada queda activa para siempre: la única forma de detener
 - Aviso o contador de «rúbrica en pausa» en el panel de avance del organizador y en el resumen del evaluador (`ReviewerSummary`).
 - Programar una pausa o una reanudación automática.
 - Cambios en la edición de la rúbrica (la edición y el versionado de `SaveRubric` se mantienen).
+
+### Bloque B · Ejes y convocatorias de cada evaluador en la vista de evaluadores
+
+La vista «Evaluadores» del evento (`ManageEventReviewers`) lista a cada evaluador con su correo, cuántas propuestas tiene asignadas y su avance, pero no dice **a qué ejes o convocatorias está asignado**. Para saberlo, el organizador tiene que abrir la pantalla de reglas de alcance aparte. Se añade una columna «Alcance» a esa tabla.
+
+**Dentro (bloque B):**
+- Una columna de solo lectura en la tabla de evaluadores del evento con los ejes y las convocatorias a los que el evaluador está asignado por regla permanente (DA-9), con su tipo y su nombre en el idioma del usuario.
+- Texto explícito cuando el evaluador no tiene ninguno, y límite de elementos visibles con acceso al resto (DA-10).
+
+**Fuera (bloque B):**
+- Editar o quitar alcances desde la columna (se sigue haciendo con la acción «Asignar por eje o convocatoria» y la pantalla de reglas).
+- Filtrar u ordenar la tabla por alcance, y la columna en la página de avance (`ViewEventReviewerProgress`) o en su detalle (DA-11).
+- Cambios en las reglas de alcance, en la asignación o en los datos: es una lectura nueva sobre datos existentes.
 
 ## 2. Punto de partida
 
@@ -43,9 +60,16 @@ Medido el 2026-12-14 sobre `staging` (hechos del código, no suposiciones):
 - Pruebas existentes: `tests/Feature/Reviews/RubricTest.php`, `RubricPanelTest.php`, `tests/Support/RubricUsage.php`.
 - Numeración: el último plan es el 041 en `staging` y en todas las ramas locales y remotas; este es el 042.
 
+**Bloque B (medido el 2026-12-14):**
+- La vista «por evaluador» es `app/Filament/Resources/Events/Pages/ManageEventReviewers.php` (relación `reviewerAssignments`, filas de `event_assignments` con rol `reviewer`). Sus columnas hoy: nombre, correo (alternable), `assigned_count` (subconsulta de asignaciones activas) y avance (`ReviewerProgress::forEvent`, calculado una vez por petición). Entra quien pasa `viewAny` de `ReviewAssignment` (`review_assignments.manage`).
+- El «alcance» de un evaluador vive en `review_assignment_scopes` (modelo `ReviewScopeRule`, plan 011 F3b): una fila por evaluador y eje **o** por evaluador y convocatoria (`scope_type` `track` o `call`; una sola de `track_id` y `call_id`), con `BelongsToOrganization`, claves compuestas que garantizan evento y organización, y únicas por evaluador y alcance. El modelo ya trae las relaciones `track` y `call`. No hace falta migración.
+- Una regla de alcance **no** es lo mismo que las propuestas asignadas: un evaluador puede tener propuestas asignadas una por una sin ninguna regla (`AssignReviewers` por propuesta), y quitar una regla no borra las asignaciones ya hechas.
+- Los nombres son traducibles: `Track::label($locale)` y el título de la convocatoria con `getTranslation('title', $locale, true)`, con respaldo al idioma base. La nota de cobertura de la misma página ya escapa cada nombre con `e()`.
+- Pruebas de la vista: `tests/Feature/Reviews/ReviewerCoveragePanelTest.php` y `ReviewerProgressTest.php`.
+
 ## 3. Decisiones
 
-Resumen: la pausa es un **estado de la versión** (`paused`), no un campo aparte; la «versión vigente» de un tipo pasa a resolverse en **un solo lugar** que distingue «sin rúbrica» de «en pausa»; el permiso es el actual `rubrics.manage`.
+Resumen del bloque A: la pausa es un **estado de la versión** (`paused`), no un campo aparte; la «versión vigente» de un tipo pasa a resolverse en **un solo lugar** que distingue «sin rúbrica» de «en pausa»; el permiso es el actual `rubrics.manage`.
 
 ### DA-1 · Qué bloquea la pausa — se recomienda **solo enviar y guardar borradores**
 
@@ -82,9 +106,28 @@ Pausar y reanudar son métodos nuevos de `RubricPolicy` (`pause`, `resume`) con 
 
 Ocultarlo exigiría resolver la rúbrica por fila (una consulta por propuesta). Se deja visible: la pantalla muestra el motivo en lugar del formulario y el servidor es quien decide (`SubmitReview`).
 
+**Bloque B** (lectura sin cambios de datos): se cierran DA-9 a DA-11 y se suman a las ocho del bloque A.
+
+### DA-9 · Qué significa «asignado a ejes o convocatorias» — se recomienda **las reglas de alcance del evaluador**
+
+- **Opción A (recomendada):** los ejes y convocatorias de sus **reglas permanentes** (`review_assignment_scopes`). Es lo que el organizador configura con «Asignar por eje o convocatoria» y lo que puede cambiar en la pantalla de reglas, así que la columna refleja una decisión suya.
+- **Opción B:** los ejes y convocatorias de las **propuestas que tiene asignadas** hoy. Descartada: mezcla asignaciones sueltas con reglas, crece con cada propuesta y se parece a la lista de filtros del propio evaluador.
+- **Opción C:** ambas, distinguidas. Descartada por ahora: dos significados en una sola celda confunden más de lo que informan; se puede añadir después.
+- Un evaluador solo con propuestas sueltas muestra «Sin alcance fijo»: no es un error, y su número de asignadas sigue visible en la columna de al lado.
+
+### DA-10 · Cómo se muestra — se recomienda **una columna con insignias de tipo y nombre, máximo tres**
+
+Una sola columna «Alcance». Cada elemento lleva su tipo escrito («Eje: Salud», «Convocatoria: General»), no solo un color ni un icono. Se muestran como máximo tres, seguidos de «+N más», y la lista completa queda accesible al pasar el cursor o enfocar. La columna es alternable como el correo, para no ocupar ancho a ~375 px.
+
+### DA-11 · En qué pantallas — se recomienda **solo en la vista de evaluadores del evento**
+
+La página de avance (`ViewEventReviewerProgress`) y su detalle ya tienen filtros por eje y convocatoria. Añadir la columna allí queda para otro plan si hace falta.
+
 ## 4. Contrato
 
-**Datos (propuesta de `docs/database-design.md` §6, a registrar como §8.9 al aprobar el plan):**
+**Bloque B:** sin rutas JSON ni webhooks, sin Form Request y sin cambios de datos (no se añade ni se modifica nada en `docs/database-design.md`). Cambios: la consulta de `ManageEventReviewers` carga **todas las reglas del evento de los evaluadores de la página en una sola consulta**, con su eje y su convocatoria, y la columna sale de ahí (sin una consulta por fila); y claves nuevas es/en en `lang/*/review_assignments.php` (nombre de la columna, «Eje», «Convocatoria», «Sin alcance fijo», «+N más»).
+
+**Datos del bloque A (propuesta de `docs/database-design.md` §6, a registrar como §8.9 al aprobar el plan):**
 
 1. *Necesidad:* un estado de la versión de rúbrica para detener y reanudar la evaluación de un tipo de propuesta; módulo dueño: evaluación por comité (plan 011); ciclo de vida: `draft → published ⇄ paused`.
 2. *Inspección:* tabla `rubrics` (columna `status` con `CHECK` `rubrics_status_check`), sus claves compuestas con `organization_id` y el trigger que impide cambiar `organization_id`; sin dependencias externas al `CHECK`.
@@ -114,6 +157,18 @@ Ocultarlo exigiría resolver la rúbrica por fila (una consulta por propuesta). 
 | ¿Correos o notificaciones? | Ninguno (DA-5). Solo la notificación en pantalla |
 | ¿Qué se registra en la auditoría? | `rubric_paused` y `rubric_resumed` con `organization_id`, `event_id`, `version`, estado anterior y nuevo, actor y fecha |
 
+**Bloque B (columna de alcance):**
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Qué roles pueden ver qué? | Los mismos que ya entran a la vista de evaluadores: quien pasa `viewAny` de `ReviewAssignment` (`review_assignments.manage`). La columna no abre acceso nuevo ni muestra nada que esa pantalla o la de reglas no mostrara ya |
+| ¿Qué Policy la cubre y dónde se prueba? | La de `ReviewAssignment` (`viewAny`), sin cambios; se prueba que quien no la tiene sigue sin acceder (CA-042-31) |
+| ¿Modelos nuevos? | No. `ReviewScopeRule` ya usa `BelongsToOrganization` |
+| ¿Cruza eventos? | No. Las reglas se leen acotadas al evento de la ruta y a los evaluadores de esa página; un evento de otra organización responde 404 |
+| ¿Datos personales nuevos? | No. Se muestran nombres de ejes y convocatorias; el nombre y el correo del evaluador ya estaban en la tabla |
+| ¿Archivos, dinero, correos? | No aplica |
+| ¿Auditoría? | No aplica: es una lectura |
+
 ## 6. Estrategia por fases
 
 Cada fase deja el repo en verde y termina en su propio commit.
@@ -124,6 +179,7 @@ Cada fase deja el repo en verde y termina en su propio commit.
 | F1 | Migración del `CHECK`, `RubricStatus::Paused`, ramas del `match` de `RubricsTable` y etiquetas es/en; pruebas del esquema | S |
 | F2 | `PauseRubric`, `ResumeRubric`, métodos de la Policy, auditoría y `RubricPaused` en `SubmitReview`; pruebas de los criterios de negocio y de aislamiento | M |
 | F3 | Pantalla del organizador (acciones «Pausar» y «Reanudar» con confirmación en `RubricsTable`) y pantalla del evaluador (motivo en `EvaluateSubmission`); verificación en navegador a ~375 px y ~1280 px | S |
+| F4 | **Bloque B**, independiente del A: columna «Alcance» en `ManageEventReviewers` con una sola consulta de reglas, textos es/en y pruebas; verificación en navegador a ~375 px y ~1280 px | S |
 
 ## 7. Criterios de aceptación
 
@@ -167,6 +223,18 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-042-n: ...`) o decla
 - **CA-042-23:** *Dado* la migración aplicada, *cuando* se intenta guardar un `status` distinto de `draft`, `published` o `paused`, *entonces* la base lo rechaza; las filas existentes conservan su estado.
 - **CA-042-24:** *Dado* la migración revertida con filas `paused`, *cuando* se ejecuta la reversa, *entonces* esas filas quedan `published` y el `CHECK` anterior se restablece sin error.
 
+**Bloque B · Alcance del evaluador en la vista de evaluadores**
+- **CA-042-25:** *Dado* un evaluador con reglas de alcance en dos ejes y una convocatoria del evento, *cuando* el organizador abre la vista de evaluadores, *entonces* su fila muestra los tres con su tipo («Eje» o «Convocatoria») y su nombre en el idioma del usuario.
+- **CA-042-26:** *Dado* un evaluador sin reglas de alcance (por ejemplo con propuestas asignadas una por una), *cuando* se abre la vista, *entonces* su celda dice «Sin alcance fijo» y su número de asignadas no cambia.
+- **CA-042-27:** *Dado* un eje o convocatoria sin traducción en el idioma del usuario, *cuando* se muestra, *entonces* aparece su nombre en el idioma base.
+- **CA-042-28:** *Dado* un evaluador con más de tres alcances, *cuando* se abre la vista, *entonces* se muestran tres seguidos de «+N más» con el número correcto, y la lista completa es accesible.
+  Manual: en la vista de evaluadores de un evento, a ~375 px y a ~1280 px, comprobar que la lista completa se alcanza con el cursor y con el teclado; sin errores en la consola.
+- **CA-042-29:** *Dado* un evaluador con reglas en otro evento de la misma organización, *cuando* se abre la vista del primer evento, *entonces* esas reglas no aparecen; y para un evento de otra organización, la respuesta es 404.
+- **CA-042-30:** *Dado* el nombre de un eje con marcado HTML, *cuando* se muestra en la columna, *entonces* se escapa y no se interpreta.
+- **CA-042-31:** *Dado* un usuario sin `review_assignments.manage`, *cuando* intenta abrir la vista, *entonces* se deniega como hasta ahora.
+- **CA-042-32:** *Dado* una página con 25 evaluadores, *cuando* se carga la tabla, *entonces* el número de consultas no crece con el número de filas (una sola consulta para todas las reglas).
+- **CA-042-33:** *Dado* una regla quitada en la pantalla de reglas, *cuando* se vuelve a abrir la vista de evaluadores, *entonces* la columna ya no la muestra y las asignaciones ya hechas siguen contadas.
+
 ## 8. Riesgos
 
 | Riesgo | Mitigación |
@@ -178,6 +246,9 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-042-n: ...`) o decla
 | La migración altera un `CHECK` de una tabla con datos | Reemplazo en una sola transacción, filas existentes cumplen el nuevo `CHECK`; aplicada por el humano en bases reales |
 | Una versión pausada vieja con etiqueta «En pausa» confunde cuando ya hay otra vigente | DA-6 lo acepta; si molesta, se ajusta la etiqueta en un plan posterior |
 | Sin aviso a los evaluadores, alguien puede perder el tiempo abriendo propuestas | DA-5: mensaje claro al entrar; el correo se puede añadir sin cambiar el contrato |
+| **B:** el organizador espera ver en «Alcance» todo lo que el evaluador recibe y un evaluador con propuestas sueltas aparece «sin alcance» | DA-9: el texto «Sin alcance fijo» y la columna de asignadas al lado lo aclaran; la opción C queda como mejora |
+| **B:** una consulta por fila (N+1) al cargar los alcances | Una sola consulta de reglas del evento con sus relaciones; lo vigila CA-042-32 |
+| **B:** una lista larga de alcances rompe el ancho de la tabla a ~375 px | Máximo tres visibles, columna alternable y comprobación manual de CA-042-28 |
 
 ## 9. Registro de avance
 
