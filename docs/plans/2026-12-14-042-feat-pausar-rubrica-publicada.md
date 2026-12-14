@@ -283,12 +283,12 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-042-n: ...`) o decla
 - **CA-042-25:** *Dado* un evaluador con reglas de alcance en dos ejes y una convocatoria del evento, *cuando* el organizador abre la vista de evaluadores, *entonces* su fila muestra los tres con su tipo («Eje» o «Convocatoria») y su nombre en el idioma del usuario.
 - **CA-042-26:** *Dado* un evaluador sin reglas de alcance (por ejemplo con propuestas asignadas una por una), *cuando* se abre la vista, *entonces* su celda dice «Sin alcance fijo» y su número de asignadas no cambia.
 - **CA-042-27:** *Dado* un eje o convocatoria sin traducción en el idioma del usuario, *cuando* se muestra, *entonces* aparece su nombre en el idioma base.
-- **CA-042-28:** *Dado* un evaluador con más de tres alcances, *cuando* se abre la vista, *entonces* se muestran tres seguidos de «+N más» con el número correcto, y la lista completa es accesible.
+- **CA-042-28:** *Dado* un evaluador con más de tres alcances, *cuando* se abre la vista, *entonces* se muestran tres y un control de Filament «Mostrar N más» con el número correcto, que despliega la lista completa.
   Manual: en la vista de evaluadores de un evento, a ~375 px y a ~1280 px, comprobar que la lista completa se alcanza con el cursor y con el teclado; sin errores en la consola.
 - **CA-042-29:** *Dado* un evaluador con reglas en otro evento de la misma organización, *cuando* se abre la vista del primer evento, *entonces* esas reglas no aparecen; y para un evento de otra organización, la respuesta es 404.
 - **CA-042-30:** *Dado* el nombre de un eje con marcado HTML, *cuando* se muestra en la columna, *entonces* se escapa y no se interpreta.
 - **CA-042-31:** *Dado* un usuario sin `review_assignments.manage`, *cuando* intenta abrir la vista, *entonces* se deniega como hasta ahora.
-- **CA-042-32:** *Dado* una página con 25 evaluadores, *cuando* se carga la tabla, *entonces* el número de consultas no crece con el número de filas (una sola consulta para todas las reglas).
+- **CA-042-32:** *Dado* una página con 25 evaluadores, *cuando* se carga la tabla, *entonces* las consultas que leen las reglas, los ejes y las convocatorias no crecen con el número de filas (una consulta por tabla para todo el evento).
 - **CA-042-33:** *Dado* una regla quitada en la pantalla de reglas, *cuando* se vuelve a abrir la vista de evaluadores, *entonces* la columna ya no la muestra y las asignaciones ya hechas siguen contadas.
 
 **Bloque C · Imágenes y fotografías en el detalle del evaluador**
