@@ -19,6 +19,7 @@ use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
 use App\Support\Lodgings\LodgingAmenities;
 use App\Support\Lodgings\LodgingRules;
+use App\Support\Tenancy\CurrentOrganization;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -109,9 +110,20 @@ class ManageEventLodgings extends ManageRelatedRecords
             ->visible(fn (): bool => Gate::allows('viewLanding', $this->event()));
     }
 
+    /** Botón «Ver página»: abre la página pública del directorio en una pestaña nueva. */
+    private function viewPageAction(): Action
+    {
+        return Action::make('viewPage')
+            ->label(__('landings.pages.view_page'))
+            ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+            ->color('gray')
+            ->outlined()
+            ->url(fn (): string => route('events.lodgings.index', ['organization' => CurrentOrganization::get()->slug, 'event' => $this->event()->slug]), shouldOpenInNewTab: true);
+    }
+
     protected function getHeaderActions(): array
     {
-        return [$this->pageAction(), $this->formAction(), $this->createAction()];
+        return [$this->viewPageAction(), $this->pageAction(), $this->formAction(), $this->createAction()];
     }
 
     /**

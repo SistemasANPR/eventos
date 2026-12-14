@@ -13,6 +13,7 @@ return [
         'show_directory' => 'Show the directory',
         'directory_saved' => 'Directory updated.',
         'edit_page' => 'Edit page',
+        'view_page' => 'View page',
         'sponsors' => ['title' => 'Sponsors', 'subtitle' => 'The organizations that make this event possible.'],
         'lodgings' => ['title' => 'Lodging', 'subtitle' => 'Recommended hotels and accommodations for your stay.'],
     ],
