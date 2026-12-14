@@ -329,3 +329,9 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-042-n: ...`) o decla
 
 | Fase | Commit | Fecha | Notas (salida real de las validaciones) |
 |---|---|---|---|
+| F0 | f1e7d35 | 2026-12-14 | `PublishedRubrics::candidates()` único para evaluación, modo ciego y cobertura. Pruebas de revisiones: 59 pasan (260 aserciones), sin cambio de comportamiento |
+| F1 | 69b230f | 2026-12-14 | Migración del `CHECK`, `RubricStatus::Paused`, estado en la lista y textos es/en. CA-042-23 en `RubricPauseTest` |
+| F2 | f22773f | 2026-12-14 | `PauseRubric`, `ResumeRubric`, `RubricPaused`, Policy. `RubricPauseTest`: 19 pruebas (CA-042-1 a 20 y 23) pasan; revisiones y arquitectura: 332 pasan (1337 aserciones); `composer analyse`: sin errores |
+| F3 | 75baf17 | 2026-12-14 | Acciones «Pausar» y «Reanudar» y motivo en la pantalla del evaluador. `RubricPanelTest` y `ReviewerPanelTest`: 51 pasan (291 aserciones) |
+| F4 | a8e7de8 | 2026-12-14 | Columna «Alcance» (una consulta por tabla para todo el evento, no solo la página). `ReviewerScopeColumnTest`: 9 pasan (20 aserciones) |
+| F5 | cf2bc10 | 2026-12-14 | Ruta `reviewer-submission-files.preview` e imágenes en el detalle del evaluador. `ReviewerMediaPreviewTest`: 11 pasan (45 aserciones) |
