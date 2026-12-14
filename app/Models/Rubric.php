@@ -74,4 +74,9 @@ class Rubric extends Model
     {
         return $this->status === RubricStatus::Draft;
     }
+
+    public function isPaused(): bool
+    {
+        return $this->status === RubricStatus::Paused;
+    }
 }

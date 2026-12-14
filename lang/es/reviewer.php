@@ -7,6 +7,7 @@ return [
     'brand' => 'Evaluación',
     'period_closed_error' => 'El periodo de evaluación de este evento está cerrado: ya no se pueden crear ni cambiar evaluaciones.',
     'no_published_rubric' => 'Este tipo de propuesta aún no tiene una rúbrica publicada, así que no se puede evaluar.',
+    'rubric_paused' => 'La rúbrica de este tipo de propuesta está en pausa, así que no se puede calificar por ahora.',
     'draft_after_submit' => 'La evaluación ya se envió: para cambiarla, reevalúa y envíala de nuevo.',
     'unknown_criterion' => 'Hay una respuesta que no corresponde a ningún criterio de la rúbrica.',
 

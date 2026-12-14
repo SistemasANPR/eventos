@@ -7,6 +7,7 @@ return [
     'brand' => 'Review',
     'period_closed_error' => 'The review period for this event is closed: reviews can no longer be created or changed.',
     'no_published_rubric' => 'This submission type does not have a published rubric yet, so it cannot be reviewed.',
+    'rubric_paused' => 'The rubric for this submission type is paused, so it cannot be graded for now.',
     'draft_after_submit' => 'The review was already submitted: to change it, review again and submit it once more.',
     'unknown_criterion' => 'An answer does not match any criterion of the rubric.',
 

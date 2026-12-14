@@ -277,6 +277,7 @@ Cada uno tiene al menos una prueba cuyo nombre lo cita (`CA-042-n: ...`) o decla
   Manual: en la pantalla de rúbricas del evento, pausar y reanudar una rúbrica a ~375 px y a ~1280 px; sin errores en la consola.
 - **CA-042-23:** *Dado* la migración aplicada, *cuando* se intenta guardar un `status` distinto de `draft`, `published` o `paused`, *entonces* la base lo rechaza; las filas existentes conservan su estado.
 - **CA-042-24:** *Dado* la migración revertida con filas `paused`, *cuando* se ejecuta la reversa, *entonces* esas filas quedan `published` y el `CHECK` anterior se restablece sin error.
+  Manual: en la base local, `php artisan migrate:rollback --step=1` con una rúbrica en pausa y comprobar que queda `published` y que el `CHECK` anterior rechaza `paused`; después `php artisan migrate`.
 
 **Bloque B · Alcance del evaluador en la vista de evaluadores**
 - **CA-042-25:** *Dado* un evaluador con reglas de alcance en dos ejes y una convocatoria del evento, *cuando* el organizador abre la vista de evaluadores, *entonces* su fila muestra los tres con su tipo («Eje» o «Convocatoria») y su nombre en el idioma del usuario.
