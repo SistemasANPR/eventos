@@ -9,6 +9,7 @@ use App\Enums\CriterionKind;
 use App\Enums\ReviewAssignmentStatus;
 use App\Exceptions\Domain\NoPublishedRubric;
 use App\Exceptions\Domain\ReviewPeriodClosed;
+use App\Exceptions\Domain\RubricPaused;
 use App\Filament\Resources\Submissions\Support\SubmissionDetail;
 use App\Filament\Reviewer\Resources\AssignedSubmissions\Actions\DeclareConflictAction;
 use App\Filament\Reviewer\Resources\AssignedSubmissions\AssignedSubmissionResource;
@@ -157,7 +158,7 @@ class EvaluateSubmission extends EditRecord
         } catch (ValidationException $exception) {
             // Los errores de cada criterio se pintan junto a su campo.
             throw ActionErrors::forForm($exception);
-        } catch (ReviewPeriodClosed|NoPublishedRubric $exception) {
+        } catch (ReviewPeriodClosed|NoPublishedRubric|RubricPaused $exception) {
             Notification::make()->danger()->title($exception->getMessage())->persistent()->send();
 
             return;
@@ -222,6 +223,8 @@ class EvaluateSubmission extends EditRecord
         return match (true) {
             ! Gate::allows('submit', [Review::class, $assignment]) => __('reviewer.evaluate.cannot.conflict'),
             ! $assignment->event->reviewPeriodIsOpen() => __('reviewer.evaluate.cannot.period_closed'),
+            // Orden de motivos (plan 042, CA-042-11): conflicto, periodo cerrado, pausa y, al final, sin rúbrica.
+            $this->rubric()?->isPaused() === true => __('reviewer.evaluate.cannot.rubric_paused'),
             $this->rubric() === null => __('reviewer.evaluate.cannot.no_rubric'),
             default => null,
         };

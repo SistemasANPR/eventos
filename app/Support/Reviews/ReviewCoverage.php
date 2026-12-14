@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Reviews;
 
-use App\Enums\RubricStatus;
 use App\Models\Event;
-use App\Models\Rubric;
 use WeakMap;
 
 /**
@@ -56,11 +54,7 @@ final class ReviewCoverage
         $minimums = [];
 
         // De la versión más reciente a la más antigua: la primera de cada tipo es la vigente.
-        $rubrics = Rubric::query()
-            ->where('event_id', $this->event->id)
-            ->where('status', RubricStatus::Published)
-            ->orderByDesc('version')
-            ->get(['submission_type_id', 'min_reviewers']);
+        $rubrics = PublishedRubrics::candidates($this->event->id)->get(['submission_type_id', 'min_reviewers']);
 
         foreach ($rubrics as $rubric) {
             $minimums[$rubric->submission_type_id] ??= $rubric->min_reviewers;

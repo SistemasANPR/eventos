@@ -83,7 +83,9 @@ final class SaveRubric
             $current = Rubric::query()->whereKey($current->id)->lockForUpdate()->firstOrFail();
         }
 
-        $versioning = $current === null || ($current->status === RubricStatus::Published && $this->usage->hasRecordedReviews($current));
+        // Una rúbrica en uso (publicada o en pausa) con evaluaciones no se edita: se crea la versión siguiente.
+        $versioning = $current === null
+            || (in_array($current->status, [RubricStatus::Published, RubricStatus::Paused], true) && $this->usage->hasRecordedReviews($current));
 
         if ($versioning) {
             $rubric = new Rubric;

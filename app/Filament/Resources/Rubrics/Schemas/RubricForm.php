@@ -174,7 +174,7 @@ final class RubricForm
         $rubric = $livewire->getRecord();
 
         return $rubric instanceof Rubric
-            && $rubric->status === RubricStatus::Published
+            && in_array($rubric->status, [RubricStatus::Published, RubricStatus::Paused], true)
             && app(RubricUsageChecker::class)->hasRecordedReviews($rubric);
     }
 

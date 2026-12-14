@@ -17,6 +17,7 @@ return [
     'status' => [
         'draft' => 'Borrador',
         'published' => 'Publicada',
+        'paused' => 'En pausa',
     ],
     'kinds' => [
         'scale' => 'Calificación',
@@ -72,6 +73,12 @@ return [
         'publish' => 'Publicar',
         'publish_help' => 'La rúbrica publicada pasa a ser la vigente de su tipo de propuesta y se revalida antes de publicarse.',
         'published' => 'Rúbrica publicada.',
+        'pause' => 'Pausar',
+        'pause_help' => 'Mientras esté en pausa, los evaluadores no podrán enviar ni guardar borradores con esta rúbrica. Sus criterios y las evaluaciones ya hechas no cambian. Para detener la evaluación de todo el evento, cierra el periodo de evaluación.',
+        'paused' => 'Rúbrica en pausa.',
+        'resume' => 'Reanudar',
+        'resume_help' => 'La rúbrica vuelve a estar publicada y los evaluadores pueden calificar de nuevo, con lo que ya habían guardado.',
+        'resumed' => 'Rúbrica reanudada.',
         'new_version' => 'Nueva versión',
         'saved_new_version' => 'Se creó la versión :version en borrador; la anterior quedó intacta.',
         'back' => 'Volver a rúbricas',

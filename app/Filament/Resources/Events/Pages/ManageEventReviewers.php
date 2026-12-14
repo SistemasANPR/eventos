@@ -10,6 +10,7 @@ use App\Filament\Resources\Events\EventResource;
 use App\Filament\Resources\Submissions\Actions\ReviewAssignmentActions;
 use App\Models\Event;
 use App\Models\ReviewAssignment;
+use App\Models\ReviewScopeRule;
 use App\Support\Reviews\ReviewerProgress;
 use App\Support\Reviews\ScopeCoverage;
 use App\Support\Reviews\ScopeCoverageRow;
@@ -22,6 +23,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use LogicException;
@@ -43,6 +45,9 @@ class ManageEventReviewers extends ManageRelatedRecords
 
     /** @var array<string, ReviewerProgress>|null avance por evaluador, calculado una vez por petición */
     private ?array $progressByReviewer = null;
+
+    /** @var array<string, list<string>>|null alcance por evaluador, calculado una vez por petición */
+    private ?array $scopesByReviewer = null;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
@@ -86,6 +91,15 @@ class ManageEventReviewers extends ManageRelatedRecords
                 TextColumn::make('progress')
                     ->label(__('review_assignments.reviewers.columns.progress'))
                     ->state(fn (Model $record): string => $this->progress($record)),
+                // Los ejes y convocatorias de sus reglas de alcance (plan 042, bloque B): tres visibles y el resto desplegable.
+                TextColumn::make('scope')
+                    ->label(__('review_assignments.reviewers.columns.scope'))
+                    ->state(fn (Model $record): array => $this->scopes((string) $record->getAttribute('user_id')))
+                    ->placeholder(__('review_assignments.reviewers.scope.none'))
+                    ->listWithLineBreaks()
+                    ->limitList(3)
+                    ->expandableLimitedList()
+                    ->toggleable(),
             ])
             ->defaultSort('created_at')
             ->paginationPageOptions([25, 50, 100])
@@ -130,6 +144,42 @@ class ManageEventReviewers extends ManageRelatedRecords
         $this->progressByReviewer ??= ReviewerProgress::forEvent($this->event());
 
         return ($this->progressByReviewer[(string) $record->getAttribute('user_id')] ?? new ReviewerProgress)->label();
+    }
+
+    /**
+     * Ejes y convocatorias de las reglas de alcance del evaluador, ejes primero y por su posición. Las reglas de todo el
+     * evento se leen en una sola consulta (con su eje y su convocatoria) la primera vez: una por fila sería un N+1.
+     *
+     * @return list<string>
+     */
+    private function scopes(string $reviewerId): array
+    {
+        $this->scopesByReviewer ??= $this->loadScopes();
+
+        return $this->scopesByReviewer[$reviewerId] ?? [];
+    }
+
+    /** @return array<string, list<string>> etiquetas de alcance por evaluador */
+    private function loadScopes(): array
+    {
+        $locale = app()->getLocale();
+
+        return ReviewScopeRule::query()
+            ->where('event_id', $this->event()->id)
+            ->with(['track', 'call'])
+            ->get()
+            ->groupBy('reviewer_id')
+            ->map(function (Collection $rules) use ($locale): array {
+                $tracks = $rules->filter(fn (ReviewScopeRule $rule): bool => $rule->track !== null)
+                    ->sortBy(fn (ReviewScopeRule $rule): int => (int) $rule->track?->position)
+                    ->map(fn (ReviewScopeRule $rule): string => __('review_assignments.reviewers.scope.track', ['name' => (string) $rule->track?->label($locale)]));
+                $calls = $rules->filter(fn (ReviewScopeRule $rule): bool => $rule->call !== null)
+                    ->sortBy(fn (ReviewScopeRule $rule) => $rule->created_at)
+                    ->map(fn (ReviewScopeRule $rule): string => __('review_assignments.reviewers.scope.call', ['name' => (string) $rule->call?->getTranslation('title', $locale, true)]));
+
+                return $tracks->concat($calls)->values()->all();
+            })
+            ->all();
     }
 
     /** Los ejes y convocatorias con cobertura incompleta, o la nota de que no hay ninguno. Cada nombre se escapa. */

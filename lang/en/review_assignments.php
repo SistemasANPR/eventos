@@ -89,6 +89,12 @@ return [
             'email' => 'Email',
             'assigned' => 'Assigned submissions',
             'progress' => 'Progress',
+            'scope' => 'Scope',
+        ],
+        'scope' => [
+            'track' => 'Track: :name',
+            'call' => 'Call: :name',
+            'none' => 'No fixed scope',
         ],
         'no_assignments' => 'No submissions assigned',
         'progress' => ':percent % · :done of :total',

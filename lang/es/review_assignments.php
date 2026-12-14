@@ -89,6 +89,12 @@ return [
             'email' => 'Correo',
             'assigned' => 'Propuestas asignadas',
             'progress' => 'Avance',
+            'scope' => 'Alcance',
+        ],
+        'scope' => [
+            'track' => 'Eje: :name',
+            'call' => 'Convocatoria: :name',
+            'none' => 'Sin alcance fijo',
         ],
         'no_assignments' => 'Sin propuestas asignadas',
         'progress' => ':percent % · :done de :total',

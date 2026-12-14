@@ -7,6 +7,7 @@ return [
     'brand' => 'Review',
     'period_closed_error' => 'The review period for this event is closed: reviews can no longer be created or changed.',
     'no_published_rubric' => 'This submission type does not have a published rubric yet, so it cannot be reviewed.',
+    'rubric_paused' => 'The rubric for this submission type is paused, so it cannot be graded for now.',
     'draft_after_submit' => 'The review was already submitted: to change it, review again and submit it once more.',
     'unknown_criterion' => 'An answer does not match any criterion of the rubric.',
 
@@ -66,6 +67,7 @@ return [
         'cannot' => [
             'conflict' => 'This submission cannot be graded: you declared a conflict of interest or the assignment is no longer active.',
             'period_closed' => 'The review period for this event is closed: you can read the submission but no longer grade it.',
+            'rubric_paused' => 'The rubric for this submission type is paused: you can read the submission but cannot grade it for now. What you already saved is kept.',
             'no_rubric' => 'This submission type does not have a published rubric yet, so it cannot be graded for now.',
         ],
     ],
