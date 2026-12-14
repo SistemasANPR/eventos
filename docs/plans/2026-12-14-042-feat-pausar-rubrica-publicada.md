@@ -3,7 +3,7 @@
 > El nombre del archivo conserva el tema original (la pausa). Este plan reúne **tres bloques independientes** de la evaluación por comité: **A**, pausar y reanudar una rúbrica (F0 a F3); **B**, una columna con los ejes y convocatorias de cada evaluador (F4); y **C**, mostrar al evaluador las imágenes de la propuesta dentro de su detalle (F5). Cada bloque se puede construir y fusionar sin los otros.
 
 - **Fecha:** 2026-12-14
-- **Estado:** Borrador
+- **Estado:** En curso (aprobado por Antonio el 2026-12-14 con las recomendaciones de DA-1 a DA-14)
 - **Esfuerzo:** M
 - **Deuda relacionada:** DT-31 (archivar una rúbrica publicada): este plan **no** la cierra; ver «Fuera».
 
