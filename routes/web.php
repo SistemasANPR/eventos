@@ -138,6 +138,13 @@ Route::middleware(['auth', SetOrganizationFromRoute::class])
     ->get('reviewer/{organization:slug}/submission-files/{file}', SubmissionFileDownloadController::class)
     ->name('reviewer-submission-files.download');
 
+// Vista previa de la imagen de una propuesta dentro del detalle del evaluador (plan 042, DA-14): el mismo
+// controlador y la misma Action que la del organizador; la Policy deja pasar solo a quien tiene la propuesta
+// asignada y, con revisión ciega, no entrega lo que delata al autor.
+Route::middleware(['auth', SetOrganizationFromRoute::class])
+    ->get('reviewer/{organization:slug}/submission-files/{file}/preview', SubmissionFilePreviewController::class)
+    ->name('reviewer-submission-files.preview');
+
 // Vista previa de la imagen de una propuesta dentro del detalle del panel (misma autorización que la descarga).
 Route::middleware(['auth', SetOrganizationFromRoute::class])
     ->get('admin/{organization:slug}/submission-files/{file}/preview', SubmissionFilePreviewController::class)

@@ -79,8 +79,8 @@ final class SubmissionDetail
         return [
             'answers' => self::answers($submission, $filesByField, $canDownload, $organization, $forReviewer, $blind),
             // En modo ciego ni siquiera se carga la relación: los autores no pasan por memoria.
-            'participants' => $blind ? [] : $submission->participants->map(function ($participant) use ($canDownload, $organization): array {
-                $photo = self::photo($participant->photo_file_id, $canDownload, $organization);
+            'participants' => $blind ? [] : $submission->participants->map(function ($participant) use ($canDownload, $organization, $forReviewer): array {
+                $photo = self::photo($participant->photo_file_id, $canDownload, $organization, $forReviewer);
 
                 return [
                     'photoUrl' => $photo['url'],
@@ -112,7 +112,7 @@ final class SubmissionDetail
      *
      * @return array{url: ?string, missing: bool}
      */
-    private static function photo(?string $fileId, bool $canDownload, Organization $organization): array
+    private static function photo(?string $fileId, bool $canDownload, Organization $organization, bool $forReviewer): array
     {
         if ($fileId === null || ! $canDownload) {
             return ['url' => null, 'missing' => false];
@@ -132,7 +132,10 @@ final class SubmissionDetail
             return ['url' => null, 'missing' => true];
         }
 
-        return ['url' => route('submission-files.preview', ['organization' => $organization->slug, 'file' => $fileId]), 'missing' => false];
+        // Cada panel usa su ruta; la del evaluador pasa por la Policy, que con revisión ciega niega la fotografía.
+        $route = $forReviewer ? 'reviewer-submission-files.preview' : 'submission-files.preview';
+
+        return ['url' => route($route, ['organization' => $organization->slug, 'file' => $fileId]), 'missing' => false];
     }
 
     /** ¿Sigue el archivo en el disco privado? Un fallo del disco cuenta como «no disponible»: no rompe el detalle. */
@@ -295,9 +298,9 @@ final class SubmissionDetail
                 : SubmissionFileData::forReviewer($file, $positions[$file->id] ?? 1)['name'],
             'size' => Number::fileSize($file->size_bytes),
             'url' => route($positions === null ? 'submission-files.download' : 'reviewer-submission-files.download', ['organization' => $organization->slug, 'file' => $file->id]),
-            // Las imágenes (JPG, PNG) también se muestran dentro de la página; el evaluador las descarga.
-            'previewUrl' => $positions === null && in_array($file->mime_type, DownloadSubmissionFile::IMAGE_TYPES, true)
-                ? route('submission-files.preview', ['organization' => $organization->slug, 'file' => $file->id])
+            // Las imágenes (JPG, PNG) también se muestran dentro de la página, cada panel por su propia ruta (plan 042).
+            'previewUrl' => in_array($file->mime_type, DownloadSubmissionFile::IMAGE_TYPES, true)
+                ? route($positions === null ? 'submission-files.preview' : 'reviewer-submission-files.preview', ['organization' => $organization->slug, 'file' => $file->id])
                 : null,
             // El archivo ya no está en el disco: se nombra pero no se ofrece (la descarga daría 404).
             'missing' => ! self::exists($file),
