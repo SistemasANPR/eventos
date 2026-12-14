@@ -471,7 +471,8 @@ it('the migration turns the per-record list of the first version into answers to
     $questions = ExtraFieldDefinition::query()->where('event_id', $event->id)->whereNull('fixed_key')->orderBy('position')->get();
     [$phone, $facade] = $questions->all();
 
-    expect($questions->pluck('label')->all())->toBe(['Teléfono', 'Fachada'])
+    // La migración lee las filas sin orden: el nombre que se conserva («Teléfono» o « teléfono ») depende de cuál ve primero.
+    expect(array_map(mb_strtolower(...), $questions->pluck('label')->all()))->toBe(['teléfono', 'fachada'])
         ->and($questions->pluck('type')->all())->toBe(['short_text', 'photo'])
         ->and(Lodging::query()->findOrFail($first->id)->extra_fields)->toBe([$phone->id => '555', $facade->id => ['path' => $path]])
         ->and(Lodging::query()->findOrFail($second->id)->extra_fields)->toBe([$phone->id => '777']);
