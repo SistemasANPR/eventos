@@ -18,6 +18,7 @@ use App\Models\SponsorImage;
 use App\Support\Extras\FormFields;
 use App\Support\Files\MediaThumbnail;
 use App\Support\Sponsors\SponsorRules;
+use App\Support\Tenancy\CurrentOrganization;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -110,9 +111,20 @@ class ManageEventSponsors extends ManageRelatedRecords
             ->visible(fn (): bool => Gate::allows('viewLanding', $this->event()));
     }
 
+    /** Botón «Ver página»: abre la página pública del directorio en una pestaña nueva. */
+    private function viewPageAction(): Action
+    {
+        return Action::make('viewPage')
+            ->label(__('landings.pages.view_page'))
+            ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+            ->color('gray')
+            ->outlined()
+            ->url(fn (): string => route('events.sponsors.index', ['organization' => CurrentOrganization::get()->slug, 'event' => $this->event()->slug]), shouldOpenInNewTab: true);
+    }
+
     protected function getHeaderActions(): array
     {
-        return [$this->pageAction(), $this->categoriesAction(), $this->formAction(), $this->createAction()];
+        return [$this->viewPageAction(), $this->pageAction(), $this->categoriesAction(), $this->formAction(), $this->createAction()];
     }
 
     /** Botón «Categorías» (con su conteo) que lleva al catálogo de niveles del evento. */
