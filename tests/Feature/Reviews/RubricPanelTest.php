@@ -322,3 +322,37 @@ it('CA-011-21: saving a blind rubric stores the flag and notifies the same warni
 
     expect(CurrentOrganization::run($organization, fn () => Rubric::query()->sole()->blind_review))->toBeTrue();
 });
+
+it('CA-042-22: the list offers Pause only on a published rubric and Resume only on a paused one, each with confirmation', function (): void {
+    [$organization, $event, $organizer, $type] = rubricPanelScenario();
+    $draft = storedRubric($organizer, $event, $type);
+    $published = storedRubric($organizer, $event, $type, published: true);
+    rubricPanelSession($organization, $organizer, $event);
+
+    Livewire::test(ManageEventRubrics::class, ['record' => $event->id])
+        ->assertActionVisible(TestAction::make('pause')->table($published))
+        ->assertActionHidden(TestAction::make('resume')->table($published))
+        ->assertActionHidden(TestAction::make('pause')->table($draft))
+        ->callAction(TestAction::make('pause')->table($published))
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('rubrics.actions.paused'))
+        ->assertSee(__('rubrics.status.paused'))
+        ->assertActionHidden(TestAction::make('pause')->table($published))
+        ->assertActionVisible(TestAction::make('resume')->table($published))
+        ->callAction(TestAction::make('resume')->table($published))
+        ->assertNotified(__('rubrics.actions.resumed'));
+
+    expect(CurrentOrganization::run($organization, fn () => Rubric::query()->findOrFail($published->id)->status))->toBe(RubricStatus::Published);
+});
+
+it('CA-042-21: a user without rubrics.manage does not reach the list, so the pause and resume actions are not offered', function (): void {
+    [$organization, $event, $organizer, $type] = rubricPanelScenario();
+    $published = storedRubric($organizer, $event, $type, published: true);
+    $reviewer = Memberships::attach(User::factory()->create(), $organization, OrganizationRole::Reviewer);
+
+    $this->actingAs($reviewer)
+        ->get(EventResource::getUrl('rubrics', ['record' => $event], panel: 'admin', tenant: $organization))
+        ->assertForbidden();
+
+    expect(CurrentOrganization::run($organization, fn () => Rubric::query()->findOrFail($published->id)->status))->toBe(RubricStatus::Published);
+});

@@ -67,6 +67,7 @@ return [
         'cannot' => [
             'conflict' => 'Esta propuesta no se puede calificar: declaraste un conflicto de interés o la asignación ya no está vigente.',
             'period_closed' => 'El periodo de evaluación de este evento está cerrado: puedes consultar la propuesta, pero ya no calificarla.',
+            'rubric_paused' => 'La rúbrica de este tipo de propuesta está en pausa: puedes consultar la propuesta, pero por ahora no calificarla. Lo que ya guardaste se conserva.',
             'no_rubric' => 'Este tipo de propuesta aún no tiene una rúbrica publicada, así que todavía no se puede calificar.',
         ],
     ],
