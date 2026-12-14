@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support\Reviews;
 
-use App\Enums\RubricStatus;
-use App\Models\Rubric;
 use App\Models\Submission;
 use App\Models\SubmissionFile;
 
@@ -30,11 +28,8 @@ final class BlindReview
 
     public static function appliesTo(Submission $submission): bool
     {
-        $blind = Rubric::query()
-            ->where('event_id', $submission->event_id)
+        $blind = PublishedRubrics::candidates($submission->event_id)
             ->where('submission_type_id', $submission->submission_type_id)
-            ->where('status', RubricStatus::Published)
-            ->orderByDesc('version')
             ->value('blind_review');
 
         return $blind === null || (bool) $blind;
