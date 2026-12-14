@@ -107,6 +107,7 @@ function mediaPreviewUrl(Organization $organization, SubmissionFile $file): stri
     return route('reviewer-submission-files.preview', ['organization' => $organization->slug, 'file' => $file->id]);
 }
 
+/** @param  array{organization: Organization, assignment: ReviewAssignment}  $scenario */
 function mediaPageUrl(array $scenario): string
 {
     return "/reviewer/{$scenario['organization']->slug}/assigned-submissions/{$scenario['assignment']->id}";
